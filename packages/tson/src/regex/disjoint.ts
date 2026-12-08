@@ -8,7 +8,7 @@ import {
   complementCodePointSet,
   singleCodePoint,
   unionCodePointSets,
-} from './codePointSet.js';
+} from './disjointSets.js';
 import type { CategoryEscape, CharClass, ClassMember, RegexNode, Repeat } from './parse.js';
 
 /**

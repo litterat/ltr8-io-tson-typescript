@@ -1,181 +1,91 @@
-import { isInCategory } from './categories.js';
+import type { CategoryEscape, CharClass } from './parse.js';
+import {
+  ALL_CATEGORIES,
+  type GeneralCategorySource,
+  categoryBitOf,
+  categoryMask,
+} from './regexCategory.js';
+
+/** Whether a code point of the input passes: what a consuming instruction of the program asks. */
+export type CodePointTest = (codePoint: number) => boolean;
 
 /**
- * An immutable set of Unicode code points as sorted, disjoint, merged inclusive intervals over
- * `[0, 0x10FFFF]` — flattened as `[lo0, hi0, lo1, hi1, ...]` — plus the boolean-algebra
- * operations {@link unionCodePointSets}/{@link intersectCodePointSets}/{@link
- * complementCodePointSet} that `disjoint.ts`'s product-NFA emptiness check needs.
+ * A character class or category escape in the form a match tests: its characters and ranges as
+ * sorted, disjoint, non-adjacent ranges, its categories as one set of bits. A test is a binary
+ * search and at most one question to the category source, whatever the class's length, and a
+ * class repeated by a quantifier shares one test among its copies.
  *
- * Unlike the matcher's opaque `(codePoint: number) => boolean` predicates (`nfa.ts`), these can
- * be intersected and tested for emptiness — required to explore a product automaton over a
- * Unicode-sized alphabet without enumerating it. A `\p{...}` category is materialised once (a
- * scan of `categories.ts`'s tables) and cached.
- *
- * A plain `readonly number[]` rather than a wrapper object: every operation is a pure function
- * over the flattened interval array, so there is nothing a class would hold that the array
- * itself does not already carry.
+ * The categories are one mask over the two-letter categories: `\p{X}` adds the categories of `X`
+ * and `\P{X}` adds every category but those, since a code point outside `X` is exactly one whose
+ * own category is among the rest.
  */
-export type CodePointSet = readonly number[];
-
-/** The highest Unicode scalar value — the whole set's universe is `[0, MAX_CODE_POINT]`. */
-export const MAX_CODE_POINT = 0x10ffff;
-
-/** The set containing no code points. */
-export const EMPTY_CODE_POINT_SET: CodePointSet = [];
-
-/** The set of every code point in `[lo, hi]` inclusive; empty when `lo > hi`. */
-export function codePointRange(lo: number, hi: number): CodePointSet {
-  return lo > hi ? EMPTY_CODE_POINT_SET : [lo, hi];
-}
-
-/** The set containing exactly `codePoint`. */
-export function singleCodePoint(codePoint: number): CodePointSet {
-  return codePointRange(codePoint, codePoint);
-}
-
-export function isEmptyCodePointSet(set: CodePointSet): boolean {
-  return set.length === 0;
-}
-
-/**
- * A set this module builds is always an even-length, in-range array of interval bounds by
- * construction; this reads one bound with that invariant made explicit rather than asserted
- * away, so a genuinely malformed set fails loudly instead of comparing against `undefined`.
- */
-function boundAt(set: CodePointSet, index: number): number {
-  const value = set[index];
-  if (value === undefined) {
-    throw new RangeError(`code-point set is malformed at index ${String(index)}`);
+export function codePointSetOf(
+  node: CharClass | CategoryEscape,
+  generalCategory: GeneralCategorySource,
+): CodePointTest {
+  if (node.kind === 'category-escape') {
+    const mask = maskOf(node);
+    return (codePoint) => (mask & categoryBitOf(codePoint, generalCategory)) !== 0;
   }
-  return value;
-}
 
-/** Binary search over the flattened interval pairs. */
-export function codePointSetContains(set: CodePointSet, codePoint: number): boolean {
-  let lo = 0;
-  let hi = set.length / 2 - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    const start = set[2 * mid];
-    const end = set[2 * mid + 1];
-    // Both indices are in bounds for any set this module produces; the guard is what lets the
-    // reads stay unasserted, and a missing bound can only mean "not in the set".
-    if (start === undefined || end === undefined) return false;
-    if (codePoint < start) {
-      hi = mid - 1;
-    } else if (codePoint > end) {
-      lo = mid + 1;
+  // A range packed as low * 2^21 + high sorts by its low end; a code point needs 21 bits, and
+  // the 42 of a packed range are exact in a double.
+  const packed = new Float64Array(node.members.length);
+  let count = 0;
+  let mask = 0;
+  for (const member of node.members) {
+    switch (member.kind) {
+      case 'literal':
+        packed[count++] = member.codePoint * 0x200000 + member.codePoint;
+        break;
+      case 'class-range':
+        packed[count++] = member.low * 0x200000 + member.high;
+        break;
+      case 'category-escape':
+        mask |= maskOf(member);
+        break;
+    }
+  }
+  const sorted = packed.subarray(0, count).sort();
+
+  const lows = new Int32Array(count);
+  const highs = new Int32Array(count);
+  let ranges = 0;
+  for (const range of sorted) {
+    const low = Math.floor(range / 0x200000);
+    const high = range % 0x200000;
+    const last = highs[ranges - 1];
+    if (last !== undefined && low <= last + 1) {
+      highs[ranges - 1] = Math.max(last, high);
     } else {
-      return true;
+      lows[ranges] = low;
+      highs[ranges] = high;
+      ranges++;
     }
   }
-  return false;
-}
 
-export function complementCodePointSet(set: CodePointSet): CodePointSet {
-  const out: Interval[] = [];
-  let next = 0;
-  for (let k = 0; k < set.length; k += 2) {
-    const start = boundAt(set, k);
-    if (start > next) out.push({ lo: next, hi: start - 1 });
-    next = boundAt(set, k + 1) + 1;
-  }
-  if (next <= MAX_CODE_POINT) out.push({ lo: next, hi: MAX_CODE_POINT });
-  return fromIntervals(out);
-}
-
-export function unionCodePointSets(a: CodePointSet, b: CodePointSet): CodePointSet {
-  if (isEmptyCodePointSet(a)) return b;
-  if (isEmptyCodePointSet(b)) return a;
-  const raw: Interval[] = [];
-  addPairs(raw, a);
-  addPairs(raw, b);
-  return fromIntervals(raw);
-}
-
-export function intersectCodePointSets(a: CodePointSet, b: CodePointSet): CodePointSet {
-  const out: Interval[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    const aHi = boundAt(a, i + 1);
-    const bHi = boundAt(b, j + 1);
-    const lo = Math.max(boundAt(a, i), boundAt(b, j));
-    const hi = Math.min(aHi, bHi);
-    if (lo <= hi) out.push({ lo, hi });
-    if (aHi < bHi) {
-      i += 2;
-    } else {
-      j += 2;
+  const negated = node.negated;
+  const top = ranges - 1;
+  return (codePoint) => {
+    let low = 0;
+    let high = top;
+    while (low <= high) {
+      const mid = (low + high) >>> 1;
+      if (codePoint < (lows[mid] ?? 0)) {
+        high = mid - 1;
+      } else if (codePoint > (highs[mid] ?? 0)) {
+        low = mid + 1;
+      } else {
+        return !negated;
+      }
     }
-  }
-  return fromIntervals(out);
+    // A class naming no category never asks the source.
+    const inCategories = mask !== 0 && (mask & categoryBitOf(codePoint, generalCategory)) !== 0;
+    return negated !== inCategories;
+  };
 }
 
-// ── Category materialisation (cached) ─────────────────────────────────────
-
-const categoryCache = new Map<string, CodePointSet>();
-
-/**
- * The set of every code point in Unicode general category `name` — a full `[0, 0x10FFFF]` scan
- * against `categories.ts`'s tables the first time a given category is asked for, cached
- * thereafter. Only `disjoint.ts` calls this: the matcher tests category membership directly
- * (`isInCategory`) and never materialises the set of an entire category.
- */
-export function codePointSetOfCategory(name: string): CodePointSet {
-  const cached = categoryCache.get(name);
-  if (cached !== undefined) return cached;
-  const built = buildCategorySet(name);
-  categoryCache.set(name, built);
-  return built;
-}
-
-function buildCategorySet(name: string): CodePointSet {
-  const out: Interval[] = [];
-  let runStart = -1;
-  for (let cp = 0; cp <= MAX_CODE_POINT; cp++) {
-    if (isInCategory(name, cp)) {
-      if (runStart < 0) runStart = cp;
-    } else if (runStart >= 0) {
-      out.push({ lo: runStart, hi: cp - 1 });
-      runStart = -1;
-    }
-  }
-  if (runStart >= 0) out.push({ lo: runStart, hi: MAX_CODE_POINT });
-  return fromIntervals(out);
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-/** A single (not yet merged, not yet sorted) inclusive interval, used only while building a set. */
-interface Interval {
-  lo: number;
-  hi: number;
-}
-
-function addPairs(raw: Interval[], flat: CodePointSet): void {
-  for (let k = 0; k < flat.length; k += 2)
-    raw.push({ lo: boundAt(flat, k), hi: boundAt(flat, k + 1) });
-}
-
-/** Sorts by low bound and coalesces overlapping or adjacent intervals into a normalised set. */
-function fromIntervals(raw: readonly Interval[]): CodePointSet {
-  if (raw.length === 0) return EMPTY_CODE_POINT_SET;
-  const sorted = [...raw].sort((p, q) => p.lo - q.lo);
-  const merged: Interval[] = [];
-  let current: Interval | undefined;
-  for (const next of sorted) {
-    if (current === undefined) {
-      current = { ...next };
-    } else if (next.lo <= current.hi + 1) {
-      current.hi = Math.max(current.hi, next.hi);
-    } else {
-      merged.push(current);
-      current = { ...next };
-    }
-  }
-  if (current !== undefined) merged.push(current);
-  const flat: number[] = [];
-  for (const interval of merged) flat.push(interval.lo, interval.hi);
-  return flat;
+function maskOf(escape: CategoryEscape): number {
+  const mask = categoryMask(escape.category);
+  return escape.complement ? ALL_CATEGORIES & ~mask : mask;
 }
