@@ -136,8 +136,8 @@ day it does not match is the day it matters.
       brackets, no zone identifier, no IPvFuture; `[::1]` and `::1` one value) and `media_type`
       (RFC 6838 with RFC 9110 parameters under `allow_parameters`; facets `types` and `suffixes`;
       names and `charset` compared without ASCII case, parameters a map). The IDNA2008 derived
-      property and `Bidi_Class` are checked-in tables (`unicode/idna-tables.ts`,
-      `unicode/bidi-tables.ts`), never the host's
+      property and `Bidi_Class` are checked-in tables (`net/idna-tables.ts`,
+      `net/bidi-tables.ts`), never the host's
 - [x] Binary types — `base64`, `base64url`, `base32`, `hex`
 - [x] Temporal types — `date`, `time`, `datetime`, `duration`
 - [x] Tree model — `Value` nodes, RFC 6901 pointers

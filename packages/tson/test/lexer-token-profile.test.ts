@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isXidContinue } from '../src/unicode/xid.js';
-import { isUnquotedTokenContinue, isUnquotedTokenStart } from '../src/unicode/token-profile.js';
+import { isUnquotedTokenContinue, isUnquotedTokenStart } from '../src/lexer/tokenProfile.js';
 
 // §7.1's UAX #31 profile (requirement R1):
 //   Start    = XID_Start ∪ Nd ∪ { - + . }

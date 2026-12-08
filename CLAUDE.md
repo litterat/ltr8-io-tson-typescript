@@ -73,7 +73,7 @@ text and are ordinary sync functions. Above `TypeReader`, the facades drive with
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Four zones and one import rule carry real design
+fires, the fix is the import, not the rule. Five zones and one import rule carry real design
 weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
@@ -107,6 +107,11 @@ weight:
   local stand-ins, since neither may import the other; `schema-bindings.test.ts` fails the
   typecheck if they differ. The policy types (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`)
   are TSON's and sit above it in `core/policy.ts`, as the reference keeps them in `tson-base`.
+  TSON's unquoted-token profile and its whitespace groups are the lexer's (`lexer/tokenProfile.ts`,
+  `lexer/whitespace.ts`).
+- `src/net` may import only itself and `src/unicode`. It holds IDNA2008's code-point rules and RFC
+  5893's Bidi rule with the tables they read, which the reference keeps in `ltr8-net`: a protocol
+  over Unicode properties, and no part of the Unicode library.
 
 ## Conventions
 
@@ -176,8 +181,8 @@ in conversation rather than silently picking.
   `src/unicode/general-category.ts` (general categories, for a pattern's `\p{..}`), and by
   `scripts/gen-normalization-tables.mjs` into `src/unicode/normalization-tables.ts`, and — for the
   `hostname` and `host` atoms and the identity rules of §2.2.1 — by `scripts/gen-idna-tables.mjs`
-  into `src/unicode/idna-tables.ts` (RFC 5892's IDNA2008 derived property) and
-  `scripts/gen-bidi-tables.mjs` into `src/unicode/bidi-tables.ts` (the `Bidi_Class` values RFC
+  into `src/net/idna-tables.ts` (RFC 5892's IDNA2008 derived property) and
+  `scripts/gen-bidi-tables.mjs` into `src/net/bidi-tables.ts` (the `Bidi_Class` values RFC
   5893's rule reads). ECMAScript has no property escape for `Bidi_Class`, so the Bidi generator
   reads the `@unicode/unicode-16.0.0` UCD package instead of the host; that package is installed
   with `npm install --no-save` for the run and is never a dependency of the repository. All five

@@ -1,4 +1,4 @@
-import { isNd, isXidContinue, isXidStart } from './xid.js';
+import { isNd, isXidContinue, isXidStart } from '../unicode/xid.js';
 
 /**
  * The unquoted-token profile (§7.1): TSON's declared profile of Unicode identifiers per UAX #31
@@ -10,9 +10,9 @@ import { isNd, isXidContinue, isXidStart } from './xid.js';
  * ```
  *
  * (`Nd` is not repeated in `Continue` because every `Nd` code point is already `XID_Continue`.)
- * This lives beside the identifier tables it composes rather than in the lexer, since it is a
- * pure Unicode-property question with nothing lexer-specific about it — no lookahead, no token
- * boundaries, just "may this code point occupy this position of an unquoted token".
+ * This is a module of its own rather than part of the scanner, since it is a pure
+ * Unicode-property question — no lookahead, no token boundaries, just "may this code point occupy
+ * this position of an unquoted token". The identifier tables it composes are `unicode/xid.ts`'s.
  *
  * The three extension characters `-`, `+`, `.` are all `Pattern_White_Space`'s sibling property
  * `Pattern_Syntax` and therefore immutable, so the profile is frozen exactly here: the
@@ -37,8 +37,8 @@ import { isNd, isXidContinue, isXidStart } from './xid.js';
  * them here. What constrains a joiner is not this profile but a *name* rule: the identifier
  * grammar's contextual rule at naming positions (§7.7 rule 2, UTS #39 §3.1.1.1's contexts A1, A2,
  * B), applied above this module — a joining control is ordinary token content everywhere, and
- * whether it may stand in a *name* is a question this module does not answer. `identifier-profile.ts`
- * implements the rest of §7.7 and documents exactly where rule 2 composes on top.
+ * whether it may stand in a *name* is a question this module does not answer.
+ * `unicode/identifier-profile.ts` implements the rest of §7.7 and documents exactly where rule 2 composes on top.
  *
  * Because {@link isXidStart}/{@link isXidContinue} are the real `XID_Start`/`XID_Continue` tables
  * rather than the Java reference implementation's `Character.isUnicodeIdentifierStart`/`Part`

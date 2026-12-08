@@ -2,7 +2,7 @@
  * `Pattern_White_Space` (§7.2 rule 1): the eleven code points the lexer consumes between tokens.
  *
  * UAX #31 guarantees `Pattern_White_Space` is immutable — membership never changes between
- * Unicode versions, unlike `XID_Start`/`XID_Continue`/`Nd` in {@link "./xid.js"}, which grow.
+ * Unicode versions, unlike `XID_Start`/`XID_Continue`/`Nd` in `unicode/xid.ts`, which grow.
  * That is why this is a fixed, hand-written check rather than a generated table: there is
  * nothing for a table to encode that could ever go stale.
  *
@@ -26,7 +26,7 @@
  * token boundary already exists (adjacent to horizontal space or a line terminator, at the start
  * or end of a line, or between two tokens a structural or special token already separates). A run
  * of them standing where the surrounding characters would otherwise continue one unquoted token is
- * a lexer error — that adjacency check is the lexer's own job (`lexer/lexer.ts`), not this
+ * a lexer error — that adjacency check is the scanner's (`lexer.ts`), not this
  * module's; this module answers only "which group is this code point in".
  */
 

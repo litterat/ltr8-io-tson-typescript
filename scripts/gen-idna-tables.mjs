@@ -2,7 +2,7 @@
 /**
  * Generates the checked-in IDNA2008 table:
  *
- *   packages/tson/src/unicode/idna-tables.ts   RFC 5892's derived property, per code point, and the
+ *   packages/tson/src/net/idna-tables.ts   RFC 5892's derived property, per code point, and the
  *                                               three general-category classes IDNA's own label
  *                                               checks ask about
  *
@@ -47,7 +47,7 @@ import { EMITTED_RUNTIME, emitTable } from './valued-ranges.mjs';
 const MAX_CODE_POINT = 0x10ffff;
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/idna-tables.ts');
+const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/net/idna-tables.ts');
 const IANA_CSV = join(
   REPO_ROOT,
   '.references/ltr8-io-tson-java/ltr8-unicode/src/test/resources/io/ltr8/unicode/idna-tables-12.0.0-properties.csv',

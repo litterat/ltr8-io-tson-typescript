@@ -13,7 +13,7 @@
  * is when their `text` forms are.
  *
  * **Validity is IDNA2008's, and nothing is mapped.** A U-label must already be in its one valid
- * form -- NFC, every code point `PVALID` or meeting its contextual rule (`unicode/idna.ts`), the
+ * form -- NFC, every code point `PVALID` or meeting its contextual rule (`net/idna.ts`), the
  * name meeting RFC 5893's Bidi rule -- and text that is not is refused with what to write instead,
  * never rewritten into it. UTS #46's mapping is what would rewrite it, and its tables move with
  * each Unicode release. The one fold is ASCII's: `A`-`Z` read as `a`-`z`, in an LDH label, an
@@ -33,8 +33,8 @@
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { asciiLowercase, nfkcCasefold } from '../../unicode/normalization.js';
-import { bidiViolation, hasRightToLeft } from '../../unicode/bidi.js';
-import { isDecimalDigit, uLabelProblem } from '../../unicode/idna.js';
+import { bidiViolation, hasRightToLeft } from '../../net/bidi.js';
+import { isDecimalDigit, uLabelProblem } from '../../net/idna.js';
 import { toNfc } from '../../unicode/nfc.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { punycodeDecode, punycodeEncode } from './punycode.js';

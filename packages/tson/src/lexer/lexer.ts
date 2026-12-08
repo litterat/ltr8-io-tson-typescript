@@ -1,15 +1,10 @@
 import { TsonInternalError, TsonLexError } from '../core/errors.js';
 import { START, position, type Position } from '../core/position.js';
 import { NEED_INPUT, type ByteInput, type Task } from '../io/bytes.js';
-import {
-  isHorizontalSpace,
-  isIgnorableFormat,
-  isUnquotedTokenContinue,
-  isUnquotedTokenNfc,
-  isUnquotedTokenStart,
-  isWsLineTerm,
-} from '../unicode/index.js';
+import { isUnquotedTokenNfc } from '../unicode/nfc.js';
 import type { Token, TokenForm, TokenType } from './token.js';
+import { isUnquotedTokenContinue, isUnquotedTokenStart } from './tokenProfile.js';
+import { isHorizontalSpace, isIgnorableFormat, isWsLineTerm } from './whitespace.js';
 
 /**
  * Converts TSON source bytes into a stream of {@link TokenType}s per §7.2-§7.3.

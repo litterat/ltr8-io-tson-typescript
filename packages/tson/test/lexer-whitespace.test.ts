@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPatternWhiteSpace } from '../src/unicode/whitespace.js';
+import { isPatternWhiteSpace } from '../src/lexer/whitespace.js';
 
 // §7.2 rule 1: "Characters with the Pattern_White_Space property are consumed and not emitted
 // as tokens. The set is immutable: U+0009 (TAB), U+000A (LF), U+000B (VT), U+000C (FF), U+000D
