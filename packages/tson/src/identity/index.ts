@@ -16,8 +16,8 @@
  * operate on raw bytes and {@link canonicalizeIdentity} on a URI string — so this is the smallest
  * useful piece of the library that a build can take on its own.
  *
- * No platform API is involved at all: `link/contentHash.ts`'s own SHA-256 is a hand-written,
- * zero-dependency implementation (`CLAUDE.md`'s own constraint), so this subpath is not Node-only
+ * No platform API is involved at all: `link/contentHash.ts`'s own SHA-256 is hand-written and
+ * depends on nothing, so this subpath is not Node-only
  * the way `@ltr8/tson/source` is, and {@link sha256HexSync} needs no `await` to use.
  */
 export {

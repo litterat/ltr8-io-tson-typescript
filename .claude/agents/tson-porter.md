@@ -41,7 +41,7 @@ suspension cannot be reintroduced locally.
 **No regex in the grammar.** The number grammar is hand-written, one function per ABNF rule. The
 reference states this explicitly for the benefit of ports.
 
-**Zero runtime dependencies.** Not one, for any reason.
+**One runtime dependency, `@ltr8/iregex`.** Not a second, for any reason.
 
 # Tests
 

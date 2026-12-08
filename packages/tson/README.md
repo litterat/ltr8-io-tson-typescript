@@ -3,7 +3,8 @@
 A TypeScript implementation of **TSON** (Typed Schema Object Notation) — a streaming parser, schema
 compiler and validator for a typed, human-readable data format.
 
-**Zero runtime dependencies.** Node 24+ and modern browsers.
+**One runtime dependency**, the I-Regexp library `@ltr8/iregex`, which has none of its own. Node
+24+ and modern browsers.
 
 ```bash
 npm install @ltr8/tson
@@ -37,7 +38,7 @@ Take only what you need; importing `parse` does not pull in the schema compiler.
 | `@ltr8/tson/bind`     | binding descriptors and combinators                                                                         |
 | `@ltr8/tson/schema`   | the resolved-schema value model                                                                             |
 | `@ltr8/tson/write`    | the writers                                                                                                 |
-| `@ltr8/tson/regex`    | the RFC 9485 I-Regexp engine, standalone and ReDoS-safe                                                     |
+| `@ltr8/tson/regex`    | RFC 9485 I-Regexp as TSON reads it: `@ltr8/iregex` over the checked-in Unicode tables                       |
 | `@ltr8/tson/identity` | content hashing and canonical identity                                                                      |
 | `@ltr8/tson/stdlib`   | the six bundled schemas (`meta` is the kernel), embedded                                                    |
 | `@ltr8/tson/source`   | schema fetching over HTTPS and from disk — **Node only**, and deliberately unreachable from a browser build |

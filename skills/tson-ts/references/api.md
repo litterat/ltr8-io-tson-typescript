@@ -475,7 +475,8 @@ interface Regex {
   readonly pattern: string;
   matches(input: string): boolean; // RFC 9485 §3 full-match, linear time, no ReDoS
 }
-class TsonRegexSyntaxError extends Error {
+class IRegexSyntaxError extends Error {
+  // @ltr8/iregex's own, re-exported
   readonly description: string; // the reason alone
   readonly pattern: string; // exactly as passed
   readonly position: number; // code points, at the first code point of the construct refused
@@ -484,7 +485,7 @@ function generalCategory(codePoint: number): string; // the checked-in tables, t
 const UNICODE_VERSION: string; // the Unicode version of those tables
 ```
 
-It names no TSON type: the engine, and the General_Category tables it is read with. Anything outside the
+It names no TSON type: the library `@ltr8/iregex`, and the General_Category tables it is read with. Anything outside the
 interoperable subset (`\d`/`\w`/`\s`, class subtraction, captures, back-references, lookaround,
 Unicode blocks, non-greedy quantifiers) is a syntax error, not a silent acceptance.
 

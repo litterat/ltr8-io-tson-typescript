@@ -7,7 +7,7 @@ import {
   TsonLexError,
   TsonParseError,
 } from '../src/core/errors.js';
-import { TsonRegexSyntaxError } from '../src/regex/errors.js';
+import { IRegexSyntaxError, parseRegex } from '../src/pattern/index.js';
 
 const POSITION = { line: 3, column: 12, offset: 47 };
 
@@ -88,39 +88,21 @@ describe('structural errors carry expected/actual (§8.1)', () => {
   });
 });
 
-describe('the I-Regexp error stays inside the regex leaf', () => {
-  // regex/ imports nothing outside itself — an enforced zone — so its error cannot extend
-  // TsonError. This is deliberate and matches the reference implementation, where
-  // TsonRegexSyntaxException extends RuntimeException rather than any TSON base.
+describe("the I-Regexp error is the library's own", () => {
+  // `@ltr8/iregex` names no TSON type, so its error cannot extend TsonError. The schema layer
+  // that compiles a pattern is what wraps it.
 
-  it('is an Error but deliberately not a TsonError', () => {
-    const error = new TsonRegexSyntaxError('bad quantifier', 'a{2,1}', 3);
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toBeInstanceOf(TsonRegexSyntaxError);
-    expect(error instanceof TsonError).toBe(false);
-  });
-
-  it('carries the pattern and the code-point position that failed', () => {
-    const error = new TsonRegexSyntaxError('bad quantifier', 'a{2,1}', 3);
-    expect(error.pattern).toBe('a{2,1}');
-    expect(error.position).toBe(3);
-    expect(error.message).toContain('a{2,1}');
-    expect(error.message).toContain('3');
-  });
-
-  it('counts the position in code points, not UTF-16 units', () => {
-    // A pattern containing an astral character would otherwise report a position no reader can
-    // count to. The engine supplies the index; this pins what the index means.
-    const pattern = '\u{1F600}{2,1}';
-    const error = new TsonRegexSyntaxError('bad quantifier', pattern, 1);
-    expect(error.position).toBe(1);
-    expect(Array.from(pattern)[0]).toBe('\u{1F600}');
-  });
-
-  it('keeps a working prototype chain across subclassing', () => {
-    class Narrower extends TsonRegexSyntaxError {}
-    const error = new Narrower('x', 'y', 0);
-    expect(error).toBeInstanceOf(Narrower);
-    expect(error).toBeInstanceOf(TsonRegexSyntaxError);
+  it('is an Error but not a TsonError', () => {
+    let caught: unknown;
+    try {
+      parseRegex('a{2,1}');
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught).toBeInstanceOf(IRegexSyntaxError);
+    expect(caught instanceof TsonError).toBe(false);
+    expect((caught as IRegexSyntaxError).pattern).toBe('a{2,1}');
+    expect((caught as IRegexSyntaxError).position).toBe(1);
   });
 });

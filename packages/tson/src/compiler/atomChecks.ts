@@ -752,7 +752,7 @@ function textMemberCoherence(
  * §5.7's length-family coherence, shared by `text_type`, `regex_type`, `uri_type` and
  * `email_type` alike (§9): the floor may not exceed the ceiling, no count may be negative, and
  * `length` — pinning both ends at once — must itself fall inside whatever range the other two
- * leave. `pattern` is parsed here, once, against RFC 9485's I-Regexp grammar (`regex/`): a
+ * leave. `pattern` is parsed here, once, against RFC 9485's I-Regexp grammar (`pattern/`): a
  * pattern that fails to parse is itself a coherence violation, naming why, rather than a silent
  * pass that leaves {@link textMemberCoherence}'s own member-vs-pattern rule unable to run.
  */

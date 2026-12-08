@@ -4,7 +4,7 @@
   "type": "module",
   "sideEffects": false,
   "license": "Apache-2.0",
-  "description": "TSON (Typed Schema Object Notation) \u2014 streaming parser, schema compiler and validator. Zero runtime dependencies.",
+  "description": "TSON (Typed Schema Object Notation) \u2014 streaming parser, schema compiler and validator. One runtime dependency, which has none.",
   "keywords": [
     "tson",
     "parser",
@@ -151,6 +151,9 @@
     "dist",
     "LICENSE"
   ],
+  "dependencies": {
+    "@ltr8/iregex": "^1.0.0"
+  },
   "scripts": {
     "build": "tsup",
     "clean": "rm -rf dist dist-types *.tsbuildinfo"

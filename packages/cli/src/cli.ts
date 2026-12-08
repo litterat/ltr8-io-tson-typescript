@@ -19,8 +19,8 @@
  *
  * Argument parsing is hand-rolled, deliberately, matching the reference implementation's own
  * choice for the same reason it states: the flag set is small and fixed enough that a real
- * parsing library buys nothing here, and `@ltr8/tson`'s own "zero runtime dependencies" ethos
- * extends to this sibling package even though nothing forces it to.
+ * parsing library buys nothing here, and `@ltr8/tson`'s own reluctance to take a runtime
+ * dependency extends to this sibling package even though nothing forces it to.
  */
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

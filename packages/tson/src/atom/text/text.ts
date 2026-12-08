@@ -33,8 +33,8 @@
  * match is `ATOM_CONSTRAINT_VIOLATION` (§7.4, §5.5). `pattern` is parsed once, at reader-build
  * time -- schema load has already validated its syntax (`compiler/atomChecks.ts`'s own
  * `textCoherence`), so a pattern reaching this module is always well-formed, and re-parsing it
- * per read would repeat work every value pays for. `regex/`'s own `matches` runs a Thompson-NFA
- * (`pike.ts`), never a host `RegExp`, matching every other read path's own I-Regexp use, and
+ * per read would repeat work every value pays for. `@ltr8/iregex`'s `matches` runs a Thompson
+ * NFA, never a host `RegExp`, matching every other read path's own I-Regexp use, and
  * `pattern/` has its `\p{..}` judged by the checked-in General_Category tables, never the host's.
  */
 

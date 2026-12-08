@@ -14,8 +14,8 @@
  *
  * Narrower subpaths exist for a consumer who wants less still: `@ltr8/tson/tree` (the document
  * tree alone), `@ltr8/tson/bind` (binding descriptors), `@ltr8/tson/schema` (the resolved-schema
- * value model), `@ltr8/tson/write` (every writer directly) and `@ltr8/tson/regex` (the I-Regexp
- * engine, standalone). `@ltr8/tson/source` is the one subpath this entry never reaches on its
+ * value model), `@ltr8/tson/write` (every writer directly) and `@ltr8/tson/regex` (I-Regexp
+ * as a schema's `pattern` is read). `@ltr8/tson/source` is the one subpath this entry never reaches on its
  * own: the two hardened, Node-only `SchemaSource` implementations (`source/index.ts`'s own top
  * note on why a browser build must opt in explicitly).
  */
