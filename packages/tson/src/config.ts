@@ -73,8 +73,8 @@ import type {
   LimitsPolicy,
   NestingLimitOptions,
 } from './core/limits.js';
-import { processorPolicy } from './unicode/policy.js';
-import type { IdentifierPolicy, ProcessorPolicy, TokenPolicy } from './unicode/policy.js';
+import { processorPolicy } from './core/policy.js';
+import type { IdentifierPolicy, ProcessorPolicy, TokenPolicy } from './core/policy.js';
 import { canonicalizeIdentity } from './link/identity.js';
 import { declaredSha256, isAddressable, sha256HexSync, UNADDRESSABLE } from './link/contentHash.js';
 import { linkSchema, type LinkedSchema } from './link/link.js';

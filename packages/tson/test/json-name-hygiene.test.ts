@@ -18,7 +18,7 @@ import { compileJsonSchema, type JsonCompiledSchema } from '../src/json/schema/c
 import { readJsonTree, validateJson, type ReadJsonOptions } from '../src/json/facade.js';
 import { parseJson } from '../src/json/index.js';
 import { jsonValueToText } from '../src/json/write.js';
-import { DEFAULT_IDENTIFIER_POLICY, permitting } from '../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, permitting } from '../src/core/policy.js';
 import { scriptNamed } from '../src/unicode/uts39.js';
 import { resolveUserSchema } from './compiler-schema-fixtures.js';
 

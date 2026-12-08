@@ -17,12 +17,12 @@
  * split) and would risk checking a token twice wherever a dispatcher peeks and this package's own
  * reader also consumes it.
  *
- * **Restriction-level only, matching `unicode/policy.ts`'s own {@link TokenPolicy} doc**:
+ * **Restriction-level only, matching `core/policy.ts`'s own {@link TokenPolicy} doc**:
  * {@link tokenHygieneRefusal} can only ever report that one rule, so — unlike
  * {@link import('./nameHygiene.js').nameHygieneRefuses} — there is no mechanism to name.
  */
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
-import { tokenHygieneRefusal } from '../../unicode/policy.js';
+import { tokenHygieneRefusal } from '../../core/policy.js';
 import type { JsonReadContext } from '../readContext.js';
 
 /**

@@ -29,7 +29,7 @@ import { isValueEntry } from '../schema/meta/typedef.js';
 import { listEventSource } from '../stream/listSource.js';
 import { dataValueEvents } from './dataValueEvents.js';
 import { compile, type CompiledSchema } from './compile.js';
-import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../core/policy.js';
 
 /** One held value with where it sits in its entry. */
 interface Held {

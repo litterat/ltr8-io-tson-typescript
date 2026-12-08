@@ -9,7 +9,7 @@ import {
   DEFAULT_IDENTIFIER_POLICY,
   perSegment,
   withSkeletonDistinctness,
-} from '../src/unicode/policy.js';
+} from '../src/core/policy.js';
 import { UTS39_VERSION } from '../src/unicode/uts39.js';
 import type { Top, TypeRef } from '../src/schema/meta/typedef.js';
 import type { NamedField } from '../src/schema/meta/bodies.js';
@@ -377,7 +377,7 @@ describe('checkNameHygiene: the rule never fires on a lone name', () => {
     // U+043F (Cyrillic п) and U+0430 (Cyrillic а) are distinct letters -- the two field names
     // below have different skeletons, so mechanism 1 stays silent regardless of policy; the
     // per-segment relaxation is what mechanism 3 needs to admit a single non-Latin-script
-    // segment inside an otherwise-Latin name (`unicode/policy.ts`'s own `id_пользователя`
+    // segment inside an otherwise-Latin name (`core/policy.ts`'s own `id_пользователя`
     // example).
     const s = schema('https://x/s.tn', [
       ['leaf', def(RECORD)],

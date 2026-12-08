@@ -72,7 +72,7 @@ import { externBoundary, type ForeignReaders } from './externReader.js';
 import { externVariantNames } from '../link/externAdmission.js';
 import { fieldNameRule } from '../reader/tree/fieldNames.js';
 import { bodyNameType } from '../link/bodyNameType.js';
-import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../core/policy.js';
 
 // ── CompiledSchema ───────────────────────────────────────────────────────────────────────────
 

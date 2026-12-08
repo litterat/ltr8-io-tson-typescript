@@ -13,7 +13,7 @@
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
 import { TsonNameHygieneRefusedError, type NameHygieneMechanism } from '../../core/errors.js';
 import type { ConfusableCollision } from '../../unicode/skeleton.js';
-import type { NameViolation } from '../../unicode/policy.js';
+import type { NameViolation } from '../../core/policy.js';
 import { UTS39_VERSION } from '../../unicode/uts39.js';
 import type { ReadContext } from '../contracts.js';
 

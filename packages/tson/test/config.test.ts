@@ -17,7 +17,7 @@ import {
   DEFAULT_TOKEN_POLICY,
   tokenPolicyAt,
   withRestrictionLevel,
-} from '../src/unicode/policy.js';
+} from '../src/core/policy.js';
 import { UTS39_VERSION } from '../src/unicode/uts39.js';
 import { bootstrapKernel } from '../src/schema/bootstrap.js';
 import { linkSchema, type LinkedSchema } from '../src/link/link.js';

@@ -24,11 +24,7 @@ import { describe, expect, it } from 'vitest';
 
 import { compileJsonSchema, type JsonCompiledSchema } from '../src/json/schema/compile.js';
 import { validateJson } from '../src/json/facade.js';
-import {
-  DEFAULT_IDENTIFIER_POLICY,
-  tokenPolicyAt,
-  type TokenPolicy,
-} from '../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, tokenPolicyAt, type TokenPolicy } from '../src/core/policy.js';
 import { resolveUserSchema } from './compiler-schema-fixtures.js';
 
 const CYRILLIC_A = 'а';

@@ -9,6 +9,10 @@ import type { TypeBase } from './typedef.js';
  * kernel's `normalization` enum, a facet of every text family. `NONE` leaves the token's text as
  * written; `NFC`, `NFKC` and `NFKC_CASEFOLD` are the Unicode normalization forms (UAX #15; the last
  * adds the NFKC case fold); `ASCII_CASEFOLD` folds A-Z only. No comparison goes below NFC.
+ *
+ * A local stand-in for `unicode/normalization.ts`'s `Normalization`, which `schema/meta` may not
+ * import: the same string-literal union, so a value of either is a value of the other with no
+ * conversion. `test/schema-bindings.test.ts` fails the typecheck if the two differ.
  */
 export type Normalization = 'NONE' | 'NFC' | 'NFKC' | 'NFKC_CASEFOLD' | 'ASCII_CASEFOLD';
 
@@ -17,6 +21,9 @@ export type Normalization = 'NONE' | 'NFC' | 'NFKC' | 'NFKC_CASEFOLD' | 'ASCII_C
  * kernel's `identifier_base`. `XID` is `XID_Start`/`XID_Continue`, `ID` is `ID_Start`/`ID_Continue`,
  * `ASCII` their ASCII members (Start `A`-`Z` `a`-`z`, Continue adding `0`-`9` and `_`), and `NONE`
  * draws nothing, leaving the set to the profile's own additions.
+ *
+ * A local stand-in for `unicode/identifier-profile.ts`'s `IdentifierBase`, on the same terms as
+ * {@link Normalization}.
  */
 export type IdentifierBase = 'XID' | 'ID' | 'ASCII' | 'NONE';
 

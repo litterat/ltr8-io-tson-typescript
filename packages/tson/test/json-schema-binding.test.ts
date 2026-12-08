@@ -184,7 +184,7 @@ describe('JSON schema binding ([TSON-JSON] §3.4)', () => {
     });
 
     it('an explicit UNRESTRICTED policy admits the look-alike name, which then reports as an unrecognised field instead', async () => {
-      const { DEFAULT_IDENTIFIER_POLICY } = await import('../src/unicode/policy.js');
+      const { DEFAULT_IDENTIFIER_POLICY } = await import('../src/core/policy.js');
       const result = validateJson(LOOK_ALIKE, {
         schema: schema(),
         root: 'person',

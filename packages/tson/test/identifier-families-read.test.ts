@@ -14,7 +14,7 @@ import { isNameRefusal, isVerdict, type Diagnostic } from '../src/core/diagnosti
 import { TsonNameHygieneRefusedError } from '../src/core/errors.js';
 import { compileJsonSchema } from '../src/json/schema/compile.js';
 import { validateJson } from '../src/json/facade.js';
-import { DEFAULT_IDENTIFIER_POLICY, withSkeletonDistinctness } from '../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, withSkeletonDistinctness } from '../src/core/policy.js';
 import { resolveUserSchema } from './compiler-schema-fixtures.js';
 
 const SCHEMA_SOURCE = `

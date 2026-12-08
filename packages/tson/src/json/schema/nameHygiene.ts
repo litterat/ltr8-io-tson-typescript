@@ -17,7 +17,7 @@
  * NameHygiene.java`): mechanism 1 is a *relation* over a whole scope (every field a record
  * declares, checked once at schema-link time by `link/nameHygiene.ts`), and has nothing further to
  * say about one arriving, unmatched member name compared against nothing. Calling this package's
- * own `unicode/policy.ts#nameHygieneRefusal` with a **single-element** scope achieves exactly that
+ * own `core/policy.ts#nameHygieneRefusal` with a **single-element** scope achieves exactly that
  * split for free: `firstConfusableCollision` never fires over one name, so only the per-name
  * `identifier-status`/`restriction-level` checks ever run here — no second implementation of
  * either rule, and the reused function's own scope-relation half degrades to a no-op rather than
@@ -25,7 +25,7 @@
  */
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
 import type { IdentifierProfile } from '../../unicode/identifier-profile.js';
-import { judgeName, nameHygieneRefusal } from '../../unicode/policy.js';
+import { judgeName, nameHygieneRefusal } from '../../core/policy.js';
 import type { ConfusableCollision } from '../../unicode/skeleton.js';
 import type { JsonReadContext } from '../readContext.js';
 

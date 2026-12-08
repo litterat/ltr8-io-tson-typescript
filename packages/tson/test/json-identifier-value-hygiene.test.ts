@@ -19,7 +19,7 @@ import {
   DEFAULT_IDENTIFIER_POLICY,
   withSkeletonDistinctness,
   type IdentifierPolicy,
-} from '../src/unicode/policy.js';
+} from '../src/core/policy.js';
 import { resolveUserSchema } from './compiler-schema-fixtures.js';
 
 /** `\\u0430dmin`: the first letter is U+0430 CYRILLIC SMALL LETTER A -- a mixed-script name. */

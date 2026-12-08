@@ -1,4 +1,4 @@
-import type { NameHygieneMechanism } from '../unicode/policy.js';
+import type { NameHygieneMechanism } from './policy.js';
 import {
   TsonAtomParseError,
   type SchemaFetchReason,

@@ -77,6 +77,12 @@ export default defineConfig(
         {
           zones: [
             {
+              target: './packages/tson/src/unicode/**',
+              from: './packages/tson/src/!(unicode)/**',
+              message:
+                'unicode/ holds Unicode Character Database properties and the algorithms over them; it must import nothing outside itself. Policy over them belongs in core/policy.ts.',
+            },
+            {
               target: './packages/tson/src/tree/**',
               from: './packages/tson/src/!(tree|core|annotations|value)/**',
               message:

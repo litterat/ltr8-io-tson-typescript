@@ -8,7 +8,7 @@ import {
   restrictedCharacterViolation,
   type IdentifierProfile,
 } from '../../src/unicode/identifier-profile.js';
-import { DEFAULT_IDENTIFIER_POLICY, judgeName, perSegment } from '../../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, judgeName, perSegment } from '../../src/core/policy.js';
 import { createConfusableScope } from '../../src/unicode/skeleton.js';
 
 // [TSON-SCHEMA] §5.5, §7.7: an identifier profile as data, built from `identifier_type`'s facets.

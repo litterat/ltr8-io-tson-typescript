@@ -3,7 +3,7 @@ import { runSync } from '../src/io/bytes.js';
 import { schemalessTreeReader } from '../src/reader/schemaless/tree.js';
 import { bodyContextOver, collectingContextOver } from './reader-tree-helpers.js';
 import { TsonNameHygieneRefusedError } from '../src/core/errors.js';
-import { DEFAULT_TOKEN_POLICY, tokenPolicyAt, type TokenPolicy } from '../src/unicode/policy.js';
+import { DEFAULT_TOKEN_POLICY, tokenPolicyAt, type TokenPolicy } from '../src/core/policy.js';
 import type { Value } from '../src/tree/nodes.js';
 
 /**

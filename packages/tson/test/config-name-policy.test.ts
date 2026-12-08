@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createTson } from '../src/config.js';
 import { standardLibrary } from '../src/stdlib/index.js';
 import { TsonNameHygieneRefusedError } from '../src/core/errors.js';
-import { DEFAULT_IDENTIFIER_POLICY, withSkeletonDistinctness } from '../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, withSkeletonDistinctness } from '../src/core/policy.js';
 
 /**
- * `config.ts`'s own exposure of {@link import('../src/unicode/policy.js').IdentifierPolicy} -- a plain
+ * `config.ts`'s own exposure of {@link import('../src/core/policy.js').IdentifierPolicy} -- a plain
  * config field, stated once on the instance the way `maxNestingDepth`/`schemaSource` already are.
  * Kept as its own file rather than added to `config.test.ts`: that file is under concurrent edit
  * elsewhere in this work, and this is a small, self-contained addition.

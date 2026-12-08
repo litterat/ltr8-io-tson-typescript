@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { readTree, validate } from '../src/facade/tree.js';
-import { DEFAULT_IDENTIFIER_POLICY } from '../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY } from '../src/core/policy.js';
 import { compile, type CompiledSchema } from '../src/compiler/compile.js';
 import {
   TsonInternalError,

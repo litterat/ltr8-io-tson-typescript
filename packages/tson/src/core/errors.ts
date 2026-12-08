@@ -322,9 +322,9 @@ export abstract class TsonRefusedError extends TsonError {
 
 /**
  * [TSON-DATA] §8.2's mechanism that refused a name -- see {@link TsonNameHygieneRefusedError}.
- * Kept here rather than imported from `unicode/policy.ts`'s own identically-shaped type: `core/`
- * sits below `unicode/` in this package's import graph, and a plain string-literal union needs no
- * shared identity to be assignable both ways.
+ * Kept here rather than imported from `core/policy.ts`'s own identically-shaped type: `policy.ts`
+ * reaches this module through `limits.ts`, so importing it here would close a cycle, and a plain
+ * string-literal union needs no shared identity to be assignable both ways.
  */
 export type NameHygieneMechanism =
   'skeleton-distinctness' | 'identifier-status' | 'restriction-level';
@@ -350,7 +350,7 @@ export class TsonNameHygieneRefusedError extends TsonRefusedError {
   readonly mechanism: NameHygieneMechanism;
   /**
    * The offending name, or (for `'skeleton-distinctness'`, a relation over a pair) the confusable
-   * pair `[first, second]` in the order they occurred -- `unicode/policy.ts`'s own
+   * pair `[first, second]` in the order they occurred -- `core/policy.ts`'s own
    * `NameHygieneRefusal.names`.
    */
   readonly names: readonly string[];

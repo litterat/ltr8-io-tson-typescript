@@ -2,8 +2,7 @@ import {
   profileSeparates,
   restrictedCharacterViolation,
   type IdentifierProfile,
-} from './identifier-profile.js';
-import { firstConfusableCollision } from './skeleton.js';
+} from '../unicode/identifier-profile.js';
 import {
   DEFAULT_RESTRICTION_LEVEL,
   DEFAULT_RESTRICTION_UNIT,
@@ -12,9 +11,10 @@ import {
   type RestrictionLevel,
   type RestrictionUnit,
   type ScriptCombination,
-} from './restriction-level.js';
-import { limitsPolicyOf, type LimitsPolicy } from '../core/limits.js';
-import { identifierStatusAllowed, UTS39_VERSION, type ScriptId } from './uts39.js';
+} from '../unicode/restriction-level.js';
+import { firstConfusableCollision } from '../unicode/skeleton.js';
+import { identifierStatusAllowed, UTS39_VERSION, type ScriptId } from '../unicode/uts39.js';
+import { limitsPolicyOf, type LimitsPolicy } from './limits.js';
 
 /**
  * The rule §8.2's two policies share: a UTS #39 §5.2 restriction level and the script combinations
@@ -84,8 +84,8 @@ export interface IdentifierPolicy extends ScriptRule {
   readonly perSegment: boolean;
   /**
    * Mechanism 1: no two names in one scope may share a UTS #39 `skeleton()`
-   * (`./skeleton.js`'s `firstConfusableCollision`). A relation over the scope, not a property of
-   * one name -- it never fires on a lone name, `id_пользователя` included.
+   * (`unicode/skeleton.ts`'s `firstConfusableCollision`). A relation over the scope, not a property
+   * of one name -- it never fires on a lone name, `id_пользователя` included.
    */
   readonly skeletonDistinctness: boolean;
 }
@@ -143,7 +143,7 @@ export function perSegment(policy: IdentifierPolicy, enabled = true): Identifier
   return { ...policy, perSegment: enabled };
 }
 
-/** The unit `policy` applies its level over, in `restriction-level.ts`'s vocabulary. */
+/** The unit `policy` applies its level over, in `unicode/restriction-level.ts`'s vocabulary. */
 function unitOf(policy: IdentifierPolicy): RestrictionUnit {
   return policy.perSegment ? 'PER_SEGMENT' : DEFAULT_RESTRICTION_UNIT;
 }
@@ -267,8 +267,8 @@ const HYPHEN = 0x2d;
 function firstDisallowedIdentifierStatusCharacter(name: string): string | undefined {
   for (const character of name) {
     const codePoint = character.codePointAt(0);
-    // `character` iterates `name` code point by code point (see `skeleton.ts`'s own identical
-    // note), so this is always defined; kept total rather than asserted.
+    // `character` iterates `name` code point by code point (see `unicode/skeleton.ts`'s own
+    // identical note), so this is always defined; kept total rather than asserted.
     if (codePoint === undefined) continue;
     if (codePoint === ZWNJ || codePoint === ZWJ || codePoint === HYPHEN) continue;
     if (!identifierStatusAllowed(codePoint)) {
@@ -297,7 +297,7 @@ function firstDisallowedIdentifierStatusCharacter(name: string): string | undefi
  *
  * This function decides *whether* a scope is refused; it does not itself throw, report, or know
  * the UTS #39 data version -- `reader/schemaless/tree.ts` is the one Part 1 caller, and
- * `core/errors.ts`'s `TsonNameHygieneRefusedError` is where {@link "./uts39.js"}'s
+ * `core/errors.ts`'s `TsonNameHygieneRefusedError` is where {@link "../unicode/uts39.js"}'s
  * `UTS39_VERSION` is attached, per §8.2's own requirement that a refusal name it.
  */
 export function nameHygieneRefusal(
@@ -396,7 +396,7 @@ export interface ProcessorPolicy {
 
 /**
  * Builds a {@link ProcessorPolicy} from its three settings (each defaulting to its own §8.2/§9.1
- * default), stamped with this build's own {@link "./uts39.js"} `UTS39_VERSION`.
+ * default), stamped with this build's own {@link "../unicode/uts39.js"} `UTS39_VERSION`.
  *
  * The version is not a parameter: it is a property of the tables compiled into this library, not
  * a choice a caller makes, so there is nothing to pass for it.

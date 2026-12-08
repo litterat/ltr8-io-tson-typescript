@@ -73,7 +73,7 @@ text and are ordinary sync functions. Above `TypeReader`, the facades drive with
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Three zones and one import rule carry real design
+fires, the fix is the import, not the rule. Four zones and one import rule carry real design
 weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
@@ -100,6 +100,13 @@ weight:
   share the grammar below the token and the schema model above it; they do not share a reader, so a
   JSON-side bug can never come from the text reader and cannot introduce one there. `IDIOM-DEBT.md`
   §9 records where this costs a second copy of the read-plan shape and what would unify it.
+- `src/unicode` imports nothing outside itself. It is the reference's `ltr8-unicode` module, which
+  has no project dependency: Unicode Character Database properties and the algorithms over them,
+  liftable into a package of its own. It declares the types its functions take (`Normalization`,
+  `IdentifierBase`, `IdentifierProfileDeclaration`), and `schema/meta` keeps the same two unions as
+  local stand-ins, since neither may import the other; `schema-bindings.test.ts` fails the
+  typecheck if they differ. The policy types (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`)
+  are TSON's and sit above it in `core/policy.ts`, as the reference keeps them in `tson-base`.
 
 ## Conventions
 

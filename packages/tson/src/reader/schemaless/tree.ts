@@ -90,7 +90,7 @@ import {
   tokenHygieneRefusal,
   type IdentifierPolicy,
   type TokenPolicy,
-} from '../../unicode/policy.js';
+} from '../../core/policy.js';
 import { firstConfusableCollision } from '../../unicode/skeleton.js';
 import { UTS39_VERSION } from '../../unicode/uts39.js';
 import {
@@ -124,7 +124,7 @@ export interface SchemalessTreeReaderOptions extends NestingLimitOptions {
    * three mechanisms; the scope a record's field names form is what mechanism 1 additionally
    * needs. Defaults to {@link DEFAULT_IDENTIFIER_POLICY} -- mechanism
    * 3 at Highly Restrictive over the whole name -- matching §8.2's own defaults. Relaxing any of
-   * the three is this field's job (`unicode/policy.ts`'s own `with*` functions build a relaxed
+   * the three is this field's job (`core/policy.ts`'s own `with*` functions build a relaxed
    * value); §8.2 forbids relaxing one silently, e.g. from an environment variable, which is
    * exactly what passing a policy explicitly here is not.
    */
@@ -135,7 +135,7 @@ export interface SchemalessTreeReaderOptions extends NestingLimitOptions {
    * recursively) an annotation's own value. Defaults to {@link DEFAULT_TOKEN_POLICY}, Unrestricted,
    * so an ordinary read scans nothing. Distinct from {@link identifierPolicy}: a value has no
    * identifier profile and no scope to be distinct within, so only the restricted-script rule
-   * (mechanism 3) ever applies here -- see `unicode/policy.ts`'s own {@link TokenPolicy} doc.
+   * (mechanism 3) ever applies here -- see `core/policy.ts`'s own {@link TokenPolicy} doc.
    *
    * **Never checked against a field name, type-ref, or annotation name.** Those are `identifier`
    * positions governed by {@link identifierPolicy} alone (`checkIdentifierHygiene`,
@@ -404,7 +404,7 @@ function checkIdentifierHygiene(
  * function's caller ever rewinds past a `token` event either.
  *
  * **Restricted-script only.** {@link tokenHygieneRefusal} can return only that one rule -- see its
- * own doc and `unicode/policy.ts`'s {@link TokenPolicy} doc for why mechanisms 1 and 2 have
+ * own doc and `core/policy.ts`'s {@link TokenPolicy} doc for why mechanisms 1 and 2 have
  * nothing to check on a value.
  *
  * Reported/thrown exactly the way {@link checkIdentifierHygiene} is -- see that function's own
