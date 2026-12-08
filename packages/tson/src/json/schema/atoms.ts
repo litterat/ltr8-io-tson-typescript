@@ -60,7 +60,7 @@ import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { toExactDecimal, toExactInteger } from '../../base/numberNarrowing.js';
 import { isHexFloat, tryParseNumber } from '../../base/numberGrammar.js';
-import { identifierProfileOf, type IdentifierProfile } from '../../unicode/identifier-profile.js';
+import { type IdentifierProfile, identifierProfileOf } from '../../unicode/index.js';
 import type { Normalization } from '../../schema/meta/atoms-text.js';
 import type { EnumBody } from '../../schema/meta/bodies.js';
 import type { Atom, Top } from '../../schema/meta/typedef.js';

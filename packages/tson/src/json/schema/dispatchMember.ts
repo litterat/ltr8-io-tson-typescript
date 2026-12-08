@@ -36,7 +36,7 @@ import type { RecordField } from '../../schema/meta/bodies.js';
 import { typeNameOf } from '../../schema/meta/bodies.js';
 import { subtypesOf, type Namespace, type Top } from '../../schema/meta/typedef.js';
 import { admitting, selfNames } from '../../link/aliasChain.js';
-import { toNfc } from '../../unicode/nfc.js';
+import { nfc } from '../../unicode/index.js';
 import { lookingAhead, type JsonReadContext } from '../readContext.js';
 import type { JsonEvent } from '../stream.js';
 import { contentOf, describeEvent, enumFormOf, fieldValueParser, type AtomForm } from './atoms.js';
@@ -98,7 +98,7 @@ function selectorsOf(
       body,
       enumFormOf(ctx.linkedSchema, typeName),
     );
-    return { name: toNfc(fieldName), form, parse };
+    return { name: nfc(fieldName), form, parse };
   });
 }
 
@@ -111,7 +111,7 @@ function pinsOf(
   const key: string[] = [];
   for (const selector of selectors) {
     const field = [...member.body.fields.entries].find(
-      ([fieldName]) => toNfc(fieldName) === selector.name,
+      ([fieldName]) => nfc(fieldName) === selector.name,
     )?.[1];
     if (field?.role !== 'FIXED' || field.value === undefined) return undefined;
     try {
@@ -423,7 +423,7 @@ function* leadingSelectors(
     const selectors = new Map<string, JsonEvent>();
     let event = yield* ahead.peek();
     while (selectors.size < wanted.size && event.kind === 'member-name') {
-      const name = key(toNfc(event.name));
+      const name = key(nfc(event.name));
       yield* ahead.next(); // the member-name just peeked
       const value = yield* ahead.peek();
       if (!wanted.has(name) || selectors.has(name) || !isScalarEvent(value)) break;

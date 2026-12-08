@@ -26,7 +26,7 @@ import type { ByteInput, Task } from '../io/bytes.js';
 import { createLexer, currentToken, type Lexer } from '../lexer/lexer.js';
 import { adjacentTo, type Token, type TokenType } from '../lexer/token.js';
 import { isIriReference } from '../atom/network/uri.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
 
 /** The cursor's whole mutable state, threaded through this module's generator functions. */
 export interface CursorState {
@@ -313,7 +313,7 @@ export function fieldNameText(token: Token, construct: string): string {
   if (!isFieldNameTokenType(token.type)) {
     throw mismatch(construct, token);
   }
-  return toNfc(token.text);
+  return nfc(token.text);
 }
 
 /** `field-name = unquoted-token / single-line-token` (§2.5, §7.4). */

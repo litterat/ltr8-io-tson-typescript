@@ -1,108 +1,13 @@
 import { hostJudgement } from './host-version.js';
-import { joinerPermitted, joiningControlsSatisfied } from './joining-controls.js';
-import { isNfc } from './nfc.js';
-import { holdsNormalization, type Normalization } from './normalization.js';
+import { ZWJ, ZWNJ, joinerPermitted } from './joining-controls.js';
+import { isNormalized, type Normalization } from './normalization.js';
 import { isDefaultIgnorable, isWhitespace } from './properties.js';
 import { isIdContinue, isIdStart, isNd, isXidContinue, isXidStart } from './xid.js';
 
 /**
- * The identifier grammar (§7.7): the profile a name — a field name, type name, annotation name,
- * parameter name, or enum member — must match, applied to the token's **fully decoded text**
- * (after unquoting, escape processing, and NFC normalisation) exactly as the number grammar
- * (§7.6) applies to a token's complete decoded text. It is not part of the token-stream grammar:
- * the lexer produces a token as an ordinary unquoted or quoted spelling, and the position that
- * knows it holds a name matches the decoded text against this profile separately.
- *
- * ```
- * identifier          = identifier-start *identifier-continue
- * identifier-start    = XID_Start
- * identifier-continue = XID_Continue / "-"
- * ```
- *
- * This is §7.1's unquoted-token profile *minus* the extensions the number grammar needs: `Nd`,
- * `-`, `+`, and `.` sit in the token profile's start set so a number can be an unquoted token, and
- * reach names only because names and values share one lexical class. Dropping `Nd` from
- * `identifier-start` is what makes an identifier never begin with a digit, and dropping `+`/`.`
- * from `identifier-continue` (keeping only `-`) is what keeps a token that merely begins like a
- * number — `42x`, `-foo`'s sign, `1.5`'s dot — out of name position. Every identifier this
- * production admits is, by construction, also a well-formed unquoted token, so no identifier ever
- * needs quoting on its own account.
- *
- * §7.7 attaches three rules on top of the bare production; this module implements two of them:
- *
- * 1. **NFC** ({@link isIdentifierText}). An identifier's text MUST be Unicode Normalization Form
- *    C. For an unquoted spelling this is already the lexer's own rule at token end (§7.2.1); this
- *    check re-states it over the name's *decoded* text so a quoted spelling at a naming position —
- *    exempt from the lexer's NFC check, which is unquoted-token-only — is still held to it here,
- *    where identity between names is defined as byte identity of the NFC text.
- * 2. **Joining controls.** ZWNJ (U+200C) and ZWJ (U+200D) are `XID_Continue`, so the production
- *    above admits them like any other continue character, matching §7.1's token profile, which
- *    admits them unconditionally. §7.7 rule 2 narrows that at naming positions: a joiner is part
- *    of an identifier only in the contexts UTS #39 §3.1.1.1 defines — conditions A1, A2 and B on
- *    the neighbouring characters' `Joining_Type`, `Canonical_Combining_Class` and
- *    `Indic_Syllabic_Category`, under the global conditions that the text be NFC and
- *    single-script. `joining-controls.ts` decides that, and {@link isIdentifierText} composes it,
- *    so the joiners are admitted where they have a shaping effect — a Persian compound, an Indic
- *    conjunct — and refused where they are invisible, which is every position in a Latin name.
- *    All three conditions are implemented: the Arabic one alone admits Persian and refuses
- *    Malayalam, which is the wrong line.
- * 3. **No reserved words.** Nothing is excluded by name — `true`, `false`, and `null` are
- *    identifiers like any other — and this needs no code: the production alone already settles
- *    it. The one thing that looks like a reserved word, the token-initial underscore claimed by
- *    the void sentinel `_` (§7.1), is not a name exclusion either. `_` is `XID_Continue` only,
- *    never `XID_Start`, so `identifier-start` already refuses it and no identifier can begin with
- *    one — `_` and `_id` fail {@link isIdentifierText} by falling straight out of the production,
- *    with no special case written for them anywhere in this module.
- *
- * §7.7 lists the naming positions this applies to as a parse error: record field names at either
- * spelling (§2.5 — quoting escapes a lexical accident, not a wider name set), annotation names and
- * type-annotation names (§7.4's `identifier` marks, resolved in the data grammar at §3.1/§3.2),
- * and every naming position of the schema grammar. Map keys are values, not names, and are never
- * matched against this profile (§2.6).
- *
- * The grammar is built only on properties the Unicode Standard has frozen, so every host at every
- * Unicode version returns the same verdict on the same text — which is what lets a
- * content-addressed schema's validity (§2.2.1) rest on it. The name-hygiene mechanisms of §8.2 do
- * depend on unstable data and are deliberately kept out of validity, and out of this module.
+ * UAX #31 identifier profiles: the shape a name must have, as data, and what is wrong with a
+ * text that does not have it.
  */
-
-const HYPHEN_MINUS = 0x2d;
-
-/**
- * Whether `text` is a well-formed identifier (§7.7): the `identifier` production and all three
- * rules that sit on top of it, over `text` taken as a token's complete decoded text.
- *
- * Rule 1 is NFC. Rule 2 is the joining-control contexts of UTS #39 §3.1.1.1, delegated to
- * `joining-controls.ts`: ZWNJ and ZWJ are `XID_Continue`, so the production admits them, and what
- * keeps that safe is admitting them only where they have a shaping effect. Rule 3 needs no code —
- * the grammar excludes nothing by name, so `true`, `false` and `null` are identifiers like any
- * other, and `_` is `XID_Continue` only, so no identifier begins with one.
- *
- * Empty text is never an identifier: the production requires `identifier-start`, and there is no
- * code point to satisfy it.
- */
-export function isIdentifierText(text: string): boolean {
-  if (text.length === 0) return false;
-  if (!isNfc(text)) return false;
-
-  let first = true;
-  for (const character of text) {
-    const codePoint = character.codePointAt(0);
-    // `character` comes from iterating `text`, so it is always a well-formed single code point;
-    // `codePointAt(0)` on a non-empty string is never `undefined`. The guard keeps this total
-    // rather than asserting, matching the same pattern in `nfc.ts`.
-    if (codePoint === undefined) return false;
-    if (first) {
-      if (!isXidStart(codePoint)) return false;
-      first = false;
-    } else if (!(isXidContinue(codePoint) || codePoint === HYPHEN_MINUS)) {
-      return false;
-    }
-  }
-  return joiningControlsSatisfied(text);
-}
-
-// ── Profiles as data (§5.5, §7.7) ─────────────────────────────────────────────────────────────
 
 /**
  * The Unicode property an identifier profile's Start or Continue set is drawn from, before its
@@ -113,9 +18,8 @@ export function isIdentifierText(text: string): boolean {
 export type IdentifierBase = 'XID' | 'ID' | 'ASCII' | 'NONE';
 
 /**
- * A UAX #31 identifier profile, built from the kernel's `identifier_type` facets ([TSON-SCHEMA]
- * §5.5): the shape UAX #31's R1 default identifier syntax takes, each set drawn from a Unicode
- * property and adjusted.
+ * A UAX #31 identifier profile: the shape UAX #31's R1 default identifier syntax takes, each set
+ * drawn from a Unicode property and adjusted.
  *
  * ```
  * identifier := Start Continue* (Medial Continue+)*
@@ -126,13 +30,12 @@ export type IdentifierBase = 'XID' | 'ID' | 'ASCII' | 'NONE';
  *
  * A medial character stands only between two others, and never beside another medial; the set is
  * disjoint from Start and Continue, or the rule could not tell which one a character is using
- * ({@link profileIncoherence}). The text the profile judges is the family's **value**, already in
- * the profile's `normalization` form: {@link identifierViolation} refuses text not in the form
- * rather than normalising it, so the stored name equals the compared name for every caller.
+ * ({@link profileIncoherence}). The text the profile judges is already in the profile's
+ * `normalization` form: {@link identifierViolation} refuses text not in the form rather than
+ * normalising it, so the stored name equals the compared name for every caller.
  *
- * {@link NAME_PROFILE} is §7.7's: `XID_Start`, `XID_Continue ∪ { - }`, NFC. Every profile applies
- * §7.7 rule 2's join-control contexts, an invisible joiner being as much a spoofing surface in an
- * outside system's names as in the series' own.
+ * Every profile applies the join-control contexts of UTS #39 §3.1.1.1, an invisible joiner being
+ * a spoofing surface in any system's names.
  */
 export interface IdentifierProfile {
   readonly start: IdentifierBase;
@@ -162,8 +65,7 @@ export function codePointSet(text: string | undefined): readonly number[] {
  * is read as the set of code points its text holds, an absent one as the empty set.
  *
  * The parameter of {@link identifierProfileOf}, stated structurally so that any record carrying
- * these seven members is one, with no adapter -- a schema model's `identifier_type` body among
- * them.
+ * these seven members is one, with no adapter.
  */
 export interface IdentifierProfileDeclaration {
   readonly start: IdentifierBase;
@@ -216,20 +118,6 @@ export function identifierProfile(
   return profile;
 }
 
-/** [TSON-DATA] §7.7's profile: `XID_Start`, `XID_Continue ∪ { - }`, NFC. */
-export const NAME_PROFILE: IdentifierProfile = {
-  start: 'XID',
-  continueBase: 'XID',
-  startAdd: [],
-  continueAdd: [HYPHEN_MINUS],
-  medial: [],
-  exclude: [],
-  normalization: 'NFC',
-};
-
-const ZWNJ = 0x200c;
-const ZWJ = 0x200d;
-
 function has(set: readonly number[], codePoint: number): boolean {
   if (set.length === 0) return false;
   let low = 0;
@@ -259,12 +147,12 @@ function inBase(base: IdentifierBase, codePoint: number, start: boolean): boolea
   }
 }
 
-/** `identifier_base`'s `ASCII` Start: `A`-`Z` and `a`-`z` (§7.7). */
+/** The `ASCII` base's Start: `A`-`Z` and `a`-`z`. */
 function isAsciiLetter(codePoint: number): boolean {
   return (codePoint >= 0x41 && codePoint <= 0x5a) || (codePoint >= 0x61 && codePoint <= 0x7a);
 }
 
-/** `identifier_base`'s `ASCII` Continue: the Start set, `0`-`9` and `_` (§7.7). */
+/** The `ASCII` base's Continue: the Start set, `0`-`9` and `_`. */
 function isAsciiContinue(codePoint: number): boolean {
   return isAsciiLetter(codePoint) || (codePoint >= 0x30 && codePoint <= 0x39) || codePoint === 0x5f;
 }
@@ -431,7 +319,7 @@ export function identifierViolation(
   if (text.length === 0) return { rule: 'EMPTY', message: 'an identifier may not be empty' };
   // Before anything else: UTS #39 §3.1.1.1's global conditions include NFC, and
   // `joinerPermitted` is written to that assumption rather than re-checking it per joiner.
-  if (!holdsNormalization(profile.normalization, text)) {
+  if (!isNormalized(profile.normalization, text)) {
     return {
       rule: 'NOT_NORMALIZED',
       message: `'${text}' is not in ${profile.normalization} form`,
@@ -634,8 +522,8 @@ function restrictedIndex(
  * this over its own.
  *
  * Some characters are the grammar's rather than this rule's, though the table may restrict them.
- * A character the profile adds -- `startAdd`, `continueAdd` or `medial`, as {@link NAME_PROFILE}
- * adds `-` -- is the profile's own extension: a profile that admits `$` has decided `$` belongs
+ * A character the profile adds -- `startAdd`, `continueAdd` or `medial` -- is the profile's own
+ * extension: a profile that admits `$` has decided `$` belongs
  * in its names. ZWNJ and ZWJ are `Identifier_Status=Restricted`, and UTS #39 §3.1.1.1 carves
  * the exception, which makes their admission a question of form and so
  * {@link identifierViolation}'s: a joiner outside those contexts is not an identifier at all,
@@ -656,15 +544,4 @@ export function restrictedCharacterBy(
         index,
         ' is Identifier_Status=Restricted (UTS #39)',
       );
-}
-
-/**
- * Whether `codePoint` divides a name under `profile` into the segments a per-segment restriction
- * level judges one at a time: `_`, and every character the profile adds that is not
- * `XID_Continue` -- {@link NAME_PROFILE}'s `-`, and another profile's `$` or medial `.`. Such a
- * character is the profile's own punctuation, so a script change across it sits between words,
- * where a homograph cannot.
- */
-export function profileSeparates(profile: IdentifierProfile, codePoint: number): boolean {
-  return codePoint === 0x5f || (profileAdds(profile, codePoint) && !isXidContinue(codePoint));
 }

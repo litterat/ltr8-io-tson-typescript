@@ -28,8 +28,8 @@
  */
 import { TsonAtomParseError, TsonAtomValidationError, TsonWriteError } from '../core/errors.js';
 import { createUriParser } from '../atom/network/uri.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
+import { isIdentifierText } from '../core/identifier.js';
 
 /** Where an {@link Emitter}'s text goes, one chunk at a time -- the port of Java's `Appendable`. */
 export type TextSink = (chunk: string) => void;
@@ -267,7 +267,7 @@ function escapeMultiLineContent(line: string): string {
  * comparison between names sees (§7.7).
  */
 function fieldNameSpelling(name: string): string {
-  const text = toNfc(name);
+  const text = nfc(name);
   return isIdentifierText(text) ? text : `"${escapeSingleLine(text)}"`;
 }
 

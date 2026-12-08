@@ -18,7 +18,8 @@
 import { TsonAtomValidationError } from '../core/errors.js';
 import type { EnumBody } from '../schema/meta/bodies.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import { applyNormalization, describeToken, nfcFloor } from '../unicode/normalization.js';
+import { nfc, normalize } from '../unicode/index.js';
+import { describeToken } from './describeToken.js';
 import type { AtomToken, AtomType } from './contract.js';
 
 /** Builds the `AtomType` for one enum, matching in `form` -- its label type's `normalization`. */
@@ -28,14 +29,14 @@ export function createEnumParser(
   form: Normalization = 'NONE',
 ): AtomType<string | boolean> {
   const members = body.members;
-  const values = new Set(members.map((member) => nfcFloor(applyNormalization(form, member))));
+  const values = new Set(members.map((member) => nfc(normalize(form, member))));
   const isBoolean = members.length === 2 && values.has('true') && values.has('false');
   const membership = `one of (${members.join(', ')})`;
 
   return {
     read(token: AtomToken): string | boolean {
-      const value = applyNormalization(form, token.text);
-      const compared = nfcFloor(value);
+      const value = normalize(form, token.text);
+      const compared = nfc(value);
       if (!values.has(compared)) {
         throw new TsonAtomValidationError(
           typeRef,

@@ -103,15 +103,19 @@ weight:
   share the grammar below the token and the schema model above it; they do not share a reader, so a
   JSON-side bug can never come from the text reader and cannot introduce one there. `IDIOM-DEBT.md`
   §9 records where this costs a second copy of the read-plan shape and what would unify it.
-- `src/unicode` imports nothing outside itself. It is the reference's `ltr8-unicode` module, which
-  has no project dependency: the identifier rules of UAX #31, UAX #15 and UTS #39 over the host's
-  character data and the few tables no host answers, liftable into a package of its own. It declares the types its functions take (`Normalization`,
-  `IdentifierBase`, `IdentifierProfileDeclaration`), and `schema/meta` keeps the same two unions as
-  local stand-ins, since neither may import the other; `schema-bindings.test.ts` fails the
-  typecheck if they differ. The policy types (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`)
-  are TSON's and sit above it in `core/policy.ts`, as the reference keeps them in `tson-base`.
-  TSON's unquoted-token profile and its whitespace groups are the lexer's (`lexer/tokenProfile.ts`,
-  `lexer/whitespace.ts`).
+- `src/unicode` imports nothing outside itself, and nothing outside it imports a file of it but
+  `unicode/index.ts`. It is the reference's `ltr8-unicode-identifier` library, which has no
+  project dependency: the identifier rules of UAX #31, UAX #15 and UTS #39 over the host's
+  character data and the few tables no host answers. `index.ts` is its whole surface, an explicit
+  list, and a `no-restricted-imports` pattern holds the one door; nothing in the directory cites
+  TSON or its spec. It declares the types its functions take (`Normalization`, `IdentifierBase`,
+  `IdentifierProfileDeclaration`), and `schema/meta` keeps the same two unions as local
+  stand-ins, since neither may import the other; `schema-bindings.test.ts` fails the typecheck if
+  they differ. What is TSON's reading of those rules sits above it: the policy types
+  (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`) in `core/policy.ts`, as the reference
+  keeps them in `tson-base`; §7.7's identifier grammar and its profile in `core/identifier.ts`;
+  the unquoted-token profile, its NFC rule and the whitespace groups in the lexer
+  (`lexer/tokenProfile.ts`, `lexer/tokenNfc.ts`, `lexer/whitespace.ts`).
 - `src/net` may import only itself and `src/unicode`. It holds IDNA2008's code-point rules and RFC
   5893's Bidi rule with the tables they read, which the reference keeps in `ltr8-net`: a protocol
   over Unicode properties, and no part of the Unicode library.

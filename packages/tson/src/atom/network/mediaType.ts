@@ -24,7 +24,7 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { asciiLowercase } from '../../unicode/normalization.js';
+import { asciiCasefold } from '../../unicode/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
 
@@ -165,7 +165,7 @@ function readQuotedString(
 function readParameter(text: string, from: number): Syntax<Parameter> {
   let nameEnd = from;
   while (nameEnd < text.length && isTchar(text.charCodeAt(nameEnd))) nameEnd++;
-  const name = asciiLowercase(text.slice(from, nameEnd));
+  const name = asciiCasefold(text.slice(from, nameEnd));
   if (name.length === 0 || nameEnd === text.length || text[nameEnd] !== '=') {
     return syntaxFailure("has a parameter that is not a token name, '=', and a value");
   }
@@ -186,7 +186,7 @@ function readParameter(text: string, from: number): Syntax<Parameter> {
     value = text.slice(valueStart, valueEnd);
     next = valueEnd;
   }
-  return syntaxSuccess({ name, value: name === 'charset' ? asciiLowercase(value) : value, next });
+  return syntaxSuccess({ name, value: name === 'charset' ? asciiCasefold(value) : value, next });
 }
 
 /** The parameter list from `from` on: `*( OWS ";" OWS [ parameter ] )`, an empty parameter being admitted. */
@@ -253,8 +253,8 @@ export function parseMediaTypeText(text: string): Syntax<MediaTypeValue> {
   if (!read.ok) return read;
   const parameters = new Map([...read.value].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-  const type = asciiLowercase(writtenType);
-  const subtype = asciiLowercase(writtenSubtype);
+  const type = asciiCasefold(writtenType);
+  const subtype = asciiCasefold(writtenSubtype);
   let canonical = `${type}/${subtype}`;
   for (const [name, value] of parameters) canonical += `;${name}=${spellValue(value)}`;
   const plus = subtype.lastIndexOf('+');
@@ -307,7 +307,7 @@ export function parseMediaType(
     );
   }
   const types = facets.types;
-  if (types !== undefined && !types.some((t) => asciiLowercase(t) === value.type)) {
+  if (types !== undefined && !types.some((t) => asciiCasefold(t) === value.type)) {
     throw new TsonAtomValidationError(
       typeRef,
       `'${text}' has the type '${value.type}', which is not one of [${types.join(', ')}]`,
@@ -318,7 +318,7 @@ export function parseMediaType(
   if (
     suffixes !== undefined &&
     !suffixes.some((s) => {
-      const suffix = asciiLowercase(s);
+      const suffix = asciiCasefold(s);
       return value.subtype === suffix || value.subtype.endsWith(`+${suffix}`);
     })
   ) {

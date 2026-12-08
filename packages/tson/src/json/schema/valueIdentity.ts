@@ -20,7 +20,7 @@
  *   included), so its reduction stays here.
  */
 import { decimalIdentityKey, identityKey } from '../../value/equality.js';
-import { toNfc } from '../../unicode/nfc.js';
+import { nfc } from '../../unicode/index.js';
 import { declaredOrder } from '../../value/orderedness.js';
 import { toBigDecimal, type JsonValue } from '../tree.js';
 
@@ -54,7 +54,7 @@ export function identityOfNode(node: JsonValue): string {
     case 'number':
       return `n:${decimalIdentityKey(toBigDecimal(node))}`;
     case 'string':
-      return `s:${toNfc(node.value)}`;
+      return `s:${nfc(node.value)}`;
     case 'boolean':
       return `b:${String(node.value)}`;
     case 'null':
@@ -71,7 +71,7 @@ export function identityOfNode(node: JsonValue): string {
       // order either. An object-form map whose type says `ordered: true` (§7.5) is the exception:
       // its entry sequence is part of the value.
       const entries = [...node.members.entries()].map(
-        ([name, value]) => `${toNfc(name)}:${identityOfNode(value)}`,
+        ([name, value]) => `${nfc(name)}:${identityOfNode(value)}`,
       );
       if (declaredOrder(node) !== true) entries.sort();
       return `{${entries.join(',')}}`;

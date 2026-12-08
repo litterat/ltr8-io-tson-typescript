@@ -86,7 +86,7 @@ import { parseAnnotationList, parseCoreValue } from './dataValueGrammar.js';
 import { parseHeader, parseTypeRefName, requireQualifiedName } from '../stream/dataStream.js';
 import { isSiblingField } from '../atom/referenceGrammar.js';
 import { tryParseNumber } from '../base/numberGrammar.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
+import { isIdentifierText } from '../core/identifier.js';
 
 /**
  * Parses a whole schema document (§2.1-§2.2, §12.1) from `input`, fail-fast: the first syntax

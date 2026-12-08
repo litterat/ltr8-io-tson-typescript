@@ -43,7 +43,7 @@ import { TsonSchemaValidationError } from '../core/errors.js';
 import { isIriReference } from '../atom/network/uri.js';
 import { isUcscharCode } from '../atom/network/uriGrammar.js';
 import { parseHostText, type HostValue } from '../atom/network/host.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
 
 const UNRESERVED = new Set(
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split(''),
@@ -274,9 +274,9 @@ function readPath(reference: string, written: string): string {
     }
     i = end;
   }
-  if (toNfc(path) !== path) {
+  if (nfc(path) !== path) {
     throw new TsonSchemaValidationError(
-      `'${reference}' has a path not in Normalization Form C -- the path is '${toNfc(path)}'`,
+      `'${reference}' has a path not in Normalization Form C -- the path is '${nfc(path)}'`,
     );
   }
   return path;

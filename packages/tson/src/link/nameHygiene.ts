@@ -63,8 +63,7 @@ import {
   type NameHygieneRefusal,
   type IdentifierPolicy,
 } from '../core/policy.js';
-import { identifierProfileOf } from '../unicode/identifier-profile.js';
-import { applyNormalization } from '../unicode/normalization.js';
+import { identifierProfileOf, normalize } from '../unicode/index.js';
 import { judgeName } from '../core/policy.js';
 import type { EnumLabelProfile } from './enumLabels.js';
 import type { FieldNameType } from './fieldNames.js';
@@ -253,7 +252,7 @@ function checkProfiledNames(
   const names = body.kind === 'enum' ? body.members : [...body.fields.entries.keys()];
   const noun = body.kind === 'enum' ? 'enum members' : 'field names';
   const has = holding === undefined ? `has ${noun}` : `has ${holding}`;
-  const values = names.map((member) => applyNormalization(label.form, member));
+  const values = names.map((member) => normalize(label.form, member));
   const relation = nameHygieneRefusal(values, relationOnly(policy));
   if (relation !== undefined) {
     const message =
@@ -338,7 +337,7 @@ function checkFieldValues(
     if (family?.kind !== 'identifier_type') {
       continue;
     }
-    const value = applyNormalization(family.normalization, field.value.text);
+    const value = normalize(family.normalization, field.value.text);
     const what = field.role === 'FIXED' ? 'a fixed value' : 'a default';
     for (const violation of judgeName(value, identifierProfileOf(family), policy)) {
       const refusal: NameHygieneRefusal = {

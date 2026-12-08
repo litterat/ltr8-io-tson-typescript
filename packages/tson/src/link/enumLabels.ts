@@ -29,8 +29,7 @@ import { TsonAtomParseError, TsonAtomValidationError } from '../core/errors.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
 import type { EnumBody } from '../schema/meta/bodies.js';
 import type { Top } from '../schema/meta/typedef.js';
-import { identifierProfileOf, type IdentifierProfile } from '../unicode/identifier-profile.js';
-import { nfcFloor } from '../unicode/normalization.js';
+import { type IdentifierProfile, identifierProfileOf, nfc } from '../unicode/index.js';
 import { nameTypeFormRefusal } from './nameType.js';
 import { terminal } from './aliasChain.js';
 
@@ -246,7 +245,7 @@ function checkEnum(
       );
     }
     // Text values are one when they are NFC-equal, each in its type's form (§5.5).
-    const identity = nfcFloor(typeof value === 'string' ? value : member);
+    const identity = nfc(typeof value === 'string' ? value : member);
     const earlier = seen.get(identity);
     if (earlier !== undefined) {
       return (

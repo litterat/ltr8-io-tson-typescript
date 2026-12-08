@@ -31,15 +31,15 @@
  * `members.put(name.name(), value)`, comparing the event's already-decoded (escapes resolved, but
  * not NFC-normalized) `String` directly, so two non-NFC spellings of one name pass the Java's own
  * schemaless tree reader as distinct members with no diagnostic at all. This port instead compares
- * every member name's NFC form (`unicode/nfc.ts`'s `toNfc`) for the duplicate check, matching the
+ * every member name's NFC form (`unicode/nfc.ts`'s `nfc`) for the duplicate check, matching the
  * TSON text schemaless reader's own identity rule (`reader/schemaless/tree.ts`'s
- * `toNfc(fieldNameEvent.name)`) and the letter of §3.1 — while still keeping the original spelling
+ * `nfc(fieldNameEvent.name)`) and the letter of §3.1 — while still keeping the original spelling
  * in the tree, per the paragraph above.
  */
 import type { DiagnosticsReceiver } from '../core/diagnostic.js';
 import { TsonInternalError } from '../core/errors.js';
 import type { Task } from '../io/bytes.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
 import { createJsonReadContext, type JsonReadContext } from './readContext.js';
 import type { JsonEvent, JsonEventSource } from './stream.js';
 import {
@@ -91,7 +91,7 @@ function* readObject(ctx: JsonReadContext): Task<JsonValue> {
     // The tree keeps this member under its exact decoded spelling (`event.name`) -- NFC only
     // decides whether it collides with an earlier one (§3.1), never what gets stored.
     const name = event.name;
-    const identity = toNfc(name);
+    const identity = nfc(name);
     const at = ctx.field(name);
     // Reported here, at the repeated name's own position -- before its value is read at all, so
     // the diagnostic never drifts to wherever that value happens to end (§3.1, Part 1 §2.6).

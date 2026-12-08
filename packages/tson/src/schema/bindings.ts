@@ -42,7 +42,8 @@ import {
   variant,
 } from '../bind/combinators.js';
 import { registry } from '../bind/registry.js';
-import { applyNormalization } from '../unicode/normalization.js';
+import { normalize } from '../unicode/index.js';
+import { isIdentifierText } from '../core/identifier.js';
 import type { FieldSlot } from '../bind/binding.js';
 import type {
   AnnotatedBinding,
@@ -103,7 +104,6 @@ import {
   kernelName,
   metaName,
 } from './meta/kernel.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
 import type {
   ChoiceBody,
   EnumBody,
@@ -296,7 +296,7 @@ const declaredNameBinding: Binding<string> = bridge<string, AtomToken>(
 const schemeNameBinding: Binding<string> = bridge<string, string>(
   textBinding,
   (scheme) => scheme,
-  (wire) => applyNormalization('ASCII_CASEFOLD', wire),
+  (wire) => normalize('ASCII_CASEFOLD', wire),
 );
 
 const booleanBinding: Binding<boolean> = atom<boolean>('boolean');

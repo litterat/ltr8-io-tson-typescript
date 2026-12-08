@@ -24,9 +24,8 @@
  * needing to be bypassed.
  */
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
-import type { IdentifierProfile } from '../../unicode/identifier-profile.js';
+import { type ConfusableCollision, type IdentifierProfile } from '../../unicode/index.js';
 import { judgeName, nameHygieneRefusal } from '../../core/policy.js';
-import type { ConfusableCollision } from '../../unicode/skeleton.js';
 import type { JsonReadContext } from '../readContext.js';
 
 /**

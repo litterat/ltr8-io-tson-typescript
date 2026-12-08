@@ -32,10 +32,9 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { asciiLowercase, nfkcCasefold } from '../../unicode/normalization.js';
+import { asciiCasefold, nfc, nfkcCasefold } from '../../unicode/index.js';
 import { bidiViolation, hasRightToLeft } from '../../net/bidi.js';
 import { isDecimalDigit, uLabelProblem } from '../../net/idna.js';
-import { toNfc } from '../../unicode/nfc.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { punycodeDecode, punycodeEncode } from './punycode.js';
 
@@ -111,7 +110,7 @@ function ldhProblem(label: string): string | undefined {
 
 /** The lowercase, NFC spelling of `text` as a fix to name, where that would be a host name. */
 function suggestion(text: string): string {
-  const fixed = toNfc(nfkcCasefold(text));
+  const fixed = nfc(nfkcCasefold(text));
   if (fixed === text) return '';
   return parseHostName(fixed).ok ? ` -- write '${fixed}'` : '';
 }
@@ -167,7 +166,7 @@ function readULabel(written: string, label: string, whole: string): Syntax<Label
 
 /** One written label, read in whichever form it was written. */
 function readLabel(written: string, whole: string): Syntax<Label> {
-  const label = asciiLowercase(written);
+  const label = asciiCasefold(written);
   if (!isAscii(label)) return readULabel(written, label, whole);
   if (label.length > MAX_LABEL_OCTETS) {
     return syntaxFailure(

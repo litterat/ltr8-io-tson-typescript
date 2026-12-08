@@ -11,7 +11,7 @@
  * being so, which is what lets a content-addressed name rest on it.
  */
 
-import { toNfc } from '../unicode/nfc.js';
+import { isVirama, joiningType, nfc, scriptOf } from '../unicode/index.js';
 import {
   CLASS_COMBINING_MARK,
   CLASS_DECIMAL_DIGIT,
@@ -23,22 +23,6 @@ import {
   idnaPropertyCode,
   nameClassOf,
 } from './idna-tables.js';
-import { isEnclosingMark, isFormatControl, isNonSpacingMark } from '../unicode/general-category.js';
-import {
-  isExplicitlyNotTransparent,
-  isExplicitlyTransparent,
-  isLeftJoining,
-  isRightJoining,
-  isVirama,
-} from '../unicode/joining-tables.js';
-import {
-  SCRIPT_GREEK,
-  SCRIPT_HAN,
-  SCRIPT_HEBREW,
-  SCRIPT_HIRAGANA,
-  SCRIPT_KATAKANA,
-  scriptOf,
-} from '../unicode/script.js';
 
 export { IDNA_UNICODE_VERSION } from './idna-tables.js';
 
@@ -101,15 +85,21 @@ function charCount(codePoint: number): number {
   return codePoint > 0xffff ? 2 : 1;
 }
 
-/**
- * `Joining_Type=Transparent`: `ArabicShaping.txt`'s default rule (non-spacing mark, enclosing
- * mark, or format) with its explicit exceptions applied -- an explicit value always wins over the
- * `General_Category` default.
- */
+/** `Joining_Type=Transparent`. */
 function isTransparent(codePoint: number): boolean {
-  if (isExplicitlyTransparent(codePoint)) return true;
-  if (isExplicitlyNotTransparent(codePoint)) return false;
-  return isNonSpacingMark(codePoint) || isEnclosingMark(codePoint) || isFormatControl(codePoint);
+  return joiningType(codePoint) === 'TRANSPARENT';
+}
+
+/** `Joining_Type` Dual_Joining or Left_Joining. */
+function isLeftJoining(codePoint: number): boolean {
+  const type = joiningType(codePoint);
+  return type === 'DUAL_JOINING' || type === 'LEFT_JOINING';
+}
+
+/** `Joining_Type` Dual_Joining or Right_Joining. */
+function isRightJoining(codePoint: number): boolean {
+  const type = joiningType(codePoint);
+  return type === 'DUAL_JOINING' || type === 'RIGHT_JOINING';
 }
 
 /** Appendix A.1 and A.2's first rule: the code point before is a virama. */
@@ -144,7 +134,7 @@ function joinsAcross(label: string, index: number): boolean {
 function hasKanaOrHan(label: string): boolean {
   for (const character of label) {
     const script = scriptOf(character.codePointAt(0) ?? 0);
-    if (script === SCRIPT_HIRAGANA || script === SCRIPT_KATAKANA || script === SCRIPT_HAN) {
+    if (script === 'Hiragana' || script === 'Katakana' || script === 'Han') {
       return true;
     }
   }
@@ -179,12 +169,10 @@ export function idnaContextual(label: string, index: number): boolean {
         label.charCodeAt(index + 1) === 0x6c
       );
     case GREEK_LOWER_NUMERAL_SIGN:
-      return (
-        index + 1 < label.length && scriptOf(label.codePointAt(index + 1) ?? 0) === SCRIPT_GREEK
-      );
+      return index + 1 < label.length && scriptOf(label.codePointAt(index + 1) ?? 0) === 'Greek';
     case HEBREW_GERESH:
     case HEBREW_GERSHAYIM:
-      return index > 0 && scriptOf(codePointBefore(label, index)) === SCRIPT_HEBREW;
+      return index > 0 && scriptOf(codePointBefore(label, index)) === 'Hebrew';
     case KATAKANA_MIDDLE_DOT:
       return hasKanaOrHan(label);
     default:
@@ -200,7 +188,7 @@ export function idnaContextual(label: string, index: number): boolean {
  * form is refused, never rewritten into it.
  */
 export function uLabelProblem(label: string): string | undefined {
-  if (toNfc(label) !== label) return 'is not in Normalization Form C';
+  if (nfc(label) !== label) return 'is not in Normalization Form C';
   if (label.length >= 4 && label[2] === '-' && label[3] === '-') {
     return 'has hyphens in its third and fourth places (RFC 5891 §4.2.3.1)';
   }

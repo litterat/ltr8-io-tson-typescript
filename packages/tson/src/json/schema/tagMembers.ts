@@ -45,7 +45,7 @@
  * otherwise mirrors structurally.
  */
 import type { Task } from '../../io/bytes.js';
-import { toNfc } from '../../unicode/nfc.js';
+import { nfc } from '../../unicode/index.js';
 import { lookingAhead, type JsonReadContext } from '../readContext.js';
 import type { JsonEvent } from '../stream.js';
 import { skipNextValue } from './eventSkip.js';
@@ -168,7 +168,7 @@ export function* lead(
 
     const selectors = new Map<string, JsonEvent>();
     while (selectors.size < wanted.size && event.kind === 'member-name') {
-      const name = key(toNfc(event.name));
+      const name = key(nfc(event.name));
       const value = yield* ahead.peek();
       if (!wanted.has(name) || selectors.has(name) || !isScalarEvent(value)) break;
       selectors.set(name, value);

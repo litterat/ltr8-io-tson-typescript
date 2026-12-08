@@ -14,8 +14,8 @@
  * matched by the identifier grammar (§7.7).
  */
 import { TsonAtomParseError } from '../core/errors.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
+import { isIdentifierText } from '../core/identifier.js';
 
 /** The `expected` fragment every failure of this grammar reports. */
 const A_REFERENCE = 'a reference';
@@ -47,7 +47,7 @@ export function isSiblingField(field: string): boolean {
  * @throws TsonAtomParseError where it spells no qualified name, naming what failed
  */
 export function parseReference(text: string): string {
-  const name = toNfc(text);
+  const name = nfc(text);
   const detail = malformed(name);
   if (detail !== undefined) {
     throw new TsonAtomParseError(

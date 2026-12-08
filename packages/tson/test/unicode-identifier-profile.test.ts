@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isIdentifierText } from '../src/unicode/identifier-profile.js';
+import { isIdentifierText } from '../src/core/identifier.js';
 
 // §7.7's bare production plus rule 1 (NFC). Rule 2 (the joining-control contextual rule) is
 // deliberately not implemented here — see the module's own doc comment — so a text containing a

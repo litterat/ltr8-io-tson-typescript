@@ -96,6 +96,5 @@ export {
   withSkeletonDistinctness,
 } from './core/policy.js';
 export type { IdentifierPolicy, ProcessorPolicy, TokenPolicy } from './core/policy.js';
-export type { RestrictionLevel } from './unicode/restriction-level.js';
-export { scriptNamed, scriptName } from './unicode/script.js';
-export type { ScriptId } from './unicode/script.js';
+export { scriptName, scriptNamed } from './unicode/index.js';
+export type { RestrictionLevel, ScriptId } from './unicode/index.js';

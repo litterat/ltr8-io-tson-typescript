@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_IDENTIFIER_POLICY, judgeName, perSegment } from '../src/core/policy.js';
-import {
-  NAME_PROFILE,
-  identifierProfileOf,
-  type IdentifierProfile,
-} from '../src/unicode/identifier-profile.js';
+import { type IdentifierProfile, identifierProfileOf } from '../src/unicode/index.js';
+import { NAME_PROFILE } from '../src/core/identifier.js';
 
 // [TSON-DATA] §8.2: every name-hygiene rule a name fails, in the order a report states them.
 

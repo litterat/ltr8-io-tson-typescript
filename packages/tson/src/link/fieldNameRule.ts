@@ -23,13 +23,8 @@
 import { createIdentifierParser } from '../atom/text/identifier.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../core/errors.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import {
-  identifierProfileOf,
-  isIdentifierText,
-  NAME_PROFILE,
-  type IdentifierProfile,
-} from '../unicode/identifier-profile.js';
-import { applyNormalization } from '../unicode/normalization.js';
+import { type IdentifierProfile, identifierProfileOf, normalize } from '../unicode/index.js';
+import { isIdentifierText, NAME_PROFILE } from '../core/identifier.js';
 import type { FieldNameType } from './fieldNames.js';
 
 /** One record's field-name rule: its name type, read once when the reader is built. */
@@ -74,5 +69,5 @@ export function fieldNameRule(nameType: FieldNameType | undefined): FieldNameRul
 
 /** `name` in `rule`'s form: the key a declared field and a document's name are matched by. */
 export function matchKey(rule: FieldNameRule, name: string): string {
-  return rule.form === 'NFC' ? name : applyNormalization(rule.form, name);
+  return rule.form === 'NFC' ? name : normalize(rule.form, name);
 }

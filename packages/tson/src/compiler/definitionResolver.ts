@@ -44,7 +44,7 @@ import {
 } from '../core/errors.js';
 import { DEFAULT_MAX_SUPERTYPE_CHAIN, supertypeChainLimitRefusal } from '../core/limits.js';
 import type { DataValue, RecordValue } from '../ast/value.js';
-import { asciiLowercase } from '../unicode/normalization.js';
+import { asciiCasefold } from '../unicode/index.js';
 import type { Annotation as WrittenAnnotation } from '../ast/value.js';
 import type { Declaration } from '../ast/schema/document.js';
 import type { ConstructionDef, TypeDef } from '../ast/schema/typedef.js';
@@ -1768,7 +1768,7 @@ function inheritOrder<F extends { readonly name: string; readonly value: DataVal
   const key = (element: DataValue): string | undefined => {
     const core = element.coreValue;
     if (core.kind !== 'token') return undefined;
-    return written.name === 'schemes' ? asciiLowercase(core.text) : core.text;
+    return written.name === 'schemes' ? asciiCasefold(core.text) : core.text;
   };
   const rank = (element: DataValue): number => {
     const wanted = key(element);

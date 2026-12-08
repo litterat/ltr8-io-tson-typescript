@@ -69,7 +69,7 @@ import {
 } from '../../schema/meta/bodies.js';
 import { dependentOn, type Atom, type Top, type TypeRef } from '../../schema/meta/typedef.js';
 import type { RefBody } from '../../schema/meta/bodies.js';
-import { toNfc } from '../../unicode/nfc.js';
+import { nfc } from '../../unicode/index.js';
 import type { JsonReadContext } from '../readContext.js';
 import type { JsonEvent } from '../stream.js';
 import {
@@ -301,7 +301,7 @@ function buildRecordPlan(
   );
 
   fields.forEach((field, i) => {
-    const fieldName = toNfc(field.name);
+    const fieldName = nfc(field.name);
     names.push(fieldName);
     index.set(matchKey(fieldNames, fieldName), i);
     omitted.push(fieldOmission(field, isGroupMember(body.groups, field.name)));
@@ -531,7 +531,7 @@ export function buildRecordReader(
           return undefined;
         }
         position += 1;
-        const memberName = toNfc(rawName);
+        const memberName = nfc(rawName);
         const key = nameKey(plan, memberName);
         const at = plan.index.get(key);
         const first = seen.get(key);
@@ -899,7 +899,7 @@ function* verifyFixed(
 
 function validateGroups(ctx: JsonReadContext, plan: RecordPlan, slots: readonly Slot[]): void {
   const isPresent = (member: string): boolean => {
-    const at = plan.index.get(nameKey(plan, toNfc(member)));
+    const at = plan.index.get(nameKey(plan, nfc(member)));
     return at !== undefined && slots[at] !== undefined;
   };
   for (const group of plan.groups) {
