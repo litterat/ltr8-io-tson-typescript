@@ -158,11 +158,11 @@ function registerVectors<L extends string>(
     const summary = bestEffortSidecarSummary(vector);
     const encodingSkip = summary?.encoding === 'utf-16' || summary?.encoding === 'utf-32';
     // Rule 5, skip ground 4: skip, don't fail or silently pass, a `refused` vector whose
-    // `unicode` field names a UTS #39 data version this implementation does not carry -- §8.2
+    // `unicode` field names a UTS #39 data version this implementation does not judge by -- §8.2
     // says two conforming implementations may legitimately disagree on a refusal, and the data
     // version is the only thing that explains it, so an implementation at a different version has
-    // no verdict to give. A vector at *this* implementation's own version (`unicode().version`) is
-    // never skippable on this ground.
+    // no verdict to give. The version judged by is the host's (`unicode().version`), so which
+    // vectors run depends on the host. A vector at that version is never skippable on this ground.
     const versionMismatch =
       summary?.outcome === 'refused' &&
       summary.refusedUnicode !== undefined &&
@@ -171,7 +171,7 @@ function registerVectors<L extends string>(
     const register = skip ? it.skip : it;
     const name = versionMismatch
       ? `${vector.name} (skipped: computed against UTS #39 data for Unicode ` +
-        `${summary.refusedUnicode}; this implementation carries ${unicode().version})`
+        `${summary.refusedUnicode}; this host judges by ${unicode().version})`
       : vector.name;
     register(name, async () => {
       // Rule 1: feed the subject's raw bytes, never a decoded-then-re-encoded string -- several

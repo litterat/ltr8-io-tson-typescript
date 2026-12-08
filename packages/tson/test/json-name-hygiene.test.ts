@@ -19,7 +19,7 @@ import { readJsonTree, validateJson, type ReadJsonOptions } from '../src/json/fa
 import { parseJson } from '../src/json/index.js';
 import { jsonValueToText } from '../src/json/write.js';
 import { DEFAULT_IDENTIFIER_POLICY, permitting } from '../src/core/policy.js';
-import { scriptNamed } from '../src/unicode/uts39.js';
+import { scriptNamed } from '../src/unicode/script.js';
 import { resolveUserSchema } from './compiler-schema-fixtures.js';
 
 /** U+0430 CYRILLIC SMALL LETTER A -- the Latin `a`'s look-alike, and §8.2's whole point. */

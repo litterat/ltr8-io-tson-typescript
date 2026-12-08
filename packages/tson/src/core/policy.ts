@@ -13,7 +13,7 @@ import {
   type RestrictionUnit,
   type ScriptCombination,
 } from '../unicode/restriction-level.js';
-import type { ScriptId } from '../unicode/uts39.js';
+import type { ScriptId } from '../unicode/script.js';
 import { limitsPolicyOf, type LimitsPolicy } from './limits.js';
 
 /**

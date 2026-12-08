@@ -11,13 +11,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two hosts, because a name is judged by the host's own Unicode version and the two carry
+        # different ones: Node 24.3.0 holds Unicode 16.0, and the newest Node 24 a later version.
+        # A Node major pins the runtime and not its character data, so the older one is named
+        # exactly. The conformance corpus states its `refused` vectors for Unicode 16.0, which
+        # only the first host judges by; the second skips them and says so.
+        node-version: ['24.3.0', '24']
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node-version }}
           cache: npm
+
+      - name: Host Unicode version
+        run: node -p "'Node ' + process.version + ', Unicode ' + process.versions.unicode"
 
       - name: Fetch references
         run: ./scripts/fetch-references.sh
@@ -44,10 +56,9 @@ jobs:
         run: npm run check:lockfile
 
       - name: Unicode tables
-        # Verifies the committed tables without letting the runner decide what they contain.
-        # Regenerating and demanding a clean diff would reintroduce the host dependence the
-        # tables exist to remove: GitHub's Node 24 carries Unicode 17.0 while other Node 24
-        # builds carry 16.0, so node-version: 24 pins the runtime but not the character data.
+        # The identifier tables are regenerated from the Unicode data files and must come out as
+        # committed, on every host. The network tables are of one Unicode version, which a host
+        # can verify only when it carries that version.
         run: npm run check:unicode
 
       - name: Test

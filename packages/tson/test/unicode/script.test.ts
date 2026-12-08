@@ -3,6 +3,7 @@ import {
   scriptName,
   scriptNamed,
   scriptOf,
+  SCRIPT_COMMON,
   SCRIPT_CYRILLIC,
   SCRIPT_GREEK,
   SCRIPT_HAN,
@@ -11,51 +12,12 @@ import {
   SCRIPT_INHERITED,
   SCRIPT_KATAKANA,
   SCRIPT_LATIN,
-  PROPERTY_TABLES_UNICODE_VERSION,
-} from '../../src/unicode/uts39.js';
-import { unicodeOf } from '../../src/unicode/version.js';
+  SCRIPT_UNKNOWN,
+} from '../../src/unicode/script.js';
+import { hostProperty } from '../../src/unicode/host.js';
 
-const { isIdentifierAllowed: identifierStatusAllowed } = unicodeOf('16.0');
-
-// UTS #39 §3.1's Identifier_Status ([TSON-DATA] §8.2 mechanism 2) and the Script partition
-// {@link "../../src/unicode/restriction-level.js"} and joining-controls.ts build on.
-
-describe('identifierStatusAllowed (UTS #39 §3.1)', () => {
-  it('allows ordinary identifier characters across several scripts', () => {
-    for (const cp of [
-      0x61 /* a */, 0x7a /* z */, 0x41 /* A */, 0x5a /* Z */, 0x30 /* 0 */, 0x39 /* 9 */,
-      0x5f /* _ */, 0x2d /* - */, 0x00e9 /* é */, 0x0430 /* а Cyrillic */, 0x03b1 /* α Greek */,
-      0x4e00 /* 一 Han */, 0x0e01 /* Thai */, 0x0905 /* Devanagari */,
-    ]) {
-      expect(identifierStatusAllowed(cp), `U+${cp.toString(16)}`).toBe(true);
-    }
-  });
-
-  it('includes both ends of every range — the boundary bug the reference test pins', () => {
-    for (const cp of [
-      0x41 /* A */, 0x5a /* Z */, 0x61 /* a */, 0x7a /* z */, 0x30 /* 0 */, 0x39 /* 9 */,
-    ]) {
-      expect(identifierStatusAllowed(cp), `U+${cp.toString(16)}`).toBe(true);
-    }
-    expect(identifierStatusAllowed(0x41 - 1), 'below A..Z is outside').toBe(false);
-    expect(identifierStatusAllowed(0x5a + 1), 'above A..Z is outside').toBe(false);
-  });
-
-  it('restricts the joining controls — the profile needs no hand-picked exclusion for them', () => {
-    expect(identifierStatusAllowed(0x200c)).toBe(false); // ZWNJ
-    expect(identifierStatusAllowed(0x200d)).toBe(false); // ZWJ
-  });
-
-  it('restricts obsolete, technical and limited-use characters', () => {
-    for (const cp of [0x07e8, 0xa610, 0x1b6b, 0x0740, 0x00ad, 0xfeff, 0x202e]) {
-      expect(identifierStatusAllowed(cp), `U+${cp.toString(16)}`).toBe(false);
-    }
-  });
-
-  it('reports a UTS #39 data version', () => {
-    expect(PROPERTY_TABLES_UNICODE_VERSION).toMatch(/^\d+\.\d+$/);
-  });
-});
+// The Script property `restriction-level.ts` and `joining-controls.ts` build on, which the host
+// answers a script at a time.
 
 describe('scriptOf (UAX #24 Script)', () => {
   it('identifies the named scripts restriction-level.ts and joining-controls.ts read', () => {
@@ -76,9 +38,49 @@ describe('scriptOf (UAX #24 Script)', () => {
     expect(scriptOf(0x0301)).toBe(SCRIPT_INHERITED);
   });
 
-  it('is total over the whole scalar-value range, including an unassigned code point', () => {
-    expect(() => scriptOf(0x10ffff)).not.toThrow();
-    expect(() => scriptOf(0)).not.toThrow();
+  it('is Common for ASCII digits and punctuation, and Latin for ASCII letters', () => {
+    expect(scriptOf(0x30)).toBe(SCRIPT_COMMON);
+    expect(scriptOf(0x5f)).toBe(SCRIPT_COMMON);
+    expect(scriptOf(0x41)).toBe(SCRIPT_LATIN);
+    expect(scriptOf(0)).toBe(SCRIPT_COMMON);
+  });
+
+  it('is Unknown for an unassigned code point and for a number that is no code point', () => {
+    expect(scriptOf(0x10ffff)).toBe(SCRIPT_UNKNOWN);
+    expect(scriptOf(0x0378)).toBe(SCRIPT_UNKNOWN);
+    expect(scriptOf(-1)).toBe(SCRIPT_UNKNOWN);
+    expect(scriptOf(0x110000)).toBe(SCRIPT_UNKNOWN);
+    expect(scriptOf(1.5)).toBe(SCRIPT_UNKNOWN);
+  });
+
+  it('gives the same answer asked twice, and after the kept answers are dropped', () => {
+    const first = scriptOf(0x0430);
+    for (let cp = 0x4e00; cp < 0x4e00 + 5000; cp++) scriptOf(cp);
+    expect(scriptOf(0x0430)).toBe(first);
+  });
+
+  it('names a script for every code point the host gives one', () => {
+    // The scripts are listed in `script.ts`, the host naming none itself. A host of a Unicode
+    // version with a script the list lacks fails here, which is when the list is to grow.
+    const unknown = hostProperty('Script=Unknown');
+    const unnamed: string[] = [];
+    for (let cp = 0x80; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      if (scriptOf(cp) === SCRIPT_UNKNOWN && !unknown(cp)) unnamed.push(cp.toString(16));
+    }
+    expect(unnamed.slice(0, 10)).toEqual([]);
+  });
+
+  it('agrees with the host for every code point of the scripts the name rules read', () => {
+    for (const script of [SCRIPT_LATIN, SCRIPT_CYRILLIC, SCRIPT_GREEK, SCRIPT_HAN, SCRIPT_COMMON]) {
+      const holds = hostProperty(`Script=${script}`);
+      for (let cp = 0; cp <= 0x3134f; cp += 7) {
+        if (cp >= 0xd800 && cp <= 0xdfff) continue;
+        if (holds(cp) !== (scriptOf(cp) === script)) {
+          throw new Error(`U+${cp.toString(16)} and ${script}`);
+        }
+      }
+    }
   });
 });
 
@@ -99,7 +101,7 @@ describe('scriptNamed / scriptName (UCD Script property value names)', () => {
     expect(scriptOf(0x10300)).toBe(id); // OLD ITALIC LETTER A
   });
 
-  it('is undefined for a name this build does not recognise', () => {
+  it('is undefined for a name the host knows no script by', () => {
     expect(scriptNamed('Bogus')).toBeUndefined();
     expect(scriptNamed('')).toBeUndefined();
   });

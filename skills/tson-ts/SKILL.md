@@ -52,8 +52,8 @@ exact pin, never a range.
 - `@ltr8/tson/bind` — binding descriptors and combinators.
 - `@ltr8/tson/identity` — `sha256Hex`, `withSha256Pin`, `declaredSha256`, `verifyContentHash`,
   `canonicalizeIdentity`.
-- `@ltr8/tson/regex` — RFC 9485 I-Regexp as TSON reads it: `@ltr8/iregex` over the checked-in
-  Unicode tables.
+- `@ltr8/tson/regex` — RFC 9485 I-Regexp as TSON reads it: `@ltr8/iregex`, its `\p{…}` judged by
+  the host's Unicode data.
 - `@ltr8/tson/stdlib` — `standardLibrary()` / `registerStandardLibrary()` and the six bundled
   schemas as source text (`meta` is the kernel; `numeric`, `temporal`, `net`, `core`, `policy`). Pulls in the compiler.
 - `@ltr8/tson/json` — Part 3, the JSON encoding (below).

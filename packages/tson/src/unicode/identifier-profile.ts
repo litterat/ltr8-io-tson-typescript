@@ -1,8 +1,7 @@
 import { isJoiningControlPermitted, joiningControlsSatisfied } from './joining-controls.js';
 import { isNfc } from './nfc.js';
-import { holdsNormalization, type Normalization } from './normalization.js';
-import { nfkcCasefoldOf } from './normalization-tables.js';
-import type { Unicode } from './version.js';
+import { holdsNormalization, nfkcCasefoldOf, type Normalization } from './normalization.js';
+import { hostJudgement, type Unicode } from './version.js';
 import { isIdContinue, isIdStart, isXidContinue, isXidStart } from './xid.js';
 
 /**
@@ -271,6 +270,14 @@ function added(profile: IdentifierProfile, codePoint: number): boolean {
 }
 
 /** Names the offending code point rather than printing it -- much of what a profile rejects is invisible. */
+/**
+ * What a refusal of `codePoint` adds where `base` is a property of the host's character data:
+ * the Unicode version that judged. An `ASCII` or empty base is the profile's own and no host's.
+ */
+function byHost(base: IdentifierBase, codePoint: number): string {
+  return base === 'XID' || base === 'ID' ? hostJudgement(codePoint) : '';
+}
+
 function at(text: string, codePoint: number, index: number): string {
   const hex = codePoint.toString(16).toUpperCase().padStart(4, '0');
   return `'${text}': U+${hex} at index ${String(index)}`;
@@ -297,7 +304,8 @@ export function checkIdentifier(profile: IdentifierProfile, text: string): strin
       (first >= 0x30 && first <= 0x39) || first === 0x2d || first === 0x2b || first === 0x2e;
     return (
       `${at(text, first, 0)} cannot start an identifier` +
-      (signOrDigit ? ' -- an identifier never begins with a digit or a sign' : '')
+      (signOrDigit ? ' -- an identifier never begins with a digit or a sign' : '') +
+      byHost(profile.start, first)
     );
   }
   let afterMedial = false;
@@ -318,7 +326,10 @@ export function checkIdentifier(profile: IdentifierProfile, text: string): strin
       if (afterMedial) return `${at(text, codePoint, ordinal)} follows another medial character`;
       afterMedial = true;
     } else {
-      return `${at(text, codePoint, ordinal)} cannot appear in an identifier`;
+      return (
+        `${at(text, codePoint, ordinal)} cannot appear in an identifier` +
+        byHost(profile.continueBase, codePoint)
+      );
     }
     lastIndex = ordinal;
     lastCodePoint = codePoint;
@@ -373,9 +384,8 @@ export function profileIncoherence(profile: IdentifierProfile): string[] {
  * that matter; a control and a space other than U+0020 are the rest. U+0020 itself stays: a medial
  * space is how a name type holds words.
  *
- * `Default_Ignorable_Code_Point` is read off the checked-in `NFKC_Casefold` table, which maps
- * exactly that property's code points, and no other, to the empty string (UAX #44's derivation of
- * `NFKC_CF` removes them). The control and space sets are `General_Category=Cc` and `White_Space`,
+ * `Default_Ignorable_Code_Point` is read off `NFKC_Casefold`, which maps exactly that property's
+ * code points, and no other, to the empty string (UAX #44's derivation of `NFKC_CF` removes them). The control and space sets are `General_Category=Cc` and `White_Space`,
  * both closed by Unicode's stability policies, so they are stated here rather than tabled.
  */
 function invisible(codePoint: number): string | undefined {

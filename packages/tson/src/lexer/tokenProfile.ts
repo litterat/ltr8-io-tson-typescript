@@ -12,7 +12,8 @@ import { isNd, isXidContinue, isXidStart } from '../unicode/xid.js';
  * (`Nd` is not repeated in `Continue` because every `Nd` code point is already `XID_Continue`.)
  * This is a module of its own rather than part of the scanner, since it is a pure
  * Unicode-property question — no lookahead, no token boundaries, just "may this code point occupy
- * this position of an unquoted token". The identifier tables it composes are `unicode/xid.ts`'s.
+ * this position of an unquoted token". The identifier properties it composes are
+ * `unicode/xid.ts`'s, which the host's character data answers.
  *
  * The three extension characters `-`, `+`, `.` are all `Pattern_White_Space`'s sibling property
  * `Pattern_Syntax` and therefore immutable, so the profile is frozen exactly here: the
@@ -40,7 +41,7 @@ import { isNd, isXidContinue, isXidStart } from '../unicode/xid.js';
  * whether it may stand in a *name* is a question this module does not answer.
  * `unicode/identifier-profile.ts` implements the rest of §7.7 and documents exactly where rule 2 composes on top.
  *
- * Because {@link isXidStart}/{@link isXidContinue} are the real `XID_Start`/`XID_Continue` tables
+ * Because {@link isXidStart}/{@link isXidContinue} are the `XID_Start`/`XID_Continue` properties
  * rather than the Java reference implementation's `Character.isUnicodeIdentifierStart`/`Part`
  * approximation, this profile and the Java's disagree — but in the opposite direction to what one
  * might assume, and not on `$`. `Character.isUnicodeIdentifierStart(0x24)` and

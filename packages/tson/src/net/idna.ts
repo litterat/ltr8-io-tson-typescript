@@ -23,22 +23,22 @@ import {
   idnaPropertyCode,
   nameClassOf,
 } from './idna-tables.js';
+import { isEnclosingMark, isFormatControl, isNonSpacingMark } from '../unicode/general-category.js';
 import {
-  isEnclosingMark,
   isExplicitlyNotTransparent,
   isExplicitlyTransparent,
-  isFormatControl,
   isLeftJoining,
-  isNonSpacingMark,
   isRightJoining,
   isVirama,
+} from '../unicode/joining-tables.js';
+import {
   SCRIPT_GREEK,
   SCRIPT_HAN,
+  SCRIPT_HEBREW,
   SCRIPT_HIRAGANA,
   SCRIPT_KATAKANA,
-  scriptNamed,
   scriptOf,
-} from '../unicode/uts39.js';
+} from '../unicode/script.js';
 
 export { IDNA_UNICODE_VERSION } from './idna-tables.js';
 
@@ -86,7 +86,6 @@ const GREEK_LOWER_NUMERAL_SIGN = 0x0375;
 const HEBREW_GERESH = 0x05f3;
 const HEBREW_GERSHAYIM = 0x05f4;
 const KATAKANA_MIDDLE_DOT = 0x30fb;
-const SCRIPT_HEBREW = scriptNamed('Hebrew');
 
 /** The code point ending at UTF-16 index `index`; `index` is above zero. */
 function codePointBefore(text: string, index: number): number {
@@ -185,11 +184,7 @@ export function idnaContextual(label: string, index: number): boolean {
       );
     case HEBREW_GERESH:
     case HEBREW_GERSHAYIM:
-      return (
-        index > 0 &&
-        SCRIPT_HEBREW !== undefined &&
-        scriptOf(codePointBefore(label, index)) === SCRIPT_HEBREW
-      );
+      return index > 0 && scriptOf(codePointBefore(label, index)) === SCRIPT_HEBREW;
     case KATAKANA_MIDDLE_DOT:
       return hasKanaOrHan(label);
     default:

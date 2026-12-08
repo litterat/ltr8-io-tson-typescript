@@ -279,8 +279,8 @@ export type ExpectedReaderValue =
 /**
  * The payload of a `refused` outcome (`sidecar-common.tn`'s `vector_refusal`): which mechanism
  * refused the document, and the UTS #39 data version it was computed against (RUNNER.md rule 5's
- * fourth skip ground compares this against the implementation's own {@link
- * ../../packages/tson/src/unicode/uts39.js!UTS39_VERSION}).
+ * fourth skip ground compares this against the version this processor judges by,
+ * `core/unicode.ts`'s `unicode().version`).
  */
 export interface ExpectedRefusal {
   readonly mechanism: HygieneMechanism;

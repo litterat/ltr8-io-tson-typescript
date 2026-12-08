@@ -34,8 +34,8 @@
  * time -- schema load has already validated its syntax (`compiler/atomChecks.ts`'s own
  * `textCoherence`), so a pattern reaching this module is always well-formed, and re-parsing it
  * per read would repeat work every value pays for. `@ltr8/iregex`'s `matches` runs a Thompson
- * NFA, never a host `RegExp`, matching every other read path's own I-Regexp use, and
- * `pattern/` has its `\p{..}` judged by the checked-in General_Category tables, never the host's.
+ * NFA, never a host `RegExp`, matching every other read path's own I-Regexp use, and its
+ * `\p{..}` is judged by the host's General_Category.
  */
 
 import { TsonAtomValidationError } from '../../core/errors.js';

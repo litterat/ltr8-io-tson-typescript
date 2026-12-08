@@ -46,5 +46,6 @@ scans no values at all. `tson.processorPolicy` reports both policies, §9.1's li
 they were computed against, the same record `tson policy` prints from the command line.
 
 Name hygiene decides **policy, not validity**: it can never make a document invalid, and its verdict
-can change under a routine Unicode data refresh, which is why it is reported apart from the four
-error categories.
+can change with the Unicode version, which is why it is reported apart from the four error
+categories. The version is the host's: a processor judges by the Unicode data its runtime carries,
+and a refusal names it.

@@ -16,7 +16,7 @@
  * would leave a sender guessing at it. Each is a `policy.limit`, an `int64`, so the TSON form
  * writes it as a `bigint`-valued atom.
  */
-import { arrayNode, atomNode, recordNode, scriptName, type Value } from '@ltr8/tson';
+import { arrayNode, atomNode, recordNode, scriptName, type ScriptId, type Value } from '@ltr8/tson';
 import { DEFAULT_LIMITS, type LimitsPolicy } from '@ltr8/tson';
 import type { ProcessorPolicy } from './policyOptions.js';
 
@@ -74,13 +74,13 @@ function limitsJson(limits: LimitsPolicy): PolicyJson['limits'] {
 }
 
 /** One `permittedScripts` combination, resolved from `ScriptId`s back to the names `scriptNamed` accepts. */
-function combinationNames(combination: readonly number[]): readonly string[] {
+function combinationNames(combination: readonly ScriptId[]): readonly string[] {
   return combination.map((id) => scriptName(id));
 }
 
 /** Every combination a policy admits, each rendered by {@link combinationNames}, in the order `permitting` added them. */
 function permittingNames(
-  permittedScripts: readonly (readonly number[])[],
+  permittedScripts: readonly (readonly ScriptId[])[],
 ): readonly (readonly string[])[] {
   return permittedScripts.map(combinationNames);
 }

@@ -12,7 +12,7 @@ import {
   SCRIPT_LATIN,
   SCRIPT_UNKNOWN,
   type ScriptId,
-} from './uts39.js';
+} from './script.js';
 
 /**
  * UTS #39 §5.2's six restriction levels — [TSON-DATA] §8.2 mechanism 3.
@@ -27,8 +27,8 @@ import {
  * takes them as two separate parameters.
  *
  * §8.2's own reasons for keeping this a policy rather than a validity rule: the levels are
- * computed from `Script`, which the Unicode Consortium does not freeze, so a verdict can change
- * under a routine Unicode Character Database refresh — nothing here may decide whether a document
+ * computed from `Script`, which the Unicode Consortium does not freeze and the host's Unicode
+ * version states, so a verdict can change with the host — nothing here may decide whether a document
  * is *valid*, only whether this processor accepts it under a stated policy and UTS #39 data
  * version (`version.ts`'s `Unicode.version`).
  */

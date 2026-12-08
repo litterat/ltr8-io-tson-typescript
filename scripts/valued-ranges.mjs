@@ -5,8 +5,8 @@
  * A table is a sorted list of non-overlapping inclusive code-point ranges, each carrying a
  * non-zero value; a code point in no range has value zero and is not stored. Each range is three
  * varints: the gap from the previous range's end, the range's own width, and its value. The result
- * is base64-wrapped. The decoder is emitted into each generated file rather than imported, as in
- * `gen-unicode-tables.mjs`, so a generated table is one self-contained module.
+ * is base64-wrapped. The decoder is emitted into each generated file rather than imported, so a
+ * generated table is one self-contained module.
  */
 
 /** @typedef {[number, number, number]} Run an inclusive range `[start, end]` and its non-zero value */

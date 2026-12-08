@@ -2,6 +2,7 @@ import { TsonInternalError, TsonLexError } from '../core/errors.js';
 import { START, position, type Position } from '../core/position.js';
 import { NEED_INPUT, type ByteInput, type Task } from '../io/bytes.js';
 import { isUnquotedTokenNfc } from '../unicode/nfc.js';
+import { hostJudgement } from '../unicode/version.js';
 import type { Token, TokenForm, TokenType } from './token.js';
 import { isUnquotedTokenContinue, isUnquotedTokenStart } from './tokenProfile.js';
 import { isHorizontalSpace, isIgnorableFormat, isWsLineTerm } from './whitespace.js';
@@ -1019,5 +1020,5 @@ function* nextToken(state: LexerState): Task<TokenType> {
     return finish(state, special, String.fromCodePoint(cp));
   }
 
-  throw errorAtTokenStart(state, `unrecognised character U+${hex(cp, 4)}`);
+  throw errorAtTokenStart(state, `unrecognised character U+${hex(cp, 4)}${hostJudgement(cp)}`);
 }

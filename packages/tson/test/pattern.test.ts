@@ -1,41 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { parseIRegex as parseWithHost } from '@ltr8/iregex';
-import {
-  IRegexSyntaxError,
-  UNICODE_VERSION,
-  generalCategory,
-  parseRegex,
-} from '../src/pattern/index.js';
-import { UNICODE_VERSION as IDENTIFIER_UNICODE_VERSION } from '../src/unicode/xid.js';
+import { IRegexSyntaxError, parseRegex } from '../src/pattern/index.js';
+import { hostProperty } from '../src/unicode/host.js';
 
 /**
- * `pattern/`: `@ltr8/iregex` as TSON reads a pattern with it, its `\p{..}` judged by the
- * checked-in General_Category tables rather than by the host the library asks by default.
+ * `pattern/`: `@ltr8/iregex` as TSON reads a pattern with it, its `\\p{..}` judged by the host's
+ * General_Category as the library judges it by default.
  */
 describe("TSON's reading of an I-Regexp pattern", () => {
-  it('judges a category by the checked-in tables, whatever the host says', () => {
-    // Code points Unicode assigned after 16.0, and some it may yet assign. Where the host's
-    // Unicode is newer than the tables', the two disagree about them, and the tables decide.
-    const later = [0x20c1, 0x088f, 0x10940, 0x1e6c0, 0x16ea0, 0x2b73a, 0x0378, 0x1fb00];
-    for (const codePoint of later) {
+  it("judges a category by the host's character data", () => {
+    // Code points one Unicode version assigns and another does not. Whichever the host holds,
+    // a pattern answers as the host does.
+    const unassigned = hostProperty('Cn');
+    const letter = hostProperty('L');
+    for (const codePoint of [0x20c1, 0x088f, 0x10940, 0x1e6c0, 0x16ea0, 0x2b73a, 0x0378, 0x61]) {
       const input = String.fromCodePoint(codePoint);
-      const category = generalCategory(codePoint);
       const at = `U+${codePoint.toString(16)}`;
-      expect(parseRegex('\\p{Cn}').matches(input), at).toBe(category === 'Cn');
-      expect(parseRegex(`\\p{${category}}`).matches(input), at).toBe(true);
-      expect(parseRegex(`[\\P{${category}}]`).matches(input), at).toBe(false);
-      expect(parseRegex('\\p{L}|\\p{S}').matches(input), at).toBe(
-        category.startsWith('L') || category.startsWith('S'),
-      );
+      expect(parseRegex('\\p{Cn}').matches(input), at).toBe(unassigned(codePoint));
+      expect(parseRegex('[\\P{Cn}]').matches(input), at).toBe(!unassigned(codePoint));
+      expect(parseRegex('\\p{L}').matches(input), at).toBe(letter(codePoint));
     }
   });
 
-  it('judges by the same Unicode version as the identifier tables', () => {
-    expect(UNICODE_VERSION).toBe(IDENTIFIER_UNICODE_VERSION);
-  });
-
   it("judges by a caller's source where one is passed", () => {
-    const regex = parseRegex('\\p{Nd}+', (cp) => (cp === 0x61 ? 'Nd' : generalCategory(cp)));
+    const regex = parseRegex('\\p{Nd}+', (cp) => (cp === 0x61 || cp === 0x31 ? 'Nd' : 'Cn'));
     expect(regex.matches('a1a')).toBe(true);
     expect(parseRegex('\\p{Nd}+').matches('a1a')).toBe(false);
   });

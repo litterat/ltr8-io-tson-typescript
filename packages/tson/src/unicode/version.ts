@@ -1,3 +1,5 @@
+import { inRanges } from './encoded.js';
+import { hostProperty } from './host.js';
 import {
   confusableScopeBy,
   firstCollisionBy,
@@ -65,19 +67,6 @@ export interface Unicode {
    * the earlier name first, and a name equal to an earlier one colliding with nothing.
    */
   readonly firstCollision: (names: Iterable<string>) => ConfusableCollision | undefined;
-}
-
-/** Whether `ranges`, pairs of a first and last code point in order, holds `codePoint`. */
-function inRanges(ranges: Uint32Array, codePoint: number): boolean {
-  let low = 0;
-  let high = (ranges.length >> 1) - 1;
-  while (low <= high) {
-    const mid = (low + high) >> 1;
-    if (codePoint < (ranges[mid * 2] ?? 0)) high = mid - 1;
-    else if (codePoint > (ranges[mid * 2 + 1] ?? 0)) low = mid + 1;
-    else return true;
-  }
-  return false;
 }
 
 function build(version: UnicodeVersion): Unicode {
@@ -171,10 +160,36 @@ let host: DetectedUnicodeVersion | undefined;
  */
 export function hostUnicodeVersion(): DetectedUnicodeVersion {
   if (host === undefined) {
-    const unassigned = /^\p{Cn}$/u;
-    host = detectUnicodeVersion((codePoint) => !unassigned.test(String.fromCodePoint(codePoint)));
+    const unassigned = hostProperty('Cn');
+    host = detectUnicodeVersion((codePoint) => !unassigned(codePoint));
   }
   return host;
+}
+
+/**
+ * How a report names the character data that judged: `Unicode 17.0`, and `Unicode before 16.0`
+ * for a host older than every version carried. A property of the host is judged by the host's
+ * own version whatever version's tables a caller forced, so a report of one names this.
+ */
+export function describeHostUnicode(): string {
+  const { version, carried } = hostUnicodeVersion();
+  return carried ? `Unicode ${version}` : `Unicode before ${version}`;
+}
+
+const hostLeavesUnassigned = hostProperty('Cn');
+
+/**
+ * What a report adds where the host's character data refused `codePoint`: the Unicode version
+ * that judged, and that the version does not assign the code point where that is why. A code
+ * point two hosts judge differently is one a later version assigned or recategorised, so the
+ * version is what explains the difference, and what a reader changes to change the answer.
+ * ASCII is judged alike by every version, and adds nothing.
+ */
+export function hostJudgement(codePoint: number): string {
+  if (codePoint < 0x80) return '';
+  return hostLeavesUnassigned(codePoint)
+    ? ` -- ${describeHostUnicode()}, the version of this host's character data, does not assign it`
+    : ` (judged by ${describeHostUnicode()})`;
 }
 
 /** The {@link Unicode} of the host's character data: `unicodeOf(hostUnicodeVersion().version)`. */

@@ -1,27 +1,38 @@
 #!/usr/bin/env node
 /**
- * Generates the tables that differ between Unicode versions for characters that already existed,
- * for every version this library carries:
+ * Generates the Unicode tables the identifier rules carry, which are the ones no host answers:
  *
- *   packages/tson/src/unicode/version-tables.ts   Identifier_Status=Allowed (UTS #39 §3.1), the
- *                                                  confusables map (UTS #39 §4), and the code
- *                                                  points each version newly assigns
+ *   packages/tson/src/unicode/version-tables.ts   for every version carried, the two tables that
+ *                                                  differ between versions for characters that
+ *                                                  already existed, Identifier_Status=Allowed
+ *                                                  (UTS #39 §3.1) and the confusables map (UTS
+ *                                                  #39 §4), and the code points each version
+ *                                                  newly assigns
+ *   packages/tson/src/unicode/joining-tables.ts   at the newest version carried, the properties
+ *                                                  of UTS #39 §3.1.1.1's contexts for the joining
+ *                                                  controls: Joining_Type,
+ *                                                  Canonical_Combining_Class and
+ *                                                  Indic_Syllabic_Category
  *
  * The source is the Unicode data files themselves, byte for byte as unicode.org serves them, which
  * the reference library `ltr8-unicode-identifier` carries for each version and
- * `scripts/fetch-references.sh` pins. Nothing here asks the host: the host can answer neither
- * UTS #39 file, and a table per version cannot come from the one version a host holds.
+ * `scripts/fetch-references.sh` pins. Nothing here asks the host: the host can answer none of
+ * these, and a table per version cannot come from the one version a host holds.
  *
  * The newly assigned code points are what tells the versions apart at run time: a host is the
  * newest version all of whose newly assigned code points it assigns.
  *
- * Encoding. A set of code points is its ranges in order, each a varint gap from the end of the
- * one before and a varint width, in base64. The confusables map of the oldest version is its
- * entries in order of source, each a varint gap from the source before, a varint count, and that
- * many code points; a later version is what it removes from the version before, as gaps, and what
- * it sets, as entries. Two versions differ in a few hundred entries of some six thousand.
+ * The joining properties are one table and not one per version: a later version states them for
+ * the characters it adds and leaves the ones it had, so the newest table answers every host.
  *
- * Run with `npm run gen:unicode-versions`. The output is the same on every host.
+ * Encoding (`unicode/encoded.ts` reads it). A set of code points is its ranges in order, each a
+ * varint gap from the end of the one before and a varint width, in base64. The confusables map of
+ * the oldest version is its entries in order of source, each a varint gap from the source before,
+ * a varint count, and that many code points; a later version is what it removes from the version
+ * before, as gaps, and what it sets, as entries. Two versions differ in a few hundred entries of
+ * some six thousand.
+ *
+ * Run with `npm run gen:identifier`. The output is the same on every host.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,6 +50,7 @@ const BEFORE_OLDEST = '15.1';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/version-tables.ts');
+const JOINING_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/joining-tables.ts');
 const DATA_DIR = join(
   REPO_ROOT,
   '.references/ltr8-unicode-identifier-java/src/tables/resources/io/ltr8/unicode/identifier/ucd',
@@ -186,8 +198,8 @@ function encodeSources(sources) {
 }
 
 /* -------------------------------------------------------------------------------- decoding --- */
-// The decoders the output carries, here as JavaScript to check each table against its source
-// before it is written. `DECODERS` below is the same code, typed.
+// What `unicode/encoded.ts` does, here as JavaScript to check each table against its source
+// before it is written.
 
 /** @param {string} encoded */
 function varints(encoded) {
@@ -251,80 +263,6 @@ function sameMap(a, b) {
 }
 
 /* ---------------------------------------------------------------------------------- output --- */
-
-const DECODERS = `const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-/**
- * The varints \`encoded\` holds. Base64 is decoded here rather than by \`atob\` or \`Buffer\`,
- * neither of which every host this runs on declares.
- */
-function varints(encoded: string): number[] {
-  const lookup = new Int16Array(128).fill(-1);
-  for (let i = 0; i < BASE64_ALPHABET.length; i++) lookup[BASE64_ALPHABET.charCodeAt(i)] = i;
-
-  const values: number[] = [];
-  let value = 0;
-  let shift = 0;
-  let bits = 0;
-  let held = 0;
-  for (let i = 0; i < encoded.length; i++) {
-    const sextet = lookup[encoded.charCodeAt(i)] ?? -1;
-    if (sextet < 0) break; // padding, which ends the text
-    bits = (bits << 6) | sextet;
-    held += 6;
-    if (held < 8) continue;
-    held -= 8;
-    const byte = (bits >> held) & 0xff;
-    bits &= (1 << held) - 1;
-    value |= (byte & 0x7f) << shift;
-    if (byte < 0x80) {
-      values.push(value);
-      value = 0;
-      shift = 0;
-    } else {
-      shift += 7;
-    }
-  }
-  return values;
-}
-
-/** The ranges \`encoded\` holds, as pairs: the first and last code point of each, in order. */
-function ranges(encoded: string): Uint32Array {
-  const values = varints(encoded);
-  const pairs = new Uint32Array(values.length);
-  let next = 0;
-  for (let i = 0; i + 1 < values.length; i += 2) {
-    const low = next + (values[i] ?? 0);
-    const high = low + (values[i + 1] ?? 0);
-    pairs[i] = low;
-    pairs[i + 1] = high;
-    next = high + 1;
-  }
-  return pairs;
-}
-
-/** Sets in \`map\` the entries \`encoded\` holds. */
-function setEntries(map: Map<number, string>, encoded: string): void {
-  const values = varints(encoded);
-  let source = 0;
-  for (let i = 0; i < values.length; ) {
-    source += values[i++] ?? 0;
-    const count = values[i++] ?? 0;
-    let replacement = '';
-    for (let k = 0; k < count; k++) replacement += String.fromCodePoint(values[i++] ?? 0);
-    map.set(source, replacement);
-  }
-}
-
-/** Removes from \`map\` the sources \`encoded\` holds. */
-function removeSources(map: Map<number, string>, encoded: string): void {
-  let source = 0;
-  for (const gap of varints(encoded)) {
-    source += gap;
-    map.delete(source);
-  }
-}
-`;
 
 function build() {
   const allowed = {};
@@ -394,9 +332,11 @@ function build() {
  * version carried: \`Identifier_Status=Allowed\` (UTS #39 §3.1) and the confusables map (UTS #39
  * §4), with the code points each version newly assigns, which tell a host's version.
  *
- * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:unicode-versions\`, which
- * reads the Unicode data files and gives the same output on every host.
+ * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:identifier\`, which reads
+ * the Unicode data files and gives the same output on every host.
  */
+
+import { ranges, removeSources, setEntries } from './encoded.js';
 
 /** The Unicode versions carried, oldest first. */
 export const UNICODE_VERSIONS = [${VERSIONS.map((v) => `'${v}'`).join(', ')}] as const;
@@ -404,7 +344,6 @@ export const UNICODE_VERSIONS = [${VERSIONS.map((v) => `'${v}'`).join(', ')}] as
 /** A Unicode version carried. */
 export type UnicodeVersion = (typeof UNICODE_VERSIONS)[number];
 
-${DECODERS}
 const ALLOWED: Record<UnicodeVersion, string> = ${record(allowed, VERSIONS)};
 
 const NEWLY_ASSIGNED: Record<UnicodeVersion, string> = ${record(newlyAssigned, VERSIONS)};
@@ -454,8 +393,148 @@ export function confusableMappings(version: UnicodeVersion): Map<number, string>
   return { source, summary };
 }
 
+/**
+ * The set a data file's lines put a value in.
+ *
+ * @param {string[][]} lines
+ * @param {number} field which field holds the value
+ * @param {(value: string) => boolean} holds
+ * @returns {Uint8Array}
+ */
+function where(lines, field, holds) {
+  const set = new Uint8Array(MAX_CODE_POINT + 1);
+  for (const line of lines) {
+    if (!holds(line[field])) continue;
+    const [low, high] = rangeOf(line[0]);
+    set.fill(1, low, high + 1);
+  }
+  return set;
+}
+
+/** @param {Uint8Array} a @param {Uint8Array} b @param {(a: number, b: number) => boolean} keep */
+function combine(a, b, keep) {
+  const set = new Uint8Array(MAX_CODE_POINT + 1);
+  for (let cp = 0; cp <= MAX_CODE_POINT; cp++) if (keep(a[cp], b[cp])) set[cp] = 1;
+  return set;
+}
+
+function buildJoining() {
+  const newest = VERSIONS[VERSIONS.length - 1];
+  const shaping = fields(newest, 'ArabicShaping.txt');
+  const category = fields(newest, 'DerivedGeneralCategory.txt');
+  const combining = fields(newest, 'DerivedCombiningClass.txt');
+  const syllabic = fields(newest, 'IndicSyllabicCategory.txt');
+
+  const joiningType = (type) => where(shaping, 2, (value) => value === type);
+  const dual = joiningType('D');
+  const transparent = joiningType('T');
+  const otherwise = where(shaping, 2, (value) => value !== 'T');
+  // ArabicShaping.txt's default for a code point it does not list: Mn, Me and Cf are Transparent.
+  const byDefault = where(
+    category,
+    1,
+    (value) => value === 'Mn' || value === 'Me' || value === 'Cf',
+  );
+  const or = (a, b) => a === 1 || b === 1;
+
+  const tables = [
+    [
+      'LEFT_JOINING',
+      'isLeftJoining',
+      '`Joining_Type` Dual_Joining or Left_Joining (`$LJ`).',
+      combine(dual, joiningType('L'), or),
+    ],
+    [
+      'RIGHT_JOINING',
+      'isRightJoining',
+      '`Joining_Type` Dual_Joining or Right_Joining (`$RJ`).',
+      combine(dual, joiningType('R'), or),
+    ],
+    [
+      'TRANSPARENT_ADDED',
+      'isExplicitlyTransparent',
+      'Explicitly `Joining_Type=Transparent` where the `General_Category` default would not say so.',
+      combine(transparent, byDefault, (t, d) => t === 1 && d !== 1),
+    ],
+    [
+      'TRANSPARENT_REMOVED',
+      'isExplicitlyNotTransparent',
+      'Explicitly not `Joining_Type=Transparent` where the `General_Category` default would say so.',
+      combine(otherwise, byDefault, (o, d) => o === 1 && d === 1),
+    ],
+    [
+      'VIRAMA',
+      'isVirama',
+      '`Canonical_Combining_Class=9`, Virama (`$V`).',
+      where(combining, 1, (value) => value === '9'),
+    ],
+    [
+      'NONZERO_COMBINING',
+      'isNonzeroCombiningClass',
+      '`Canonical_Combining_Class` other than 0.',
+      where(combining, 1, (value) => value !== '0'),
+    ],
+    [
+      'VOWEL_DEPENDENT',
+      'isVowelDependent',
+      '`Indic_Syllabic_Category=Vowel_Dependent` (`$D`).',
+      where(syllabic, 1, (value) => value === 'Vowel_Dependent'),
+    ],
+  ];
+
+  const summary = [];
+  const body = tables.map(([constant, name, doc, set]) => {
+    const tableRanges = rangesOf(set);
+    const encoded = encodeRanges(tableRanges);
+    if (decodeRanges(encoded).join() !== tableRanges.join()) {
+      throw new Error(`${constant} does not decode to its source`);
+    }
+    summary.push(`  ${constant}: ${String(tableRanges.length)} ranges`);
+    return `let ${constant}: Uint32Array | undefined;
+
+/** ${doc} */
+export function ${name}(codePoint: number): boolean {
+  return inRanges((${constant} ??= ranges('${encoded}')), codePoint);
+}
+`;
+  });
+
+  const source = `/**
+ * The properties of UTS #39 §3.1.1.1's limited contexts for the joining controls, of Unicode
+ * ${newest}, the newest version carried: \`Joining_Type\`, \`Canonical_Combining_Class\` and
+ * \`Indic_Syllabic_Category=Vowel_Dependent\`, none of which a host answers.
+ *
+ * One table serves every host: a later Unicode version states these for the characters it adds
+ * and leaves the ones it had, so a host of an earlier version is answered rightly for every
+ * character it assigns.
+ *
+ * \`Joining_Type=Transparent\` is \`ArabicShaping.txt\`'s default for an unlisted \`Mn\`, \`Me\` or
+ * \`Cf\`, so it is carried as the ranges where an explicit value disagrees with that default.
+ *
+ * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:identifier\`, which reads
+ * the Unicode data files and gives the same output on every host.
+ */
+
+import { inRanges, ranges } from './encoded.js';
+
+/** The Unicode version these tables are of. */
+export const JOINING_TABLES_UNICODE_VERSION = '${newest}';
+
+${body.join('\n')}`;
+  return { source, summary };
+}
+
+/** @param {string} path @param {string} text */
+async function write(path, text) {
+  const options = await prettier.resolveConfig(path);
+  writeFileSync(path, await prettier.format(text, { ...options, filepath: path }));
+  console.log(`wrote ${path}`);
+}
+
 const { source, summary } = build();
-const options = await prettier.resolveConfig(OUTPUT_PATH);
-writeFileSync(OUTPUT_PATH, await prettier.format(source, { ...options, filepath: OUTPUT_PATH }));
-console.log(`wrote ${OUTPUT_PATH}`);
+await write(OUTPUT_PATH, source);
 for (const line of summary) console.log(line);
+
+const joining = buildJoining();
+await write(JOINING_PATH, joining.source);
+for (const line of joining.summary) console.log(line);
