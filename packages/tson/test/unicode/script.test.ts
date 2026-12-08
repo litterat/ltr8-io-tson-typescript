@@ -66,7 +66,7 @@ describe('scriptOf (UAX #24 Script)', () => {
     const unnamed: string[] = [];
     for (let cp = 0x80; cp <= 0x10ffff; cp++) {
       if (cp >= 0xd800 && cp <= 0xdfff) continue;
-      if (scriptOf(cp) === SCRIPT_UNKNOWN && !unknown(cp)) unnamed.push(cp.toString(16));
+      if (!unknown(cp) && scriptOf(cp) === SCRIPT_UNKNOWN) unnamed.push(cp.toString(16));
     }
     expect(unnamed.slice(0, 10)).toEqual([]);
   });

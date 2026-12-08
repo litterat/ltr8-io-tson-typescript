@@ -34,11 +34,15 @@ export const SCRIPT_CYRILLIC: ScriptId = 'Cyrillic';
 export const SCRIPT_GREEK: ScriptId = 'Greek';
 export const SCRIPT_HEBREW: ScriptId = 'Hebrew';
 
-/** The three most text is in, then the rest in order of name: the order a code point is asked in. */
+/**
+ * The order a code point is asked in: the three most text is in, then no script at all, which is
+ * most of the code space and so is settled early, then the rest in order of name.
+ */
 const LISTED: readonly ScriptId[] = [
   'Common',
   'Inherited',
   'Latin',
+  'Unknown',
   'Adlam',
   'Ahom',
   'Anatolian_Hieroglyphs',
@@ -270,7 +274,6 @@ export function scriptOf(codePoint: number): ScriptId {
  * long form, `Latin` and not `Latn`, spelled exactly.
  */
 export function scriptNamed(name: string): ScriptId | undefined {
-  if (name === SCRIPT_UNKNOWN) return SCRIPT_UNKNOWN;
   return hostScripts().some((each) => each.id === name) ? name : undefined;
 }
 
