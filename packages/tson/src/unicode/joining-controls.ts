@@ -19,8 +19,8 @@ import {
  * UTS #39 §3.1.1.1, *Limited Contexts for Joining Controls* — [TSON-DATA] §7.7 rule 2.
  *
  * ZWNJ (U+200C) and ZWJ (U+200D) are `XID_Continue`, so the bare identifier production admits
- * them anywhere, and both are `Identifier_Status=Restricted` ({@link "./uts39.js"}
- * `identifierStatusAllowed`), so mechanism 2 refuses them everywhere by default. Neither answer
+ * them anywhere, and both are `Identifier_Status=Restricted` (`version.ts`'s
+ * `Unicode.isIdentifierAllowed`), so mechanism 2 refuses them everywhere by default. Neither answer
  * is right in isolation: dropped into Latin, `ad<ZWNJ>min` renders exactly as `admin` and is pure
  * spoofing surface, but the joiners are not decoration in the scripts that use them — ZWNJ breaks
  * a cursive connection and ZWJ forces one, so Persian `کتاب‌ها` ("books") is misspelled without

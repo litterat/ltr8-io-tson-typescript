@@ -20,6 +20,7 @@
     "build": "npm run build --workspace @ltr8/tson && npm run build --workspace @ltr8/tson-cli",
     "gen:unicode": "node scripts/gen-unicode-tables.mjs",
     "gen:uts39": "node scripts/gen-uts39-tables.mjs",
+    "gen:unicode-versions": "node scripts/gen-unicode-version-tables.mjs",
     "gen:normalization": "node scripts/gen-normalization-tables.mjs",
     "gen:idna": "node scripts/gen-idna-tables.mjs",
     "gen:bidi": "node scripts/gen-bidi-tables.mjs",

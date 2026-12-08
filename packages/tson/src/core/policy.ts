@@ -1,3 +1,4 @@
+import { unicode } from './unicode.js';
 import {
   profileSeparates,
   restrictedCharacterViolation,
@@ -12,8 +13,7 @@ import {
   type RestrictionUnit,
   type ScriptCombination,
 } from '../unicode/restriction-level.js';
-import { firstConfusableCollision } from '../unicode/skeleton.js';
-import { identifierStatusAllowed, UTS39_VERSION, type ScriptId } from '../unicode/uts39.js';
+import type { ScriptId } from '../unicode/uts39.js';
 import { limitsPolicyOf, type LimitsPolicy } from './limits.js';
 
 /**
@@ -271,7 +271,7 @@ function firstDisallowedIdentifierStatusCharacter(name: string): string | undefi
     // identical note), so this is always defined; kept total rather than asserted.
     if (codePoint === undefined) continue;
     if (codePoint === ZWNJ || codePoint === ZWJ || codePoint === HYPHEN) continue;
-    if (!identifierStatusAllowed(codePoint)) {
+    if (!unicode().isIdentifierAllowed(codePoint)) {
       return character;
     }
   }
@@ -297,8 +297,8 @@ function firstDisallowedIdentifierStatusCharacter(name: string): string | undefi
  *
  * This function decides *whether* a scope is refused; it does not itself throw, report, or know
  * the UTS #39 data version -- `reader/schemaless/tree.ts` is the one Part 1 caller, and
- * `core/errors.ts`'s `TsonNameHygieneRefusedError` is where {@link "../unicode/uts39.js"}'s
- * `UTS39_VERSION` is attached, per §8.2's own requirement that a refusal name it.
+ * `core/errors.ts`'s `TsonNameHygieneRefusedError` is where `core/unicode.ts`'s
+ * `unicode().version` is attached, per §8.2's own requirement that a refusal name it.
  */
 export function nameHygieneRefusal(
   names: Iterable<string>,
@@ -307,7 +307,7 @@ export function nameHygieneRefusal(
   const collected = [...names];
 
   if (policy.skeletonDistinctness) {
-    const collision = firstConfusableCollision(collected);
+    const collision = unicode().firstCollision(collected);
     if (collision !== undefined) {
       return {
         mechanism: 'skeleton-distinctness',
@@ -396,9 +396,9 @@ export interface ProcessorPolicy {
 
 /**
  * Builds a {@link ProcessorPolicy} from its three settings (each defaulting to its own §8.2/§9.1
- * default), stamped with this build's own {@link "../unicode/uts39.js"} `UTS39_VERSION`.
+ * default), stamped with `core/unicode.ts`'s `unicode().version`.
  *
- * The version is not a parameter: it is a property of the tables compiled into this library, not
+ * The version is not a parameter: it is the one this processor judges every name by, not
  * a choice a caller makes, so there is nothing to pass for it.
  */
 export function processorPolicy(
@@ -406,7 +406,7 @@ export function processorPolicy(
   tokenPolicy: TokenPolicy = DEFAULT_TOKEN_POLICY,
   limits: LimitsPolicy = limitsPolicyOf(),
 ): ProcessorPolicy {
-  return { identifierPolicy, tokenPolicy, limits, unicodeDataVersion: UTS39_VERSION };
+  return { identifierPolicy, tokenPolicy, limits, unicodeDataVersion: unicode().version };
 }
 
 // -------------------------------------------------------------------------------------------
@@ -439,7 +439,7 @@ export function judgeName(
 ): readonly NameViolation[] {
   const violations: NameViolation[] = [];
   if (appliesIdentifierProfile(policy)) {
-    const detail = restrictedCharacterViolation(profile, name);
+    const detail = restrictedCharacterViolation(unicode(), profile, name);
     if (detail !== undefined) violations.push({ mechanism: 'identifier-status', detail });
   }
   if (

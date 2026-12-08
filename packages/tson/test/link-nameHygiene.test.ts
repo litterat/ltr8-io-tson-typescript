@@ -10,7 +10,7 @@ import {
   perSegment,
   withSkeletonDistinctness,
 } from '../src/core/policy.js';
-import { UTS39_VERSION } from '../src/unicode/uts39.js';
+import { unicode } from '../src/core/unicode.js';
 import type { Top, TypeRef } from '../src/schema/meta/typedef.js';
 import type { NamedField } from '../src/schema/meta/bodies.js';
 import { fieldMapOf } from '../src/schema/meta/bodies.js';
@@ -434,7 +434,7 @@ describe('checkNameHygiene: reporting', () => {
     const linked = linkSchema(s, { receiver: diagnostics });
     // Mechanism 1 answers first over the namespace scope -- see the choice-variants test above.
     expect(diagnostics.diagnostics.map((d) => d.code)).toEqual(['CONFUSABLE_NAMES']);
-    expect(diagnostics.diagnostics[0]?.message).toContain(UTS39_VERSION);
+    expect(diagnostics.diagnostics[0]?.message).toContain(unicode().version);
     expect(diagnostics.diagnostics[0]?.schemaId).toBe('https://x/s.tn');
     expect(linked.entries.size).toBe(2);
   });

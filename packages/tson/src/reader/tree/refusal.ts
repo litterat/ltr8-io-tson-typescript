@@ -10,11 +10,11 @@
  * call; that throw is converted to {@link TsonNameHygieneRefusedError} so a caller testing for a
  * read error does not mistake a policy refusal for one, exactly as the schemaless reader does.
  */
+import { unicode } from '../../core/unicode.js';
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
 import { TsonNameHygieneRefusedError, type NameHygieneMechanism } from '../../core/errors.js';
 import type { ConfusableCollision } from '../../unicode/skeleton.js';
 import type { NameViolation } from '../../core/policy.js';
-import { UTS39_VERSION } from '../../unicode/uts39.js';
 import type { ReadContext } from '../contracts.js';
 
 function refuse(
@@ -31,7 +31,7 @@ function refuse(
     throw new TsonNameHygieneRefusedError(message, {
       mechanism,
       names,
-      uts39Version: UTS39_VERSION,
+      uts39Version: unicode().version,
       cause: thrown,
     });
   }

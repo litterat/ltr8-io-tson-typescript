@@ -20,11 +20,15 @@
  * because a build carrying identifier tables from one Unicode version and category tables from
  * another would be incoherent in a way nothing else would catch.
  *
+ * One table is no host's to decide: `version-tables.ts` holds UTS #39's two tables for every
+ * Unicode version carried, generated from the Unicode data files. It is regenerated on every host
+ * and must come out as committed.
+ *
  * Exits non-zero only on a real problem.
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -74,6 +78,32 @@ if (distinct.length !== 1) {
     '\nRegenerate them together with `npm run gen:unicode`, `npm run gen:normalization`,\n`npm run gen:idna` and `npm run gen:bidi`.',
   );
   process.exit(1);
+}
+
+/** Generated from the Unicode data files of `.references/`, alike on every host. */
+const FROM_DATA_FILES = {
+  file: 'packages/tson/src/unicode/version-tables.ts',
+  generator: 'scripts/gen-unicode-version-tables.mjs',
+  reads: '.references/ltr8-unicode-identifier-java',
+};
+
+if (existsSync(join(REPO_ROOT, FROM_DATA_FILES.reads))) {
+  const committed = readFileSync(join(REPO_ROOT, FROM_DATA_FILES.file), 'utf8');
+  execFileSync('node', [join(REPO_ROOT, FROM_DATA_FILES.generator)], {
+    cwd: REPO_ROOT,
+    stdio: 'ignore',
+  });
+  if (readFileSync(join(REPO_ROOT, FROM_DATA_FILES.file), 'utf8') !== committed) {
+    console.error(`${FROM_DATA_FILES.file} is not what ${FROM_DATA_FILES.generator} writes.`);
+    console.error('The regenerated file is now on disk. Review the diff and commit it.');
+    process.exit(1);
+  }
+  console.log(`${FROM_DATA_FILES.file} is what the Unicode data files give.\n`);
+} else {
+  console.log(
+    `${FROM_DATA_FILES.reads} is absent, so ${FROM_DATA_FILES.file} is not checked ` +
+      '(./scripts/fetch-references.sh fetches it).\n',
+  );
 }
 
 const tableVersion = distinct[0];

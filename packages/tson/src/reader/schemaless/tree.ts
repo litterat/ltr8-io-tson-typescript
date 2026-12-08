@@ -54,6 +54,7 @@
  * *name*: with no governing schema there is no type to resolve it against (§3.1's Class 1
  * treatment).
  */
+import { unicode } from '../../core/unicode.js';
 import {
   TsonAtomTypeError,
   TsonInternalError,
@@ -91,8 +92,6 @@ import {
   type IdentifierPolicy,
   type TokenPolicy,
 } from '../../core/policy.js';
-import { firstConfusableCollision } from '../../unicode/skeleton.js';
-import { UTS39_VERSION } from '../../unicode/uts39.js';
 import {
   dateTimeInstantSeconds,
   decimalIdentityKey,
@@ -388,7 +387,7 @@ function checkIdentifierHygiene(
     throw new TsonNameHygieneRefusedError(message, {
       mechanism: refusal.mechanism,
       names: refusal.names,
-      uts39Version: UTS39_VERSION,
+      uts39Version: unicode().version,
       cause: thrown,
     });
   }
@@ -426,7 +425,7 @@ function checkTokenHygiene(ctx: ReadContext, text: string, tokenPolicy: TokenPol
     throw new TsonNameHygieneRefusedError(message, {
       mechanism: 'restriction-level',
       names: [text],
-      uts39Version: UTS39_VERSION,
+      uts39Version: unicode().version,
       cause: thrown,
     });
   }
@@ -681,13 +680,13 @@ function reportNameHygiene(
       throw new TsonNameHygieneRefusedError(perName, {
         mechanism: refusal.mechanism,
         names: refusal.names,
-        uts39Version: UTS39_VERSION,
+        uts39Version: unicode().version,
         cause: thrown,
       });
     }
   }
   if (!identifierPolicy.skeletonDistinctness) return;
-  const collision = firstConfusableCollision(names);
+  const collision = unicode().firstCollision(names);
   if (collision === undefined) return;
   // §8.2 "on detection": reported at the second occurrence's position, in the manner of §2.6's
   // duplicate-key diagnostic.
@@ -709,7 +708,7 @@ function reportNameHygiene(
     throw new TsonNameHygieneRefusedError(message, {
       mechanism: 'skeleton-distinctness',
       names: [collision.first, collision.second],
-      uts39Version: UTS39_VERSION,
+      uts39Version: unicode().version,
       cause: thrown,
     });
   }

@@ -1,26 +1,22 @@
 /**
- * UTS #39 identifier-hygiene data ([TSON-DATA] §7.7 rule 2, §8.2): `Identifier_Status`, the
- * `Script` partition, and the `Joining_Type`/`Canonical_Combining_Class`/
- * `Indic_Syllabic_Category` tables the joining-control contexts need, generated from Unicode
- * 16.0.
+ * Property tables the name rules read ([TSON-DATA] §7.7 rule 2, §8.2): the `Script` partition,
+ * and the `Joining_Type`/`Canonical_Combining_Class`/`Indic_Syllabic_Category` tables the
+ * joining-control contexts need, generated from Unicode 16.0.
  *
  * GENERATED FILE — do not edit by hand. Regenerate with `npm run gen:uts39`.
  *
- * `Identifier_Status` and the joining-control property tables are extracted **verbatim** from
- * the pinned Java reference implementation (`IdentifierStatus.java`, `JoiningControls.java`),
- * because none of `Identifier_Status`, `Joining_Type`, `Canonical_Combining_Class`, or
- * `Indic_Syllabic_Category` has an ECMAScript `\p{...}` property escape — deriving from the
- * pinned reference is what guarantees this port and the Java return identical verdicts on the
- * same document. `Script` and the four general-category helpers below do have a host escape and
- * are probed from it at generation time instead, the same way `xid.ts` derives `XID_Start`.
+ * The joining-control property tables are extracted **verbatim** from the pinned Java reference
+ * implementation (`JoiningControls.java`), because none of `Joining_Type`,
+ * `Canonical_Combining_Class`, or `Indic_Syllabic_Category` has an ECMAScript `\p{...}`
+ * property escape. `Script` and the four general-category helpers below do have a host escape
+ * and are probed from it at generation time instead, the same way `xid.ts` derives
+ * `XID_Start`.
  *
- * {@link UTS39_VERSION} is what [TSON-DATA] §8.2 requires a name-hygiene refusal to name: UTS #39
- * carries no version of its own independent of the UCD release its data files ship with, so
- * naming the UCD version names the data version.
+ * `Identifier_Status` and the confusables map are `version-tables.ts`'s, one a version.
  */
 
 /** The Unicode Character Database release every table in this file was computed against. */
-export const UTS39_VERSION = '16.0';
+export const PROPERTY_TABLES_UNICODE_VERSION = '16.0';
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -178,29 +174,6 @@ function scriptIdAt(
     }
   }
   return 163;
-}
-
-/** UTS #39 §3.1's Allowed set: 391 ranges, 820 bytes encoded. */
-const IDENTIFIER_STATUS_ALLOWED = /* @__PURE__ */ decodeTable(
-  'JwAFAQEKBhkEAAEZPAAIFgEeATkCCgIHATQQABABDQEcDwEFAgoDAQIjAgEGDSUAYQEvABMEAQYCAgEBBgAHBQQBAQEDAAIBCAACAC8ABQIIAAECAQABEwErLWMqdRAZBAEBJQIAByUDACkAGxoEBSsfARQKCQYCAQAEFAERATEBAA8BBxFQYb4BFwEFEQwFAAIUN0wBAQUBCAMCCQEGAQYBAgEHAgECFQEGAQADAwIIAgECAwgACAMCCwwAAgIBBQQBAhUBBgEAAgACAQIAAQQEAQICDgAJDgwCAQgBAgEVAQYBAQEEAgkBAgECAgAPAwIJCgUBAgEHAgECFQEGAQEBBAIHAwECAgcCBwIECQEAEAEBBQMCAQMDAQEAAQEDAQMCAwsEBAMCAQMCAAYADgkRCwECARYBCQEEAggBAgEDBwEGAAIBBAkQAAEBAQcBAgEWAQkBBAIIAQIBAwcBBgACAwIJAQIMAAEBAQcBAgEoAgYCAgEEBQMIAQQJCgUCAQEJAgUDCwEKAQgBAAIGAwAEBQEAAQYTAA4xAQYFDgEJJwEBAAEEARcBAAELAQkCBAEAAQYBCQQBIAAKABQJCwABAAYEAQMBAwEDAQMBAwELAQIEAQEABQYBAgEMAQMBAwEDAQMBAwELAQIJADlJBk0pAAUAAiAGAwICgAJIAQMCBgEAAQMCKAEDAiABAwIGAQABAwIOATgBAwJCAgIgD/AHIgICAQoCFwIAAQAEAAQAAwmmCSoCAsACmQEEAAFZBhUCBQIlAgUCBwEAAQABAAERAQABAAEAAQABAAEAAzQBBAEABQIBAgEAAQADAgMEBQIBBgEABQIBAgEAAQATAAgADQD/GQAFAFIWCQYBBgEGAQYBBgEGAQYBBqYEAjlVAgECAQFeBigBAHAfwAS/M0D/owH/DACXAQhoAAQABAEWABUKBQEBAAEEjQQXYRYDBYEBBQIFAgUJBgEGNwGYAaNX6kQBAQABAQoAAQABAQIC1zEAAQA3AbO5AQGtggEDDwAdAgIADgOYWx4GBeQCANAOBgEDAQEBDoEw380CILkgBt0BAoEtDrA6D+0EoiPKJgXfIA==',
-);
-
-/**
- * Whether `codePoint` is `Identifier_Status=Allowed` (UTS #39 §3.1) — [TSON-DATA] §8.2
- * mechanism 2. This narrows `XID_Continue` by removing the characters UTS #39 calls Obsolete,
- * Technical, Limited_Use and Exclusion: historic scripts, musical and technical notation, and
- * letters no modern orthography uses. It is per-character with no cross-script judgement in it —
- * it does not reject a mixed-script name such as `id_пользователя` — and it covers the joining
- * controls (ZWNJ, ZWJ) without a special case: both are Restricted here, so a caller needs no
- * hand-picked exclusion for them,
- * and what admits them where they do shaping work is the contextual rule in
- * {@link "./joining-controls.js"} rather than this predicate.
- *
- * This is the *name* profile's rule, not the token profile's: an unquoted value in a historic
- * script stays legal, because a value's content is its own.
- */
-export function identifierStatusAllowed(codePoint: number): boolean {
-  return contains(IDENTIFIER_STATUS_ALLOWED, codePoint);
 }
 
 /** 171 scripts, 1708 ranges, 6085 bytes encoded. */

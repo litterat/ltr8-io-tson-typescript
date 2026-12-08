@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { firstConfusableCollision, skeleton } from '../../src/unicode/skeleton.js';
+import { unicodeOf } from '../../src/unicode/version.js';
+
+const { firstCollision: firstConfusableCollision, skeleton } = unicodeOf('16.0');
 
 // UTS #39 §4's skeleton() and [TSON-DATA] §8.2 mechanism 1: two names are confusable exactly
 // when their skeletons are equal, and the mechanism refuses a colliding *pair* within one named

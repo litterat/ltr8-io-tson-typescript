@@ -15,6 +15,7 @@
  * `{K => V?}` admits JSON null as an entry's void value in either form — present, counting
  * toward the size bounds, carrying none; `{K => V}` refuses one, as with an array element (§7).
  */
+import { unicode } from '../../core/unicode.js';
 import { diagnosticCodeForAtomError, type SchemaLocation } from '../../core/diagnostic.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import type { Task } from '../../io/bytes.js';
@@ -27,7 +28,6 @@ import type { JsonEvent } from '../stream.js';
 import { jsonArray, jsonNull, jsonObject, type JsonValue } from '../tree.js';
 import { describeEvent, enumFormOf, fieldValueParser, type FieldValueParser } from './atoms.js';
 import { reportConfusablePair, valueNameRefuses } from './nameHygiene.js';
-import { createConfusableScope } from '../../unicode/skeleton.js';
 import type { CompileContext } from './compile.js';
 import { skipNextValue, skipValue } from './eventSkip.js';
 import { tokenHygieneRefuses } from './tokenHygiene.js';
@@ -173,7 +173,7 @@ function objectFormReader(
       const byIdentity = new Map<string, number>();
       const scope =
         keyParser.profile !== undefined && readCtx.identifierPolicy().skeletonDistinctness
-          ? createConfusableScope()
+          ? unicode().confusableScope()
           : undefined;
       let count = 0;
 

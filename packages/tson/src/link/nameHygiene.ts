@@ -51,6 +51,7 @@
  * then the per-name mechanisms in order, matching `checkScope`'s own "its own collision relation,
  * then each name's own two rules" — see that function's own doc.
  */
+import { unicode } from '../core/unicode.js';
 import { typeNameOf } from '../schema/meta/bodies.js';
 import type { RecordBody } from '../schema/meta/bodies.js';
 import { diagnosticCodeForMechanism } from '../core/diagnostic.js';
@@ -62,7 +63,6 @@ import {
   type NameHygieneRefusal,
   type IdentifierPolicy,
 } from '../core/policy.js';
-import { UTS39_VERSION } from '../unicode/uts39.js';
 import { identifierProfileOf } from '../unicode/identifier-profile.js';
 import { applyNormalization } from '../unicode/normalization.js';
 import { judgeName } from '../core/policy.js';
@@ -145,7 +145,7 @@ export function checkNameHygiene(
     const message =
       `the namespace of '${schemaId}' is refused under [TSON-DATA] §8.2's name-hygiene policy ` +
       `([TSON-SCHEMA] §11.4's merged-namespace scope): ${namespaceRefusal.detail} (computed ` +
-      `against UTS #39 version ${UTS39_VERSION})`;
+      `against UTS #39 version ${unicode().version})`;
     reportOrThrow(namespaceRefusal, message, schemaId, at, positionOf(at), receiver);
   }
 
@@ -176,7 +176,7 @@ export function checkNameHygiene(
         const message =
           `'${name}' has ${scope.noun} refused under [TSON-DATA] §8.2's name-hygiene policy ` +
           `([TSON-SCHEMA] §11.4's ${scope.noun} scope): ${refusal.detail} (computed against ` +
-          `UTS #39 version ${UTS39_VERSION})`;
+          `UTS #39 version ${unicode().version})`;
         reportOrThrow(refusal, message, schemaId, name, positionOf(name), receiver);
       }
     }
@@ -202,7 +202,7 @@ export function checkNameHygiene(
       const message =
         `'${name}' has a record written in place whose field names are refused under [TSON-DATA] §8.2's ` +
         `name-hygiene policy ([TSON-SCHEMA] §11.4's field names scope): ${refusal.detail} (computed ` +
-        `against UTS #39 version ${UTS39_VERSION})`;
+        `against UTS #39 version ${unicode().version})`;
       reportOrThrow(refusal, message, schemaId, name, positionOf(name), receiver);
     }
     checkFieldValues(name, def, positionOf(name), merged, identifierPolicy, schemaId, receiver);
@@ -215,7 +215,7 @@ export function checkNameHygiene(
           `name-hygiene policy (this implementation's own scope, against [TSON-SCHEMA] §11.4's ` +
           `own text declining to make one -- a parameter is a name and the substitution hazard ` +
           `§8.2 exists to refuse applies to it the same as any other declared name): ` +
-          `${refusal.detail} (computed against UTS #39 version ${UTS39_VERSION})`;
+          `${refusal.detail} (computed against UTS #39 version ${unicode().version})`;
         reportOrThrow(refusal, message, schemaId, name, positionOf(name), receiver);
       }
     }
@@ -259,7 +259,7 @@ function checkProfiledNames(
     const message =
       `'${entry}' ${has} refused under [TSON-DATA] §8.2's name-hygiene policy ` +
       `([TSON-SCHEMA] §11.4's ${noun} scope): ${relation.detail} (computed against ` +
-      `UTS #39 version ${UTS39_VERSION})`;
+      `UTS #39 version ${unicode().version})`;
     reportOrThrow(relation, message, schemaId, entry, position, receiver);
   }
   for (const value of values) {
@@ -272,7 +272,7 @@ function checkProfiledNames(
       const message =
         `'${entry}' ${has} refused under [TSON-DATA] §8.2's name-hygiene policy ` +
         `([TSON-SCHEMA] §11.4's ${noun} scope): ${violation.detail} (computed against ` +
-        `UTS #39 version ${UTS39_VERSION})`;
+        `UTS #39 version ${unicode().version})`;
       reportOrThrow(refusal, message, schemaId, entry, position, receiver);
     }
   }
@@ -348,7 +348,7 @@ function checkFieldValues(
       };
       const message =
         `'${entry}' has ${what} for '${fieldName}' where ${violation.detail} (refused under ` +
-        `[TSON-DATA] §8.2's name-hygiene policy; computed against UTS #39 version ${UTS39_VERSION})`;
+        `[TSON-DATA] §8.2's name-hygiene policy; computed against UTS #39 version ${unicode().version})`;
       reportOrThrow(refusal, message, schemaId, entry, position, receiver);
     }
   }
@@ -367,7 +367,7 @@ function reportOrThrow(
     throw new TsonNameHygieneRefusedError(message, {
       mechanism: refusal.mechanism,
       names: refusal.names,
-      uts39Version: UTS39_VERSION,
+      uts39Version: unicode().version,
       schemaId,
       pointer: `/${pointerName}`,
     });
