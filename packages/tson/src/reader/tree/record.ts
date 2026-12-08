@@ -42,7 +42,7 @@ import {
 import { valuesEqual } from './equality.js';
 import { abandonedValue, readSchemaLiteral, renderValue } from './support.js';
 import { FIELD_NAME_RULE, judgeFieldName, matchKey, type FieldNameRule } from './fieldNames.js';
-import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../../unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../../core/policy.js';
 import type { TypeRef } from '../../schema/meta/typedef.js';
 import { writtenBeforeItsSibling, writtenWithoutItsSibling } from '../../link/dependentFields.js';
 import { isDependentReader, referenceOfValue, type DependentReader } from './dependent.js';

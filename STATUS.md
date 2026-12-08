@@ -597,7 +597,7 @@ s.tn --root person -` would read `data.tn`'s TSON text as JSON there. This port 
     For TSON text, `isIdentifierText` (`unicode/identifier-profile.ts`) enforces the rule ahead of
     name hygiene as a matter of form, so a joiner (ZWNJ/ZWJ) reaching hygiene has already been
     proven to sit in a permitted shaping context (a Persian compound, an Indic conjunct). A JSON
-    member name has no such lexer to enforce it first, and `unicode/policy.ts`'s own hygiene scan
+    member name has no such lexer to enforce it first, and `core/policy.ts`'s own hygiene scan
     (`firstDisallowedIdentifierStatusCharacter`) excludes every joiner from its check unconditionally
     rather than applying §7.7 rule 2's context test itself — conservative (a joiner with no shaping
     effect is admitted rather than wrongly refused), but not a full implementation of the rule at

@@ -135,6 +135,11 @@ import type {
   MacType,
 } from '../src/schema/meta/atoms-network.js';
 import type { SourcePosition } from '../src/schema/meta/position.js';
+import type {
+  IdentifierBase as UnicodeIdentifierBase,
+  IdentifierProfileDeclaration,
+} from '../src/unicode/identifier-profile.js';
+import type { Normalization as UnicodeNormalization } from '../src/unicode/normalization.js';
 import type { PlainDateTime, PlainTime } from '../src/value/types.js';
 
 /**
@@ -220,6 +225,20 @@ const _check53: AssertExact<Infer<typeof topBinding>, Top> = true;
 const _check54: AssertExact<Infer<typeof typeChainBinding>, TypeChain> = true;
 const _check55: AssertExact<Infer<typeof typeRefBinding>, TypeRef> = true;
 const _check56: AssertExact<Infer<typeof typeRefAnnotatedBinding>, TypeRef> = true;
+
+// -------------------------------------------------------------------------------------------
+// schema/meta's stand-ins == the unicode/ declarations they stand in for (compile-time only).
+// -------------------------------------------------------------------------------------------
+//
+// `schema/meta` may not import `unicode/`, and `unicode/` imports nothing outside itself, so each
+// declares `Normalization` and `IdentifierBase` for itself. Values cross between the two with no
+// conversion, which holds only while the unions are the same: a member added to one side alone
+// stops these lines compiling. The third line is the structural match `identifierProfileOf`'s
+// callers rely on when they hand it a resolved `identifier_type` body.
+
+const _standIn1: AssertExact<Normalization, UnicodeNormalization> = true;
+const _standIn2: AssertExact<IdentifierBase, UnicodeIdentifierBase> = true;
+const _standIn3: IdentifierType extends IdentifierProfileDeclaration ? true : never = true;
 
 // -------------------------------------------------------------------------------------------
 // Runtime coverage

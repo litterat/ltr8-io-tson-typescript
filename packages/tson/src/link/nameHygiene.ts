@@ -1,7 +1,7 @@
 /**
  * [TSON-SCHEMA] §11.4's schema-layer name-hygiene scopes, checked at link time over the fully
  * merged namespace `linkSchema` has just assembled ([TSON-DATA] §8.2's three mechanisms, applied
- * through `unicode/policy.ts`'s own `nameHygieneRefusal`).
+ * through `core/policy.ts`'s own `nameHygieneRefusal`).
  *
  * §11.4 names four scopes. This module implements three of them in one pass, because the fourth
  * is not a separate check but a special case of the first:
@@ -46,7 +46,7 @@
  * Ported from the reference implementation's `TsonSchemaLinker.checkNames`
  * (`tson-compiler/.../TsonSchemaLinker.java`); see that method's own comment for the exhaustive
  * rationale. This module states only what differs in the port: the per-scope and per-name
- * checks are not two passes here because `unicode/policy.ts`'s own `nameHygieneRefusal` already
+ * checks are not two passes here because `core/policy.ts`'s own `nameHygieneRefusal` already
  * does both in one pass per scope — skeleton distinctness first, over the whole scope at once,
  * then the per-name mechanisms in order, matching `checkScope`'s own "its own collision relation,
  * then each name's own two rules" — see that function's own doc.
@@ -61,11 +61,11 @@ import {
   nameHygieneRefusal,
   type NameHygieneRefusal,
   type IdentifierPolicy,
-} from '../unicode/policy.js';
+} from '../core/policy.js';
 import { UTS39_VERSION } from '../unicode/uts39.js';
 import { identifierProfileOf } from '../unicode/identifier-profile.js';
 import { applyNormalization } from '../unicode/normalization.js';
-import { judgeName } from '../unicode/policy.js';
+import { judgeName } from '../core/policy.js';
 import type { EnumLabelProfile } from './enumLabels.js';
 import type { FieldNameType } from './fieldNames.js';
 import type { SourcePosition } from '../schema/meta/position.js';

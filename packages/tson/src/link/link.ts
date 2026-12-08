@@ -47,7 +47,7 @@ import type { Normalization } from '../schema/meta/atoms-text.js';
 import type { Annotations, EntryFacts, Restatement, Top } from '../schema/meta/typedef.js';
 import { isParametric } from '../schema/meta/typedef.js';
 import { isNestedMap, syncedEntries } from '../schema/meta/schemaPaths.js';
-import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, type IdentifierPolicy } from '../core/policy.js';
 import { canonicalizeIdentity } from './identity.js';
 import { computeSubtypes, unifySubtypes } from './subtypes.js';
 import { computeKindMembers } from './kindMembers.js';

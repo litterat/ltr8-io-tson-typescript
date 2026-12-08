@@ -72,16 +72,15 @@ export const DEFAULT_RESTRICTION_LEVEL: RestrictionLevel = 'HIGHLY_RESTRICTIVE';
 export const DEFAULT_RESTRICTION_UNIT: RestrictionUnit = 'WHOLE_NAME';
 
 /**
- * One script combination a {@link "./policy.js"} `IdentifierPolicy`/`TokenPolicy` admits over and
- * above its level — the port of the pinned Java reference's `TsonUnicodePolicy.permitting`,
- * e.g. `[SCRIPT_LATIN, SCRIPT_CYRILLIC]` for a deployment that knows it is Russian. A plain
- * array rather than a `ReadonlySet`: a combination is always small (two or three scripts) and a
- * caller builds one from parsed text (`policy.ts`'s own `permitting`), where an array is what a
- * `--identifier-scripts Latin+Cyrillic` flag naturally becomes.
+ * One script combination `core/policy.ts`'s `IdentifierPolicy`/`TokenPolicy` admits over and
+ * above its level, e.g. `[SCRIPT_LATIN, SCRIPT_CYRILLIC]` for a deployment that knows it is
+ * Russian. A plain array rather than a `ReadonlySet`: a combination is always small (two or three
+ * scripts) and a caller builds one from parsed text (`core/policy.ts`'s own `permitting`), where
+ * an array is what a `--identifier-scripts Latin+Cyrillic` flag naturally becomes.
  */
 export type ScriptCombination = readonly ScriptId[];
 
-/** No admitted combinations — every {@link "./policy.js"} default. */
+/** No admitted combinations — every `core/policy.ts` default. */
 export const NO_PERMITTED_SCRIPTS: readonly ScriptCombination[] = [];
 
 /** Latin + Han + Hiragana + Katakana (Latn + Jpan). */
@@ -135,9 +134,8 @@ function scriptsOf(unit: string): Set<ScriptId> {
  * Whether `scripts` — already known to mix more than one script — is a combination `level`
  * admits, either directly or because `permittedScripts` names it.
  *
- * **`permittedScripts` is checked first, ahead of the level's own rules** (mirroring the pinned
- * Java reference's `TsonUnicodePolicy.covered` exactly): an admitted combination overrides even
- * `SINGLE_SCRIPT`, which otherwise admits no mixture at all. A combination admits `scripts` when
+ * **`permittedScripts` is checked first, ahead of the level's own rules**: an admitted
+ * combination overrides even `SINGLE_SCRIPT`, which otherwise admits no mixture at all. A combination admits `scripts` when
  * `scripts` is **contained in** it — `permitting([LATIN, CYRILLIC, GREEK])` also covers a
  * Latin-only or Latin+Cyrillic unit, not only the full three-script mixture.
  */

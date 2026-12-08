@@ -94,7 +94,7 @@ import {
   nameHygieneRefusal,
   type IdentifierPolicy,
   type NameHygieneRefusal,
-} from '../unicode/policy.js';
+} from '../core/policy.js';
 import { UTS39_VERSION } from '../unicode/uts39.js';
 
 /**

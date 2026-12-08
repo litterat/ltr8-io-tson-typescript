@@ -1,4 +1,3 @@
-import type { Normalization } from '../schema/meta/atoms-text.js';
 import { compatibilityDecompositionOf, nfkcCasefoldOf } from './normalization-tables.js';
 
 /**
@@ -21,6 +20,14 @@ import { compatibilityDecompositionOf, nfkcCasefoldOf } from './normalization-ta
  * case-insensitive ASCII naming systems state -- RFC 9110 field names, RFC 3986 §3.1 schemes,
  * RFC 4343 DNS names.
  */
+
+/**
+ * A form a text is put into before it is judged or compared. `NONE` is the text as written; `NFC`
+ * and `NFKC` are Unicode's normalization forms (UAX #15); `NFKC_CASEFOLD` is `toNFKC_Casefold`
+ * (NFKC, a full case fold, and the default ignorables removed); `ASCII_CASEFOLD` maps A-Z to a-z
+ * and nothing else.
+ */
+export type Normalization = 'NONE' | 'NFC' | 'NFKC' | 'NFKC_CASEFOLD' | 'ASCII_CASEFOLD';
 
 /** `text` in `form`, the same string when it already is. */
 export function applyNormalization(form: Normalization, text: string): string {

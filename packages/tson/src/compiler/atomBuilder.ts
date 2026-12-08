@@ -46,7 +46,7 @@ import { createEnumParser } from '../atom/enum.js';
 import { createReferenceParser, TYPE_NAME_GRAMMAR } from '../atom/reference.js';
 import { identifierProfileOf } from '../unicode/identifier-profile.js';
 import { parseReference } from '../atom/referenceGrammar.js';
-import { DEFAULT_IDENTIFIER_POLICY, judgeName, type IdentifierPolicy } from '../unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY, judgeName, type IdentifierPolicy } from '../core/policy.js';
 import { reportNameViolations } from '../reader/tree/refusal.js';
 import { createUuidParser } from '../atom/network/uuid.js';
 import { createUriParser } from '../atom/network/uri.js';

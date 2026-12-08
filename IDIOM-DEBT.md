@@ -281,7 +281,7 @@ that implementation. Two further, smaller duplications the same trigger will abs
 eventSkip.ts` mirrors the shape of the skip-on-refusal helper every `reader/tree/*` file writes
 inline (`EventSkip` in the Java module made it a named type there; this port's text side never
 did, so there is no single TSON-side sibling to point at, only the pattern), and `json/schema/
-nameHygiene.ts` calls the _shared_ `unicode/policy.ts#nameHygieneRefusal` with a one-name scope
+nameHygiene.ts` calls the _shared_ `core/policy.ts#nameHygieneRefusal` with a one-name scope
 rather than duplicating its logic — the one place in this item's list where reuse, not
 duplication, was possible, because that function already lived below both `reader/` and `json/`
 in the import graph. A third: `json/schema/declared.ts` is the JSON copy of `compiler/compile.ts`'s

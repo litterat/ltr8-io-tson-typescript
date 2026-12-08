@@ -8,8 +8,7 @@ import { scriptNamed } from '../../src/unicode/uts39.js';
 
 // UTS #39 §5.2's restriction levels and [TSON-DATA] §8.2's unit refinement — two independent
 // axes. Mixed-script names are built from code points, never typed: the whole subject is
-// spellings that look alike, so a literal would be unreviewable. Mirrors the pinned Java
-// reference's own `TsonUnicodePolicyTest`.
+// spellings that look alike, so a literal would be unreviewable.
 
 const CYR_A = String.fromCodePoint(0x0430); // а
 const CYR_P = String.fromCodePoint(0x043f); // п

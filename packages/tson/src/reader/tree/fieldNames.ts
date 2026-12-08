@@ -7,7 +7,7 @@
  */
 import type { FieldNameRule } from '../../link/fieldNameRule.js';
 import { matchKey } from '../../link/fieldNameRule.js';
-import { judgeName, type IdentifierPolicy } from '../../unicode/policy.js';
+import { judgeName, type IdentifierPolicy } from '../../core/policy.js';
 import type { ReadContext } from '../contracts.js';
 import { reportNameViolations } from './refusal.js';
 

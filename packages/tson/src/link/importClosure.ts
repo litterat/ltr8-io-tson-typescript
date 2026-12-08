@@ -10,7 +10,7 @@
  */
 import type { ImportResolver } from '../compiler/schemaResolver.js';
 import { encodeUtf8 } from '../io/utf8.js';
-import type { IdentifierPolicy } from '../unicode/policy.js';
+import type { IdentifierPolicy } from '../core/policy.js';
 import { sha256HexSync } from './contentHash.js';
 import { canonicalizeIdentity } from './identity.js';
 import { linkSchema, type LinkedSchema } from './link.js';

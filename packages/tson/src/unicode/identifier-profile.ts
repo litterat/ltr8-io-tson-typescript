@@ -1,7 +1,6 @@
-import type { IdentifierBase, IdentifierType, Normalization } from '../schema/meta/atoms-text.js';
 import { isJoiningControlPermitted, joiningControlsSatisfied } from './joining-controls.js';
 import { isNfc } from './nfc.js';
-import { holdsNormalization } from './normalization.js';
+import { holdsNormalization, type Normalization } from './normalization.js';
 import { nfkcCasefoldOf } from './normalization-tables.js';
 import { identifierStatusAllowed } from './uts39.js';
 import { isIdContinue, isIdStart, isXidContinue, isXidStart } from './xid.js';
@@ -106,6 +105,14 @@ export function isIdentifierText(text: string): boolean {
 // ── Profiles as data (§5.5, §7.7) ─────────────────────────────────────────────────────────────
 
 /**
+ * The Unicode property an identifier profile's Start or Continue set is drawn from, before its
+ * additions and exclusions. `XID` is `XID_Start`/`XID_Continue`, `ID` is `ID_Start`/`ID_Continue`,
+ * `ASCII` their ASCII members (Start `A`-`Z` `a`-`z`, Continue adding `0`-`9` and `_`), and `NONE`
+ * the empty set, leaving the set to the profile's own additions.
+ */
+export type IdentifierBase = 'XID' | 'ID' | 'ASCII' | 'NONE';
+
+/**
  * A UAX #31 identifier profile, built from the kernel's `identifier_type` facets ([TSON-SCHEMA]
  * §5.5): the shape UAX #31's R1 default identifier syntax takes, each set drawn from a Unicode
  * property and adjusted.
@@ -149,13 +156,27 @@ export function codePointSet(text: string | undefined): readonly number[] {
   return [...set].sort((a, b) => a - b);
 }
 
-/** The profile an `identifier_type` body's facets make. Build once per reader, not per read. */
-export function identifierProfileOf(
-  body: Pick<
-    IdentifierType,
-    'start' | 'continue' | 'startAdd' | 'continueAdd' | 'medial' | 'exclude' | 'normalization'
-  >,
-): IdentifierProfile {
+/**
+ * An identifier profile as it is declared: a base for each of Start and Continue, the four
+ * adjusting sets as text, and the form. Each of `startAdd`, `continueAdd`, `medial` and `exclude`
+ * is read as the set of code points its text holds, an absent one as the empty set.
+ *
+ * The parameter of {@link identifierProfileOf}, stated structurally so that any record carrying
+ * these seven members is one, with no adapter -- a schema model's `identifier_type` body among
+ * them.
+ */
+export interface IdentifierProfileDeclaration {
+  readonly start: IdentifierBase;
+  readonly continue: IdentifierBase;
+  readonly startAdd?: string;
+  readonly continueAdd?: string;
+  readonly medial?: string;
+  readonly exclude?: string;
+  readonly normalization: Normalization;
+}
+
+/** The profile `body`'s declared sets make. Build once per reader, not per read. */
+export function identifierProfileOf(body: IdentifierProfileDeclaration): IdentifierProfile {
   return {
     start: body.start,
     continueBase: body.continue,

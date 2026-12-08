@@ -23,7 +23,7 @@ import { isVerdict, type Diagnostic } from '../src/core/diagnostic.js';
 import { compileJsonSchema } from '../src/json/schema/compile.js';
 import { validateJson, type ValidateJsonResult } from '../src/json/facade.js';
 import { jsonValueToText } from '../src/json/write.js';
-import { DEFAULT_IDENTIFIER_POLICY } from '../src/unicode/policy.js';
+import { DEFAULT_IDENTIFIER_POLICY } from '../src/core/policy.js';
 import type { LinkedSchema } from '../src/link/link.js';
 import type { Top } from '../src/schema/meta/typedef.js';
 import type { MetaValue } from '../src/schema/meta/typedef.js';

@@ -94,8 +94,8 @@ export {
   tokenPolicyAt,
   withRestrictionLevel,
   withSkeletonDistinctness,
-} from './unicode/policy.js';
-export type { IdentifierPolicy, ProcessorPolicy, TokenPolicy } from './unicode/policy.js';
+} from './core/policy.js';
+export type { IdentifierPolicy, ProcessorPolicy, TokenPolicy } from './core/policy.js';
 export type { RestrictionLevel } from './unicode/restriction-level.js';
 export { scriptNamed, scriptName } from './unicode/uts39.js';
 export type { ScriptId } from './unicode/uts39.js';

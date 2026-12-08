@@ -14,7 +14,7 @@ import {
   perSegment,
   withSkeletonDistinctness,
   type IdentifierPolicy,
-} from '../src/unicode/policy.js';
+} from '../src/core/policy.js';
 import type { RecordNode, Value } from '../src/tree/nodes.js';
 
 /**
@@ -76,7 +76,7 @@ describe('schemalessTreeReader -- name hygiene (§8.2), the record-scope check',
     // §8.2's "Names and scopes": "Because a field name is an identifier at every layer (§2.5), a
     // schemaless record's field names meet all three mechanisms exactly as a declared name does;
     // there is one walk, and no position is policed differently by conformance class." So this
-    // text is refused here for the same reason `unicode/policy.test.ts` refuses it over a
+    // text is refused here for the same reason `policy.test.ts` refuses it over a
     // type-ref or a schema-layer name: mechanism 3's default whole-name restriction level.
     const text = `{ "${ID_POLZOVATELYA}": 1 }`;
     expect(() => readFail(text)).toThrow(TsonNameHygieneRefusedError);

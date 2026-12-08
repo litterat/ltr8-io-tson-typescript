@@ -49,7 +49,7 @@ import {
   DEFAULT_TOKEN_POLICY,
   type IdentifierPolicy,
   type TokenPolicy,
-} from '../unicode/policy.js';
+} from '../core/policy.js';
 import { foreignScopeSuffix, type ForeignScope } from '../link/foreignScope.js';
 import type { JsonEvent, JsonEventSource } from './stream.js';
 

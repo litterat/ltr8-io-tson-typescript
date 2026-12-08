@@ -21,9 +21,9 @@
  * spec, not the library.
  *
  * **Script-combination admission.** `@ltr8/tson`'s `IdentifierPolicy`/`TokenPolicy`
- * (`unicode/policy.ts`) now carry a `permittedScripts` field -- the port of the reference
- * implementation's `TsonUnicodePolicy.permitting` -- so `--identifier-scripts`/`--token-scripts`
- * are honoured rather than refused. `scriptNamed`/`scriptName` (`@ltr8/tson`'s own top-level
+ * (`core/policy.ts`) carry a `permittedScripts` field, as the reference implementation's
+ * `IdentifierPolicy.permitting` and `TokenPolicy.permitting` do, so
+ * `--identifier-scripts`/`--token-scripts` are honoured rather than refused. `scriptNamed`/`scriptName` (`@ltr8/tson`'s own top-level
  * export, not `unicode/`'s) are what resolve a script named as text to the `ScriptId` a
  * `permittedScripts` combination is built from, and back again for {@link "./policyNode.js"}'s
  * own rendering. **Only the UCD `Script` property's long-form names are accepted** (`Latin`, not
@@ -108,7 +108,7 @@ function parseLevel(raw: string, flag: string): RestrictionLevel {
 /**
  * Whether `level` scans script combinations at all -- UTS #39 §5.2's two no-scan levels.
  * Restated here rather than imported for the reason this module's own top note gives; mirrors the
- * reference implementation's `TsonUnicodePolicy#checksScripts`.
+ * reference implementation's `TokenPolicy#checksScripts`.
  */
 function scansScripts(level: RestrictionLevel): boolean {
   return level !== 'MINIMALLY_RESTRICTIVE' && level !== 'UNRESTRICTED';
