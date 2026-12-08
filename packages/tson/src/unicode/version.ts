@@ -1,5 +1,18 @@
 import { inRanges } from './encoded.js';
-import { hostProperty } from './host.js';
+import { hostUnicodeVersion } from './host-version.js';
+import {
+  restrictedCharacterBy,
+  type IdentifierProfile,
+  type Violation,
+} from './identifier-profile.js';
+import {
+  restrictsCharacters,
+  scriptResolution,
+  type RestrictionLevel,
+  type ScriptCombination,
+  type ScriptResolution,
+} from './restriction-level.js';
+import { scriptExtensionsOf, type ScriptId } from './script.js';
 import {
   confusableScopeBy,
   firstCollisionBy,
@@ -11,7 +24,6 @@ import {
   UNICODE_VERSIONS,
   confusableMappings,
   identifierAllowedRanges,
-  newlyAssignedRanges,
   type UnicodeVersion,
 } from './version-tables.js';
 
@@ -25,8 +37,9 @@ export { UNICODE_VERSIONS, type UnicodeVersion };
  *
  * {@link unicodeRuntime} is the version of the host's character data, and the one to use unless a
  * caller has a reason to pin one; {@link unicodeOf} forces a version. A forced version changes
- * these tables and nothing else, so it answers as that version does only for text whose every
- * character both it and the host assign.
+ * these tables and the rules of UTS #39 that changed with the version, and no property the host
+ * answers, so it answers as that version does only for text whose every character both it and
+ * the host assign.
  *
  * There is one object per version, immutable. Its members are functions that hold it, so each
  * may be passed on its own.
@@ -45,10 +58,16 @@ export interface Unicode {
   readonly isIdentifierAllowed: (codePoint: number) => boolean;
 
   /**
-   * The skeleton of `text` (UTS #39 §4): `text` in NFD, each code point replaced by its mapping in
-   * this version's `confusables.txt`, and NFD again. Two strings are confusable exactly when
-   * their skeletons are equal; the value itself means nothing and is not for display. It folds no
-   * case: names compared without regard to case are folded first.
+   * The skeleton of `text` (UTS #39 §4): `text` in NFD, its default ignorable code points
+   * removed, each code point left replaced by its mapping in this version's `confusables.txt`,
+   * and NFD again. Two strings are confusable exactly when their skeletons are equal; the value
+   * itself means nothing and is not for display. It is a relation, so it says nothing about one
+   * string alone. It folds no case, `PayPal` and `paypal` having different skeletons: names
+   * compared without regard to case are folded first.
+   *
+   * UTS #39 names this operation `internalSkeleton`, and its `skeleton` first reorders the text
+   * as the Bidirectional Algorithm displays it, which this does not: it reads text in the order
+   * it is stored.
    */
   readonly skeleton: (text: string) => string;
 
@@ -67,25 +86,124 @@ export interface Unicode {
    * the earlier name first, and a name equal to an earlier one colliding with nothing.
    */
   readonly firstCollision: (names: Iterable<string>) => ConfusableCollision | undefined;
+
+  /**
+   * `codePoint`'s `Script_Extensions` (UAX #24): the scripts it is used in, which for most code
+   * points is its `Script` alone, `Common`, `Inherited` and `Unknown` included. The host's,
+   * whatever this version: a host answers for the version it carries. A number that is no code
+   * point has none.
+   */
+  readonly scriptExtensions: (codePoint: number) => readonly ScriptId[];
+
+  /**
+   * The scripts `text` is written in, for a refusal to name: the union of each character's
+   * `Script_Extensions`, leaving out a character that is Common or Inherited, which stands for
+   * every script.
+   */
+  readonly scripts: (text: string) => readonly ScriptId[];
+
+  /**
+   * The restricted-character rule over a name `profile` admits: the first character that is not
+   * `Identifier_Status=Allowed` in this version and that the profile did not add itself, as a
+   * `RESTRICTED_CHARACTER` violation, or `undefined`. ZWNJ and ZWJ are passed over, their
+   * admission being `identifierViolation`'s.
+   */
+  readonly restrictedCharacter: (text: string, profile: IdentifierProfile) => Violation | undefined;
+
+  /**
+   * The tightest level `text` meets (UTS #39 §5.2), by this version's rules.
+   *
+   * With no profile it is the tightest level whose script conditions the text meets: a level
+   * {@link admits} the text exactly when it is this one or looser. Empty text, and text all
+   * ASCII, is `ASCII_ONLY`; the answer is never `UNRESTRICTED`, levels 5 and 6 restricting no
+   * scripts and differing in the `Identifier_Status` condition alone.
+   *
+   * With a profile it is the tightest level the text meets entire, so that {@link admits} with
+   * the profile is true of a level exactly when it is this one or looser: `UNRESTRICTED` for
+   * text holding a {@link restrictedCharacter}, and the level of its scripts otherwise.
+   */
+  readonly restrictionLevel: (text: string, profile?: IdentifierProfile) => RestrictionLevel;
+
+  /**
+   * Whether `text` meets `level` by this version's rules.
+   *
+   * With combinations of scripts, or nothing, it judges `level`'s script conditions alone:
+   * whether the text meets them or is covered by one of `alsoAdmitted`, as
+   * `restriction-level.ts`'s {@link ScriptResolution.admits} states them. That each character is
+   * `Identifier_Status=Allowed`, which §5.2 also asks below `UNRESTRICTED`, it does not check:
+   * `admits('SINGLE_SCRIPT', 'abc\u01C0')` is true though U+01C0 is not Allowed.
+   *
+   * With a profile it judges the level entire: the script conditions and, at every level below
+   * `UNRESTRICTED`, no {@link restrictedCharacter}, the profile's own additions counting as
+   * allowed. It does not ask that `text` be an identifier of the profile, which is
+   * `identifierViolation`'s.
+   */
+  readonly admits: (
+    level: RestrictionLevel,
+    text: string,
+    also?: readonly ScriptCombination[] | IdentifierProfile,
+  ) => boolean;
+}
+
+/** A profile is a record and a list of combinations an array, which is what tells the two apart. */
+function isCombinations(
+  also: readonly ScriptCombination[] | IdentifierProfile,
+): also is readonly ScriptCombination[] {
+  return Array.isArray(also);
 }
 
 function build(version: UnicodeVersion): Unicode {
   // Each table is decoded when first read: a caller that asks one question pays for one table.
   let allowed: Uint32Array | undefined;
   let mappings: Map<number, string> | undefined;
+  let resolution: ScriptResolution | undefined;
+  const scripts = (): ScriptResolution => (resolution ??= scriptResolution(version));
 
   const skeleton = (text: string): string =>
     skeletonBy((mappings ??= confusableMappings(version)), text);
 
+  const isIdentifierAllowed = (codePoint: number): boolean =>
+    inRanges((allowed ??= identifierAllowedRanges(version)), codePoint);
+  const restricted = (text: string, profile: IdentifierProfile): Violation | undefined =>
+    restrictedCharacterBy(isIdentifierAllowed, profile, text);
+
   return {
     version,
-    isIdentifierAllowed: (codePoint) =>
-      inRanges((allowed ??= identifierAllowedRanges(version)), codePoint),
+    isIdentifierAllowed,
     skeleton,
     confusable: (first, second) => first !== second && skeleton(first) === skeleton(second),
     confusableScope: () => confusableScopeBy(skeleton),
     firstCollision: (names) => firstCollisionBy(skeleton, names),
+    scriptExtensions: scriptExtensionsOf,
+    scripts: (text) => scripts().scripts(text),
+    restrictedCharacter: restricted,
+    restrictionLevel: (text, profile) =>
+      profile !== undefined && restricted(text, profile) !== undefined
+        ? 'UNRESTRICTED'
+        : scripts().level(text),
+    admits(level, text, also) {
+      if (also === undefined || isCombinations(also)) return scripts().admits(level, text, also);
+      return (
+        scripts().admits(level, text) &&
+        !(restrictsCharacters(level) && restricted(text, also) !== undefined)
+      );
+    },
   };
+}
+
+/**
+ * The carried version `text` names, as a version is written: `16.0`.
+ *
+ * @throws RangeError if `text` names no carried version, its message listing those carried
+ */
+export function unicodeVersionOf(text: string): UnicodeVersion {
+  const version = UNICODE_VERSIONS.find((each) => each === text);
+  if (version === undefined) {
+    throw new RangeError(
+      `'${text}' is no Unicode version carried: [${UNICODE_VERSIONS.join(', ')}]`,
+    );
+  }
+  return version;
 }
 
 const INSTANCES = new Map<UnicodeVersion, Unicode>();
@@ -106,90 +224,6 @@ export function unicodeOf(version: UnicodeVersion): Unicode {
  */
 export function unicodeLatest(): Unicode {
   return unicodeOf(UNICODE_VERSIONS[UNICODE_VERSIONS.length - 1] ?? '16.0');
-}
-
-/** What {@link detectUnicodeVersion} finds. */
-export interface DetectedUnicodeVersion {
-  /** The carried version to answer from. */
-  readonly version: UnicodeVersion;
-  /**
-   * Whether the character data is at least the oldest version carried. Where it is not,
-   * `version` is the oldest carried, the nearest there is, and its tables hold characters the
-   * data does not assign.
-   */
-  readonly carried: boolean;
-}
-
-/**
- * Which carried version character data is, the data being a function that says whether it
- * assigns a code point: the newest version all of whose newly assigned code points it assigns.
- * No one code point proves a version, since a host may carry a character of a later one.
- *
- * Data newer than every carried version is answered as the newest carried, there being no table
- * that tells the two apart.
- */
-export function detectUnicodeVersion(
-  assigns: (codePoint: number) => boolean,
-): DetectedUnicodeVersion {
-  for (let i = UNICODE_VERSIONS.length - 1; i >= 0; i--) {
-    const version = UNICODE_VERSIONS[i];
-    if (version !== undefined && assignsAll(assigns, newlyAssignedRanges(version))) {
-      return { version, carried: true };
-    }
-  }
-  return { version: UNICODE_VERSIONS[0], carried: false };
-}
-
-function assignsAll(assigns: (codePoint: number) => boolean, ranges: Uint32Array): boolean {
-  for (let i = 0; i + 1 < ranges.length; i += 2) {
-    const high = ranges[i + 1] ?? 0;
-    for (let codePoint = ranges[i] ?? 0; codePoint <= high; codePoint++) {
-      if (!assigns(codePoint)) return false;
-    }
-  }
-  return true;
-}
-
-let host: DetectedUnicodeVersion | undefined;
-
-/**
- * The version of the host's character data, as {@link detectUnicodeVersion} finds it from the
- * host's General_Category. The host states no version a program can read on every platform, so
- * the first call asks it about each carried version's newly assigned code points, which costs a
- * few milliseconds once.
- */
-export function hostUnicodeVersion(): DetectedUnicodeVersion {
-  if (host === undefined) {
-    const unassigned = hostProperty('Cn');
-    host = detectUnicodeVersion((codePoint) => !unassigned(codePoint));
-  }
-  return host;
-}
-
-/**
- * How a report names the character data that judged: `Unicode 17.0`, and `Unicode before 16.0`
- * for a host older than every version carried. A property of the host is judged by the host's
- * own version whatever version's tables a caller forced, so a report of one names this.
- */
-export function describeHostUnicode(): string {
-  const { version, carried } = hostUnicodeVersion();
-  return carried ? `Unicode ${version}` : `Unicode before ${version}`;
-}
-
-const hostLeavesUnassigned = hostProperty('Cn');
-
-/**
- * What a report adds where the host's character data refused `codePoint`: the Unicode version
- * that judged, and that the version does not assign the code point where that is why. A code
- * point two hosts judge differently is one a later version assigned or recategorised, so the
- * version is what explains the difference, and what a reader changes to change the answer.
- * ASCII is judged alike by every version, and adds nothing.
- */
-export function hostJudgement(codePoint: number): string {
-  if (codePoint < 0x80) return '';
-  return hostLeavesUnassigned(codePoint)
-    ? ` -- ${describeHostUnicode()}, the version of this host's character data, does not assign it`
-    : ` (judged by ${describeHostUnicode()})`;
 }
 
 /** The {@link Unicode} of the host's character data: `unicodeOf(hostUnicodeVersion().version)`. */

@@ -87,11 +87,12 @@ import {
   renderBoundValue,
 } from './atomNarrowing.js';
 import {
-  checkIdentifier,
   codePointSet,
   identifierProfileOf,
+  identifierViolation,
   profileIncoherence,
 } from '../unicode/identifier-profile.js';
+import { identifierMessage } from '../core/identifierMessage.js';
 import { applyNormalization, asciiLowercase } from '../unicode/normalization.js';
 import { toNfc } from '../unicode/nfc.js';
 import { parseRegex } from '../pattern/index.js';
@@ -788,9 +789,11 @@ function textCoherence(t: TextConstraints): string[] {
 function identifierCoherence(t: IdentifierType): string[] {
   const out = textCoherence(t);
   const profile = identifierProfileOf(t);
-  out.push(...profileIncoherence(profile));
+  for (const problem of profileIncoherence(profile)) out.push(problem.message);
   for (const member of t.members ?? []) {
-    const why = checkIdentifier(profile, applyNormalization(t.normalization, member));
+    const value = applyNormalization(t.normalization, member);
+    const found = identifierViolation(profile, value);
+    const why = found === undefined ? undefined : identifierMessage(value, found);
     if (why !== undefined) out.push(`member '${member}' is not an identifier: ${why}`);
   }
   return out;

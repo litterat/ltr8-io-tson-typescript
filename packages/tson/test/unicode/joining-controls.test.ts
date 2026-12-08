@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isJoiningControlPermitted,
-  joiningControlsSatisfied,
-} from '../../src/unicode/joining-controls.js';
+import { joinerPermitted, joiningControlsSatisfied } from '../../src/unicode/joining-controls.js';
 
 // UTS #39 §3.1.1.1's three contexts, as an identifier rule ([TSON-DATA] §7.7 rule 2). Every
 // string here is built from code points, never typed: a joiner is invisible, so a literal would
@@ -91,13 +88,13 @@ describe('joiningControlsSatisfied (UTS #39 §3.1.1.1)', () => {
     expect(joiningControlsSatisfied('')).toBe(true);
   });
 
-  it('agrees with isJoiningControlPermitted at each joiner it scans', () => {
+  it('agrees with joinerPermitted at each joiner it scans', () => {
     const spoof = 'ad' + ZWNJ + 'min';
-    expect(isJoiningControlPermitted(spoof, 2)).toBe(false);
+    expect(joinerPermitted(spoof, 2)).toBe(false);
     expect(joiningControlsSatisfied(spoof)).toBe(false);
 
     const books = cps(0x0643, 0x062a, 0x0627, 0x0628) + ZWNJ + cps(0x0647, 0x0627);
-    expect(isJoiningControlPermitted(books, 4)).toBe(true);
+    expect(joinerPermitted(books, 4)).toBe(true);
     expect(joiningControlsSatisfied(books)).toBe(true);
   });
 });

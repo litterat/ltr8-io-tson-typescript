@@ -43,6 +43,13 @@ export function isRightJoining(codePoint: number): boolean {
   );
 }
 
+let JOIN_CAUSING: Uint32Array | undefined;
+
+/** `Joining_Type` Join_Causing. */
+export function isJoinCausing(codePoint: number): boolean {
+  return inRanges((JOIN_CAUSING ??= ranges('wAwAuQMAiAEChB8AghAA')), codePoint);
+}
+
 let TRANSPARENT_ADDED: Uint32Array | undefined;
 
 /** Explicitly `Joining_Type=Transparent` where the `General_Category` default would not say so. */

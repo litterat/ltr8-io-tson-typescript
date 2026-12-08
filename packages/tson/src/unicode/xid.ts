@@ -20,6 +20,11 @@ const idStart = hostProperty('ID_Start');
 const idContinue = hostProperty('ID_Continue');
 const decimalNumber = hostProperty('Nd');
 
+/** Whether `codePoint` is an ASCII code point: a number that is no code point is not. */
+function isAscii(codePoint: number): boolean {
+  return codePoint >>> 0 === codePoint && codePoint < ASCII_LIMIT;
+}
+
 function isAsciiLetter(codePoint: number): boolean {
   const lower = codePoint | 0x20;
   return lower >= 0x61 && lower <= 0x7a;
@@ -31,12 +36,12 @@ function isAsciiDigit(codePoint: number): boolean {
 
 /** Whether `codePoint` may start an identifier (UAX #31 `XID_Start`). */
 export function isXidStart(codePoint: number): boolean {
-  return codePoint < ASCII_LIMIT ? isAsciiLetter(codePoint) : xidStart(codePoint);
+  return isAscii(codePoint) ? isAsciiLetter(codePoint) : xidStart(codePoint);
 }
 
 /** Whether `codePoint` may continue an identifier (UAX #31 `XID_Continue`). */
 export function isXidContinue(codePoint: number): boolean {
-  return codePoint < ASCII_LIMIT
+  return isAscii(codePoint)
     ? isAsciiLetter(codePoint) || isAsciiDigit(codePoint) || codePoint === 0x5f
     : xidContinue(codePoint);
 }
@@ -47,12 +52,12 @@ export function isXidContinue(codePoint: number): boolean {
  * `ID` rather than `XID` ([TSON-SCHEMA] §5.5).
  */
 export function isIdStart(codePoint: number): boolean {
-  return codePoint < ASCII_LIMIT ? isAsciiLetter(codePoint) : idStart(codePoint);
+  return isAscii(codePoint) ? isAsciiLetter(codePoint) : idStart(codePoint);
 }
 
 /** Whether `codePoint` has the Unicode property `ID_Continue`; {@link isIdStart}'s peer. */
 export function isIdContinue(codePoint: number): boolean {
-  return codePoint < ASCII_LIMIT
+  return isAscii(codePoint)
     ? isAsciiLetter(codePoint) || isAsciiDigit(codePoint) || codePoint === 0x5f
     : idContinue(codePoint);
 }
@@ -65,5 +70,5 @@ export function isIdContinue(codePoint: number): boolean {
  * by code, not by this property.
  */
 export function isNd(codePoint: number): boolean {
-  return codePoint < ASCII_LIMIT ? isAsciiDigit(codePoint) : decimalNumber(codePoint);
+  return isAscii(codePoint) ? isAsciiDigit(codePoint) : decimalNumber(codePoint);
 }

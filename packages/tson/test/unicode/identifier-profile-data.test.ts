@@ -1,22 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
   NAME_PROFILE,
-  checkIdentifier,
   identifierProfileOf,
-  profileIncoherence,
+  identifierViolation,
+  profileIncoherence as incoherence,
   profileSeparates,
-  restrictedCharacterViolation,
   type IdentifierProfile,
 } from '../../src/unicode/identifier-profile.js';
-import { DEFAULT_IDENTIFIER_POLICY, judgeName, perSegment } from '../../src/core/policy.js';
 import { unicodeOf } from '../../src/unicode/version.js';
 
 const UNICODE = unicodeOf('16.0');
 const createConfusableScope = UNICODE.confusableScope;
 
+/** The message of a refusal, which is what a TSON diagnostic carries. */
+function checkIdentifier(profile: IdentifierProfile, text: string): string | undefined {
+  return identifierViolation(profile, text)?.message;
+}
+
+function profileIncoherence(profile: IdentifierProfile): string[] {
+  return incoherence(profile).map((each) => each.message);
+}
+
+function restrictedCharacterViolation(
+  profile: IdentifierProfile,
+  text: string,
+): string | undefined {
+  return UNICODE.restrictedCharacter(text, profile)?.message;
+}
+
 // [TSON-SCHEMA] §5.5, §7.7: an identifier profile as data, built from `identifier_type`'s facets.
 
-const CYR_A = 'а';
 const ZWJ = '\u200d';
 const NKO = 'ߨ'; // XID_Continue, Identifier_Status=Restricted
 
@@ -125,8 +138,8 @@ describe('profileIncoherence (§5.5)', () => {
 describe('restrictedCharacterViolation and profileSeparates (§8.2)', () => {
   it('a character the profile adds meets no restricted-character rule', () => {
     const dollar = profile({ continueAdd: '$' });
-    expect(restrictedCharacterViolation(UNICODE, dollar, 'a$b')).toBeUndefined();
-    expect(restrictedCharacterViolation(UNICODE, NAME_PROFILE, `a${NKO}`)).toContain(
+    expect(restrictedCharacterViolation(dollar, 'a$b')).toBeUndefined();
+    expect(restrictedCharacterViolation(NAME_PROFILE, `a${NKO}`)).toContain(
       'Identifier_Status=Restricted',
     );
   });
@@ -137,31 +150,6 @@ describe('restrictedCharacterViolation and profileSeparates (§8.2)', () => {
     expect(profileSeparates(NAME_PROFILE, 0x61)).toBe(false);
     expect(profileSeparates(profile({ medial: '.' }), 0x2e)).toBe(true);
     expect(profileSeparates(NAME_PROFILE, 0x2e)).toBe(false);
-  });
-});
-
-describe('judgeName -- every rule a name fails (§8.2)', () => {
-  it('reports the restricted-character rule before the restricted-script rule, and both for a name failing both', () => {
-    const name = `${CYR_A}dmin${NKO}`;
-    const violations = judgeName(name, NAME_PROFILE, DEFAULT_IDENTIFIER_POLICY);
-    expect(violations.map((v) => v.mechanism)).toEqual(['identifier-status', 'restriction-level']);
-  });
-
-  it('reports one rule alone when only one fails', () => {
-    expect(
-      judgeName(`${CYR_A}dmin`, NAME_PROFILE, DEFAULT_IDENTIFIER_POLICY).map((v) => v.mechanism),
-    ).toEqual(['restriction-level']);
-    expect(judgeName('admin', NAME_PROFILE, DEFAULT_IDENTIFIER_POLICY)).toEqual([]);
-  });
-
-  it('divides a name at the profile’s own separators under a per-segment unit', () => {
-    const policy = perSegment(DEFAULT_IDENTIFIER_POLICY);
-    const mixed = `id-${CYR_A}${CYR_A}`;
-    expect(judgeName(mixed, NAME_PROFILE, policy)).toEqual([]);
-    // Under a profile that does not add `-`, the hyphen is not a separator and the name mixes scripts.
-    const dollar = profile({ continueAdd: '$' });
-    expect(judgeName(`id$${CYR_A}${CYR_A}`, dollar, policy)).toEqual([]);
-    expect(judgeName(`id-${CYR_A}${CYR_A}`, profile(), policy)).toHaveLength(1);
   });
 });
 

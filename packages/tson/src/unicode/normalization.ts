@@ -1,16 +1,11 @@
-import { hostProperty } from './host.js';
+import { isDefaultIgnorable } from './properties.js';
 
 /**
- * The `normalization` facet's five forms ([TSON-SCHEMA] §5.5): the form a text family puts its
- * decoded value into. A token is unquoted and unescaped, then put into the form, and the result is
- * the value -- the one every facet judges and every identity compares, as `0x10` decodes to 16. A
- * written value is never refused for not being in the form.
+ * The forms a text is put into before it is judged or compared: the four normalization forms of
+ * UAX #15, the `NFKC_Casefold` mapping, ASCII case folding, or none. {@link applyNormalization}
+ * puts text into a form and {@link holdsNormalization} tests whether it already is.
  *
- * **No comparison goes below NFC** (§5.5, change log §8.2 item 8): two text values are one when,
- * each in its type's form, they are NFC-equal. `NONE` and `NFC` therefore share one equality and
- * differ only in the value a read returns. {@link nfcFloor} is that floor.
- *
- * Every form is the host's: `NFC` and `NFKC` are `String.prototype.normalize`, and
+ * Every form is the host's: the four normalization forms are `String.prototype.normalize`, and
  * `NFKC_CASEFOLD` is NFC of the NFD text with every code point put through its `NFKC_Casefold`
  * value, which {@link nfkcCasefoldOf} derives from the host's normalization and case mappings.
  * So a character a later Unicode version adds is put into a form by a host that carries it and
@@ -21,13 +16,29 @@ import { hostProperty } from './host.js';
  * RFC 4343 DNS names.
  */
 
-/**
- * A form a text is put into before it is judged or compared. `NONE` is the text as written; `NFC`
- * and `NFKC` are Unicode's normalization forms (UAX #15); `NFKC_CASEFOLD` is `toNFKC_Casefold`
- * (NFKC, a full case fold, and the default ignorables removed); `ASCII_CASEFOLD` maps A-Z to a-z
- * and nothing else.
- */
-export type Normalization = 'NONE' | 'NFC' | 'NFKC' | 'NFKC_CASEFOLD' | 'ASCII_CASEFOLD';
+/** A form a text is put into before it is judged or compared. */
+export type Normalization =
+  /** No form: text is left as written, and every text is in it. */
+  | 'NONE'
+  /** NFC: canonical composition, so a precomposed and a decomposed spelling are one text. */
+  | 'NFC'
+  /** NFD: canonical decomposition, each precomposed character as its base and combining marks. */
+  | 'NFD'
+  /** NFKC: compatibility variants fold to their ordinary forms, `ﬁ` to `fi` and full-width to ASCII. */
+  | 'NFKC'
+  /** NFKD: compatibility decomposition, NFKC's folds with every character left decomposed. */
+  | 'NFKD'
+  /**
+   * `toNFKC_Casefold`, UAX #31 §5's form for names compared without case: NFKC, a full case
+   * fold, and the default ignorables removed. Over ASCII it is lowercasing.
+   */
+  | 'NFKC_CASEFOLD'
+  /**
+   * The text as written with U+0041..005A mapped to U+0061..007A and nothing else. A
+   * compatibility character is left as it is, and no Unicode normalization runs: text in this
+   * form need not be in NFC.
+   */
+  | 'ASCII_CASEFOLD';
 
 /** `text` in `form`, the same string when it already is. */
 export function applyNormalization(form: Normalization, text: string): string {
@@ -36,8 +47,12 @@ export function applyNormalization(form: Normalization, text: string): string {
       return text;
     case 'NFC':
       return nfcFloor(text);
+    case 'NFD':
+      return nfd(text);
     case 'NFKC':
       return nfkc(text);
+    case 'NFKD':
+      return nfkd(text);
     case 'NFKC_CASEFOLD':
       return nfkcCasefold(text);
     case 'ASCII_CASEFOLD':
@@ -51,8 +66,8 @@ export function holdsNormalization(form: Normalization, text: string): boolean {
 }
 
 /**
- * `text` in NFC -- the floor no text comparison goes below. Allocation-free for text below U+0300,
- * which no canonical composition or decomposition can change.
+ * `text` in NFC. Allocation-free for text below U+0300, where the combining marks begin: no
+ * canonical composition or decomposition changes it.
  */
 export function nfcFloor(text: string): string {
   for (let i = 0; i < text.length; i++) {
@@ -62,14 +77,20 @@ export function nfcFloor(text: string): string {
 }
 
 /** `text` in NFKC. Allocation-free for ASCII, which is its own NFKC. */
-function nfkc(text: string): string {
+export function nfkc(text: string): string {
   for (let i = 0; i < text.length; i++) {
     if (text.charCodeAt(i) >= 0x80) return text.normalize('NFKC');
   }
   return text;
 }
 
-const isDefaultIgnorable = hostProperty('Default_Ignorable_Code_Point');
+/** `text` in NFKD. Allocation-free for ASCII, which is its own NFKD. */
+export function nfkd(text: string): string {
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) >= 0x80) return text.normalize('NFKD');
+  }
+  return text;
+}
 
 /**
  * One code point's `NFKC_Casefold` value (The Unicode Standard §3.13), or `undefined` where it is
@@ -129,16 +150,13 @@ function withoutIgnorables(text: string): string {
  * code point mapped to its `NFKC_Casefold` value, then the whole text put into NFC. Over ASCII it is lowercasing.
  */
 export function nfkcCasefold(text: string): string {
-  return mapThenNfc(nfdFloor(text), nfkcCasefoldOf, asciiLowercase);
+  // NFD first, the step D147 puts ahead of the mapping: without it a composed and a decomposed
+  // spelling that are NFC-equal can fold apart (`Á` + U+0345).
+  return mapThenNfc(nfd(text), nfkcCasefoldOf, asciiLowercase);
 }
 
-/**
- * `text` in NFD, the step Unicode D147 puts ahead of the `NFKC_Casefold` mapping. Without it a
- * composed and a decomposed spelling that are NFC-equal can fold apart (`Á` + U+0345), and no
- * comparison may go below NFC. Allocation-free for text below U+00C0, which has no canonical
- * decomposition.
- */
-function nfdFloor(text: string): string {
+/** `text` in NFD. Allocation-free for text below U+00C0, which has no canonical decomposition. */
+export function nfd(text: string): string {
   for (let i = 0; i < text.length; i++) {
     if (text.charCodeAt(i) >= 0xc0) return text.normalize('NFD');
   }

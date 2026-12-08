@@ -1,18 +1,14 @@
+import { identifierMessage } from './identifierMessage.js';
 import { unicode } from './unicode.js';
-import {
-  profileSeparates,
-  restrictedCharacterViolation,
-  type IdentifierProfile,
-} from '../unicode/identifier-profile.js';
+import { profileSeparates, type IdentifierProfile } from '../unicode/identifier-profile.js';
+import type { RestrictionLevel, ScriptCombination } from '../unicode/restriction-level.js';
 import {
   DEFAULT_RESTRICTION_LEVEL,
   DEFAULT_RESTRICTION_UNIT,
   NO_PERMITTED_SCRIPTS,
   satisfiesRestrictionLevel,
-  type RestrictionLevel,
   type RestrictionUnit,
-  type ScriptCombination,
-} from '../unicode/restriction-level.js';
+} from './restrictionUnit.js';
 import type { ScriptId } from '../unicode/script.js';
 import { limitsPolicyOf, type LimitsPolicy } from './limits.js';
 
@@ -143,7 +139,7 @@ export function perSegment(policy: IdentifierPolicy, enabled = true): Identifier
   return { ...policy, perSegment: enabled };
 }
 
-/** The unit `policy` applies its level over, in `unicode/restriction-level.ts`'s vocabulary. */
+/** The unit `policy` applies its level over, in `restrictionUnit.ts`'s vocabulary. */
 function unitOf(policy: IdentifierPolicy): RestrictionUnit {
   return policy.perSegment ? 'PER_SEGMENT' : DEFAULT_RESTRICTION_UNIT;
 }
@@ -170,6 +166,7 @@ export function tokenSatisfiesPolicy(
   policy: TokenPolicy = DEFAULT_TOKEN_POLICY,
 ): boolean {
   return satisfiesRestrictionLevel(
+    unicode(),
     text,
     policy.restrictionLevel,
     'WHOLE_NAME',
@@ -336,6 +333,7 @@ export function nameHygieneRefusal(
     }
     if (
       !satisfiesRestrictionLevel(
+        unicode(),
         name,
         policy.restrictionLevel,
         unitOf(policy),
@@ -439,11 +437,17 @@ export function judgeName(
 ): readonly NameViolation[] {
   const violations: NameViolation[] = [];
   if (appliesIdentifierProfile(policy)) {
-    const detail = restrictedCharacterViolation(unicode(), profile, name);
-    if (detail !== undefined) violations.push({ mechanism: 'identifier-status', detail });
+    const restricted = unicode().restrictedCharacter(name, profile);
+    if (restricted !== undefined) {
+      violations.push({
+        mechanism: 'identifier-status',
+        detail: identifierMessage(name, restricted),
+      });
+    }
   }
   if (
     !satisfiesRestrictionLevel(
+      unicode(),
       name,
       policy.restrictionLevel,
       unitOf(policy),

@@ -7,6 +7,7 @@ import {
 import {
   isExplicitlyNotTransparent,
   isExplicitlyTransparent,
+  isJoinCausing,
   isLeftJoining,
   isNonzeroCombiningClass,
   isRightJoining,
@@ -16,7 +17,7 @@ import {
 import { scriptOf, SCRIPT_COMMON, SCRIPT_INHERITED, type ScriptId } from './script.js';
 
 /**
- * UTS #39 §3.1.1.1, *Limited Contexts for Joining Controls* — [TSON-DATA] §7.7 rule 2.
+ * UTS #39 §3.1.1.1, *Limited Contexts for Joining Controls*.
  *
  * ZWNJ (U+200C) and ZWJ (U+200D) are `XID_Continue`, so the bare identifier production admits
  * them anywhere, and both are `Identifier_Status=Restricted` (`version.ts`'s
@@ -37,9 +38,8 @@ import { scriptOf, SCRIPT_COMMON, SCRIPT_INHERITED, type ScriptId } from './scri
  * **Both of §3.1.1.1's global conditions apply to the matched sequence, not to the whole
  * identifier.** The script restriction ({@link singleScriptSpan}) is checked here, over each
  * matched span only. Normalization is not checked here at all: a caller MUST NFC-normalize
- * `text` before calling anything in this module — {@link "./identifier-profile.js"} already
- * rejects a non-NFC identifier ahead of this check, so every text this module ever sees is
- * already NFC.
+ * `text` before calling anything in this module, as `identifier-profile.ts` refuses text not in
+ * its profile's form ahead of this check.
  *
  * **All three properties this needs beyond `General_Category`** (`Joining_Type`,
  * `Canonical_Combining_Class`, `Indic_Syllabic_Category=Vowel_Dependent`) are carried in
@@ -219,34 +219,67 @@ function inConjunct(text: string, index: number, requireLetterAfter: boolean): b
 }
 
 /**
- * Whether the joining control at `index` (a UTF-16 index into `text`, addressing U+200C or
- * U+200D) sits in one of §3.1.1.1's three permitted contexts. `text` MUST already be NFC.
+ * Whether the ZWNJ or ZWJ at `index` in `text` stands in one of the three contexts UTS #39
+ * §3.1.1.1 permits it in: where it has a shaping effect -- ZWNJ breaking a cursive connection,
+ * either joiner in an Indic conjunct -- rather than being invisible. Each context must lie in
+ * one script, Common and Inherited aside. `index` is a string index, and a code point there
+ * other than a joiner is not permitted. `text` must be in NFC, which this does not check: on
+ * other text the answer is unspecified, and it is never an exception.
  *
- * Trivially `true` for any `index` that does not address a joining control at all — every caller
- * of this module scans for ZWNJ/ZWJ first and calls this only at those positions, but the
- * definition is total so a caller checking one position at a time need not special-case the rest.
+ * @throws RangeError if `index` is not an index of `text`
  */
-export function isJoiningControlPermitted(text: string, index: number): boolean {
+export function joinerPermitted(text: string, index: number): boolean {
+  if (!Number.isInteger(index) || index < 0 || index >= text.length) {
+    throw new RangeError(
+      `index ${String(index)} is not an index of a text of length ${String(text.length)}`,
+    );
+  }
   const codePoint = text.codePointAt(index);
   if (codePoint === ZWNJ) {
     return breaksCursiveConnection(text, index) || inConjunct(text, index, true);
   }
-  return codePoint !== ZWJ || inConjunct(text, index, false);
+  return codePoint === ZWJ && inConjunct(text, index, false);
 }
 
 /**
- * Whether every ZWNJ/ZWJ in `text` sits in one of UTS #39 §3.1.1.1's three permitted contexts —
- * [TSON-DATA] §7.7 rule 2, over the whole name. `text` MUST already be NFC (identifiers are NFC
- * by rule 1 of §7.7, checked ahead of this one — see {@link "./identifier-profile.js"}); a text
- * with no joining control at all trivially satisfies this without scanning any property table.
+ * Whether every ZWNJ and ZWJ in `text` stands in one of UTS #39 §3.1.1.1's three permitted
+ * contexts, as {@link joinerPermitted} judges each. `text` must be in NFC; a text with no joiner
+ * satisfies this without reading a property.
  */
 export function joiningControlsSatisfied(text: string): boolean {
   for (let i = 0; i < text.length;) {
     const codePoint = codePointAtIndex(text, i);
-    if ((codePoint === ZWNJ || codePoint === ZWJ) && !isJoiningControlPermitted(text, i)) {
+    if ((codePoint === ZWNJ || codePoint === ZWJ) && !joinerPermitted(text, i)) {
       return false;
     }
     i += charCount(codePoint);
   }
   return true;
+}
+
+/**
+ * `Joining_Type` (`ArabicShaping.txt`): how a character joins its neighbours in a cursive
+ * script.
+ */
+export type JoiningType =
+  | 'NON_JOINING'
+  | 'JOIN_CAUSING'
+  | 'DUAL_JOINING'
+  | 'LEFT_JOINING'
+  | 'RIGHT_JOINING'
+  | 'TRANSPARENT';
+
+/**
+ * `codePoint`'s `Joining_Type`, which a rule about a joiner's context reads. A code point
+ * `ArabicShaping.txt` does not list is `TRANSPARENT` where it is a nonspacing mark, an enclosing
+ * mark or a format character, and `NON_JOINING` otherwise, as is a number that is no code point.
+ * The listed values are those of `joining-tables.ts`'s version; the default reads the host's
+ * general categories.
+ */
+export function joiningType(codePoint: number): JoiningType {
+  const left = isLeftJoining(codePoint);
+  const right = isRightJoining(codePoint);
+  if (left || right) return !right ? 'LEFT_JOINING' : left ? 'DUAL_JOINING' : 'RIGHT_JOINING';
+  if (isJoinCausing(codePoint)) return 'JOIN_CAUSING';
+  return isTransparent(codePoint) ? 'TRANSPARENT' : 'NON_JOINING';
 }

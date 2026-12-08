@@ -450,6 +450,7 @@ function buildJoining() {
       '`Joining_Type` Dual_Joining or Right_Joining (`$RJ`).',
       combine(dual, joiningType('R'), or),
     ],
+    ['JOIN_CAUSING', 'isJoinCausing', '`Joining_Type` Join_Causing.', joiningType('C')],
     [
       'TRANSPARENT_ADDED',
       'isExplicitlyTransparent',
