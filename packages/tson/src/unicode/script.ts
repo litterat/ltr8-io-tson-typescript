@@ -1,7 +1,7 @@
 import { hostPropertyIfKnown } from './host.js';
 
 /**
- * The `Script` property (UAX #24), over the host's character data.
+ * The `Script` and `Script_Extensions` properties (UAX #24), over the host's character data.
  *
  * A host says whether a code point is of a script it is asked about and names no script itself,
  * so the scripts are listed here and each code point is asked about them in turn. The list is the
@@ -218,7 +218,10 @@ const LISTED: readonly ScriptId[] = [
 
 interface HostScript {
   readonly id: ScriptId;
+  /** Whether a code point's `Script` is this one. */
   readonly holds: (codePoint: number) => boolean;
+  /** Whether a code point's `Script_Extensions` holds this one. */
+  readonly extends: (codePoint: number) => boolean;
 }
 
 let known: readonly HostScript[] | undefined;
@@ -229,7 +232,10 @@ function hostScripts(): readonly HostScript[] {
     const scripts: HostScript[] = [];
     for (const id of LISTED) {
       const holds = hostPropertyIfKnown(`Script=${id}`);
-      if (holds !== undefined) scripts.push({ id, holds });
+      const extended = hostPropertyIfKnown(`Script_Extensions=${id}`);
+      if (holds !== undefined && extended !== undefined) {
+        scripts.push({ id, holds, extends: extended });
+      }
     }
     known = scripts;
   }
@@ -267,6 +273,45 @@ export function scriptOf(codePoint: number): ScriptId {
   if (answers.size >= KEPT) answers.clear();
   answers.set(codePoint, script);
   return script;
+}
+
+const LATIN_ALONE: readonly ScriptId[] = [SCRIPT_LATIN];
+const COMMON_ALONE: readonly ScriptId[] = [SCRIPT_COMMON];
+const NO_SCRIPTS: readonly ScriptId[] = [];
+
+const extensions = new Map<number, readonly ScriptId[]>();
+
+/**
+ * The `Script_Extensions` of `codePoint` in the host's data (UAX #24): the scripts it is used
+ * in, which for most code points is its {@link scriptOf} alone, {@link SCRIPT_COMMON},
+ * {@link SCRIPT_INHERITED} and {@link SCRIPT_UNKNOWN} included. A number that is no code point
+ * has none. An answer is kept, as {@link scriptOf}'s is, and is not to be changed.
+ */
+export function scriptExtensionsOf(codePoint: number): readonly ScriptId[] {
+  if (codePoint >>> 0 !== codePoint || codePoint > 0x10ffff) return NO_SCRIPTS;
+  // No ASCII character has a script beside its own.
+  if (codePoint < 0x80) {
+    const lower = codePoint | 0x20;
+    return lower >= 0x61 && lower <= 0x7a ? LATIN_ALONE : COMMON_ALONE;
+  }
+  const kept = extensions.get(codePoint);
+  if (kept !== undefined) return kept;
+
+  const scripts: ScriptId[] = [];
+  for (const each of hostScripts()) {
+    if (each.extends(codePoint)) scripts.push(each.id);
+  }
+  // A script the list lacks leaves a code point of a later host with none: it is of no script
+  // known here.
+  const found: readonly ScriptId[] = scripts.length === 0 ? [SCRIPT_UNKNOWN] : scripts;
+  if (extensions.size >= KEPT) extensions.clear();
+  extensions.set(codePoint, found);
+  return found;
+}
+
+/** Every script the host knows of those listed, in the order a code point is asked in. */
+export function hostScriptIds(): readonly ScriptId[] {
+  return hostScripts().map((each) => each.id);
 }
 
 /**

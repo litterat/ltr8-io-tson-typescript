@@ -56,8 +56,12 @@ export function ranges(encoded: string): Uint32Array {
   return pairs;
 }
 
-/** Whether `pairs`, as {@link ranges} gives them, holds `codePoint`. */
+/**
+ * Whether `pairs`, as {@link ranges} gives them, holds `codePoint`. A number that is no code
+ * point is in no range.
+ */
 export function inRanges(pairs: Uint32Array, codePoint: number): boolean {
+  if (codePoint >>> 0 !== codePoint) return false;
   let low = 0;
   let high = (pairs.length >> 1) - 1;
   while (low <= high) {

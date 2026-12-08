@@ -170,12 +170,13 @@ in conversation rather than silently picking.
   runs on a host that carries one version of the Unicode Character Database, and two hosts on
   different versions are a fact of a distributed system that no table checked in here can undo. So
   every property the host can answer is asked of the host and carried nowhere: `XID_Start`,
-  `XID_Continue`, `General_Category`, `Script`, `Default_Ignorable_Code_Point` through the
+  `XID_Continue`, `General_Category`, `Script`, `Script_Extensions`,
+  `Default_Ignorable_Code_Point`, `White_Space` through the
   property escapes of a regular expression (`unicode/host.ts`), and the four normalization forms
   through `String.prototype.normalize`, both ECMA-262 rather than `Intl`. `NFKC_Casefold` is
   derived from the host's normalization and case mappings (`unicode/normalization.ts`), and
   `ASCII_CASEFOLD` maps A–Z alone. A refusal the host's data decided names the version that judged
-  and says when that version does not assign the character (`unicode/version.ts`,
+  and says when that version does not assign the character (`unicode/host-version.ts`,
   `hostJudgement`), which is what tells a reader to change the host. Do not check in a table of a
   property the host answers, and do not ask `Intl`.
 
@@ -187,8 +188,9 @@ in conversation rather than silently picking.
     with the code points each version newly assigns. `unicode/version.ts` reads them through a
     `Unicode` object of one version: `unicodeRuntime()` is the host's, told by which versions'
     newly assigned code points the host assigns; `unicodeOf` forces one, and changes these two
-    tables and nothing else. `core/unicode.ts` is the one place this processor chooses, and it
-    chooses the host's.
+    tables and the rules of UTS #39 that changed with the version, and no property the host
+    answers. `core/unicode.ts` is the one place this processor chooses, and it chooses the
+    host's.
   - `src/unicode/joining-tables.ts` — `Joining_Type`, `Canonical_Combining_Class` and
     `Indic_Syllabic_Category`, at the newest version carried. A later version states them for the
     characters it adds and leaves the ones it had, so one table answers every host.
@@ -196,6 +198,20 @@ in conversation rather than silently picking.
   `src/unicode/script.ts` lists the script names, since a host says whether a code point is of a
   script it is asked about and names none; `script.test.ts` fails on a host with a script the
   list lacks.
+
+  A restriction level is judged by UTS #39 §5.1's resolved script set
+  (`unicode/restriction-level.ts`): each character's `Script_Extensions`, the host's, augmented
+  with the writing systems of the version asked. Those rules are the version's and are stated in
+  code, not tabled: Latin with Han is one writing system from Unicode 18.0, and Bopomofo is a
+  Recommended script to 16.0. §8.2's unit, the whole name or each `_`/`-` segment, is TSON's own
+  and sits above in `core/restrictionUnit.ts`.
+
+  **An identifier violation carries a string index, and a diagnostic states a code point's.**
+  `unicode/identifier-profile.ts` reports a `Violation` whose `rule`, `index` and `codePoint` are
+  what a caller routes on, `index` being what `String.prototype.codePointAt` takes.
+  `core/identifierMessage.ts` restates it in code points for a diagnostic, as every position this
+  processor reports is a code point's. The reference reports the JVM's string index there, which
+  is the same number until a supplementary character precedes the place.
 
   The network tables are another matter and stay of one recorded version: for the `hostname` and
   `host` atoms and the identity rules of §2.2.1, `scripts/gen-idna-tables.mjs` writes

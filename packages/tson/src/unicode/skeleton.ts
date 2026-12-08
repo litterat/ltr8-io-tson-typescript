@@ -1,3 +1,5 @@
+import { isDefaultIgnorable } from './properties.js';
+
 /**
  * UTS #39 §4's `skeleton()` and the scope of names it is applied over: two names are confusable
  * exactly when their skeletons are equal.
@@ -12,8 +14,13 @@
  */
 
 /**
- * `skeleton(text)` per UTS #39 §4 under `mapping`: NFD, each code point replaced by its mapping,
- * NFD again. The value means nothing in itself and is not for display.
+ * `skeleton(text)` per UTS #39 §4 under `mapping`: NFD, the default ignorable code points
+ * removed, each code point left replaced by its mapping, NFD again. The removal comes before the
+ * mapping, as UTS #39 orders the steps, so an ignorable character the map names is removed. The
+ * value means nothing in itself and is not for display.
+ *
+ * UTS #39 has the removal from Unicode 15.1, so every version carried has it: a soft hyphen or a
+ * joiner in a name makes no difference to its skeleton.
  */
 export function skeletonBy(mapping: ReadonlyMap<number, string>, text: string): string {
   const decomposed = text.normalize('NFD');
@@ -21,8 +28,9 @@ export function skeletonBy(mapping: ReadonlyMap<number, string>, text: string): 
   for (const character of decomposed) {
     // Iterating a string yields whole code points, so `codePointAt(0)` is always defined; the
     // fallback keeps this total rather than asserting.
-    const codePoint = character.codePointAt(0);
-    mapped += (codePoint === undefined ? undefined : mapping.get(codePoint)) ?? character;
+    const codePoint = character.codePointAt(0) ?? 0;
+    if (isDefaultIgnorable(codePoint)) continue;
+    mapped += mapping.get(codePoint) ?? character;
   }
   return mapped.normalize('NFD');
 }
@@ -44,6 +52,15 @@ export interface ConfusableCollision {
  */
 export interface ConfusableScope {
   readonly add: (name: string) => ConfusableCollision | undefined;
+
+  /**
+   * The name already added that `name` reads alike with, or `undefined`: what {@link add} would
+   * report, with nothing added. A name equal to the one it meets reads alike with nothing.
+   */
+  readonly lookAlike: (name: string) => string | undefined;
+
+  /** How many distinguishable names the scope holds: one a skeleton. */
+  readonly size: () => number;
 }
 
 /** An empty {@link ConfusableScope} judging by `skeleton`. */
@@ -59,6 +76,11 @@ export function confusableScopeBy(skeleton: (text: string) => string): Confusabl
       }
       return previous === name ? undefined : { first: previous, second: name };
     },
+    lookAlike(name: string): string | undefined {
+      const previous = bySkeleton.get(skeleton(name));
+      return previous === undefined || previous === name ? undefined : previous;
+    },
+    size: () => bySkeleton.size,
   };
 }
 

@@ -20,7 +20,8 @@
  */
 import { TsonAtomParseError } from '../../core/errors.js';
 import type { IdentifierType } from '../../schema/meta/atoms-text.js';
-import { checkIdentifier, identifierProfileOf } from '../../unicode/identifier-profile.js';
+import { identifierMessage } from '../../core/identifierMessage.js';
+import { identifierProfileOf, identifierViolation } from '../../unicode/identifier-profile.js';
 import { applyNormalization, describeToken } from '../../unicode/normalization.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { createTextFacets } from './text.js';
@@ -40,7 +41,8 @@ export function createIdentifierParser(
   return {
     read(token: AtomToken): string {
       const value = applyNormalization(form, token.text);
-      const violation = checkIdentifier(profile, value);
+      const found = identifierViolation(profile, value);
+      const violation = found === undefined ? undefined : identifierMessage(value, found);
       if (violation !== undefined) {
         // The profile locates a character by its index in the value, so the value stays in its
         // sentence; the written spelling leads it wherever the form changed the text.

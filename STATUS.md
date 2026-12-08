@@ -833,7 +833,8 @@ record for 'base', found an array`) names the terminal regardless of how many al
 - [x] Vendored `spec/` — the three spec parts, the Revision 40 change log and the six bundled
       schemas with their five fixtures, byte for byte
 - [x] Identifier properties from the host — `XID_Start` / `XID_Continue` / `Nd`,
-      General_Category, `Script` and `Default_Ignorable_Code_Point` are asked of the host's
+      General_Category, `Script`, `Script_Extensions`, `White_Space` and
+      `Default_Ignorable_Code_Point` are asked of the host's
       character data (`unicode/host.ts`), and the normalization forms of
       `String.prototype.normalize`, with `NFKC_Casefold` derived from them and the host's case
       mappings; no table of a property the host answers is carried
@@ -850,6 +851,16 @@ record for 'base', found an array`) names the terminal regardless of how many al
       when the version does not assign the character
 - [x] CI runs on two hosts of different Unicode versions (Node 24.3.0 with 16.0, and the newest
       Node 24)
-- [ ] Restriction levels by UTS #39 §5.1's resolved script set over `Script_Extensions`, with
-      each version's writing systems and Recommended scripts
+- [x] Restriction levels by UTS #39 §5.1's resolved script set over the host's
+      `Script_Extensions`, with each version's writing systems and Recommended scripts
+      (`unicode/restriction-level.ts`); §8.2's per-segment unit above it in
+      `core/restrictionUnit.ts`
+- [x] The identifier library's surface — a `Violation` of rule, string index and code point from
+      the identifier check, the profile's incoherence and the restricted-character rule;
+      `identifierEnd` for a tokenizer; `scripts`, `scriptExtensions`, `restrictionLevel` and
+      `admits`, with or without a profile, on a `Unicode` of one version; a scope's `lookAlike`
+      and `size`; the NFD and NFKD forms; `joiningType`; and a skeleton that leaves out the
+      default ignorable code points
+- [ ] The script list of `unicode/script.ts` names the scripts of Unicode 17.0; the scripts 18.0
+      adds are not listed, and a character of one is of the script Unknown
 - [x] Orchestration — `ORCHESTRATION.md` and the eight wave scripts under `.claude/workflows/`

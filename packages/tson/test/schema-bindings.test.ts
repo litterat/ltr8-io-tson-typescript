@@ -231,12 +231,13 @@ const _check56: AssertExact<Infer<typeof typeRefAnnotatedBinding>, TypeRef> = tr
 // -------------------------------------------------------------------------------------------
 //
 // `schema/meta` may not import `unicode/`, and `unicode/` imports nothing outside itself, so each
-// declares `Normalization` and `IdentifierBase` for itself. Values cross between the two with no
-// conversion, which holds only while the unions are the same: a member added to one side alone
-// stops these lines compiling. The third line is the structural match `identifierProfileOf`'s
+// declares `Normalization` and `IdentifierBase` for itself. Values cross from the model to
+// `unicode/` with no conversion, which holds only while every form the model names is one
+// `unicode/` knows, and the bases are the same union: a member the model adds alone stops these
+// lines compiling. `unicode/` knows two forms more, NFD and NFKD, which no schema facet names. The third line is the structural match `identifierProfileOf`'s
 // callers rely on when they hand it a resolved `identifier_type` body.
 
-const _standIn1: AssertExact<Normalization, UnicodeNormalization> = true;
+const _standIn1: Normalization extends UnicodeNormalization ? true : never = true;
 const _standIn2: AssertExact<IdentifierBase, UnicodeIdentifierBase> = true;
 const _standIn3: IdentifierType extends IdentifierProfileDeclaration ? true : never = true;
 

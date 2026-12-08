@@ -3,6 +3,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { identifierMessage } from '../src/core/identifierMessage.js';
+import { identifierProfile, identifierViolation } from '../src/unicode/identifier-profile.js';
 import { jsonMessages, load, textMessages } from './schema-read-helpers.js';
 
 describe('identifier diagnostics index code points, never UTF-16 units (§2.6, §7.7)', () => {
@@ -29,5 +31,30 @@ describe('a per-name refusal reads the same in both readers (§8.2)', () => {
     const json = jsonMessages(linked, 'h', '{"n":"a­b"}');
     expect(text.length).toBeGreaterThan(0);
     expect(text).toEqual(json);
+  });
+});
+
+describe('identifierMessage restates a string index as a code point index', () => {
+  const profile = identifierProfile();
+  const message = (text: string): string => {
+    const violation = identifierViolation(profile, text);
+    if (violation === undefined) throw new Error(`should refuse: ${text}`);
+    return identifierMessage(text, violation);
+  };
+
+  it('leaves a message alone where the two indices are one', () => {
+    expect(message('a!')).toBe(identifierViolation(profile, 'a!')?.message);
+    expect(message('')).toBe('an identifier may not be empty');
+  });
+
+  it('counts a supplementary character before the place as one', () => {
+    expect(identifierViolation(profile, 'a\u{1D400}!')?.index).toBe(3);
+    expect(message('a\u{1D400}!')).toContain('U+0021 at index 2 cannot appear');
+  });
+
+  it('restates the index after the quoted text, not words like it inside the text', () => {
+    const text = '\u{1D400} at index 8 !';
+    expect(identifierViolation(profile, text)?.index).toBe(2);
+    expect(message(text)).toBe(`'${text}': U+0020 at index 1 cannot appear in an identifier`);
   });
 });

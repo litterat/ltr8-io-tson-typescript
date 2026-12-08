@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newlyAssignedRanges } from '../../src/unicode/version-tables.js';
+import { detectUnicodeVersion, hostUnicodeVersion } from '../../src/unicode/host-version.js';
 import {
   UNICODE_VERSIONS,
-  detectUnicodeVersion,
-  hostUnicodeVersion,
   unicodeLatest,
   unicodeOf,
   unicodeRuntime,
