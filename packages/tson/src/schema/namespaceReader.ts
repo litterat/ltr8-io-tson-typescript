@@ -30,6 +30,7 @@
  * could describe, so it is written from the generic model directly rather than through
  * `schema/bindings.ts`'s descriptors.
  */
+import { unicode } from '../core/unicode.js';
 import type {
   CoreValue,
   DataValue,
@@ -95,7 +96,6 @@ import {
   type IdentifierPolicy,
   type NameHygieneRefusal,
 } from '../core/policy.js';
-import { UTS39_VERSION } from '../unicode/uts39.js';
 
 /**
  * Reads `value`, the payload of `!type { ... }` where `type` is an ordinary type -- a value entry (§4.1) --
@@ -275,8 +275,8 @@ class ValueBodyReader {
     const refuse = (refusal: NameHygieneRefusal): never => {
       throw new TsonNameHygieneRefusedError(
         `${where} holds a name refused under [TSON-DATA] §8.2's name-hygiene policy: ` +
-          `${refusal.detail} (computed against UTS #39 version ${UTS39_VERSION})`,
-        { mechanism: refusal.mechanism, names: refusal.names, uts39Version: UTS39_VERSION },
+          `${refusal.detail} (computed against UTS #39 version ${unicode().version})`,
+        { mechanism: refusal.mechanism, names: refusal.names, uts39Version: unicode().version },
       );
     };
     if (values.length > 1) {

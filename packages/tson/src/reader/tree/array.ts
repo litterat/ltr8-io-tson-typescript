@@ -10,6 +10,7 @@
  * back), but the tree this reader ultimately returns for the array is never a partial one. An
  * explicitly-`_` element is the one legitimate {@link VoidNode} this reader ever produces.
  */
+import { unicode } from '../../core/unicode.js';
 import type { Task } from '../../io/bytes.js';
 import type { SchemaLocation } from '../../core/diagnostic.js';
 import type { ReadContext, TypeReader } from '../contracts.js';
@@ -22,7 +23,6 @@ import { valuesEqual } from './equality.js';
 import { declareOrder } from '../../value/orderedness.js';
 import { reportConfusablePair } from './refusal.js';
 import { abandonedValue, renderValue, type TreeTypeResolver } from './support.js';
-import { createConfusableScope } from '../../unicode/skeleton.js';
 
 /**
  * Builds an `array` tree reader for one compiled schema entry. `resolveType` resolves the element
@@ -84,7 +84,7 @@ export function arrayTreeReader(
 
   function* readInto(ctx: ReadContext, sink: (decoded: Value) => void): Task<void> {
     const seen: Value[] | undefined = body.uniqueItems ? [] : undefined;
-    const names = elementsAreNames && seen !== undefined ? createConfusableScope() : undefined;
+    const names = elementsAreNames && seen !== undefined ? unicode().confusableScope() : undefined;
     let index = 0;
     for (;;) {
       const peeked = yield* ctx.peek();

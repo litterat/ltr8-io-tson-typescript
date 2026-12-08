@@ -9,6 +9,7 @@
  * both `array` and `set` (a refinement of `array`, never a shape of its own), and `ordered`/
  * `uniqueItems` are what tell them apart.
  */
+import { unicode } from '../../core/unicode.js';
 import { nameOf } from '../../schema/meta/typedef.js';
 import type { SchemaLocation } from '../../core/diagnostic.js';
 import type { Task } from '../../io/bytes.js';
@@ -21,7 +22,6 @@ import type { JsonTypeReader } from './types.js';
 import { reportConfusablePair } from './nameHygiene.js';
 import { declareOrder } from '../../value/orderedness.js';
 import { identityOfNode, isIdentified } from './valueIdentity.js';
-import { createConfusableScope } from '../../unicode/skeleton.js';
 import { terminalDefinition } from '../../link/aliasChain.js';
 
 const VOID = Symbol('json.array.void');
@@ -82,7 +82,7 @@ export function buildArrayReader(
       const seen = unique ? new Map<string, number>() : undefined;
       const scope =
         elementsAreNames && readCtx.identifierPolicy().skeletonDistinctness
-          ? createConfusableScope()
+          ? unicode().confusableScope()
           : undefined;
 
       for (;;) {

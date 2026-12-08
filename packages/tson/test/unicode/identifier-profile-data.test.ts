@@ -9,7 +9,10 @@ import {
   type IdentifierProfile,
 } from '../../src/unicode/identifier-profile.js';
 import { DEFAULT_IDENTIFIER_POLICY, judgeName, perSegment } from '../../src/core/policy.js';
-import { createConfusableScope } from '../../src/unicode/skeleton.js';
+import { unicodeOf } from '../../src/unicode/version.js';
+
+const UNICODE = unicodeOf('16.0');
+const createConfusableScope = UNICODE.confusableScope;
 
 // [TSON-SCHEMA] §5.5, §7.7: an identifier profile as data, built from `identifier_type`'s facets.
 
@@ -122,8 +125,8 @@ describe('profileIncoherence (§5.5)', () => {
 describe('restrictedCharacterViolation and profileSeparates (§8.2)', () => {
   it('a character the profile adds meets no restricted-character rule', () => {
     const dollar = profile({ continueAdd: '$' });
-    expect(restrictedCharacterViolation(dollar, 'a$b')).toBeUndefined();
-    expect(restrictedCharacterViolation(NAME_PROFILE, `a${NKO}`)).toContain(
+    expect(restrictedCharacterViolation(UNICODE, dollar, 'a$b')).toBeUndefined();
+    expect(restrictedCharacterViolation(UNICODE, NAME_PROFILE, `a${NKO}`)).toContain(
       'Identifier_Status=Restricted',
     );
   });

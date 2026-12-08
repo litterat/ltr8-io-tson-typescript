@@ -2,7 +2,7 @@ import { isJoiningControlPermitted, joiningControlsSatisfied } from './joining-c
 import { isNfc } from './nfc.js';
 import { holdsNormalization, type Normalization } from './normalization.js';
 import { nfkcCasefoldOf } from './normalization-tables.js';
-import { identifierStatusAllowed } from './uts39.js';
+import type { Unicode } from './version.js';
 import { isIdContinue, isIdStart, isXidContinue, isXidStart } from './xid.js';
 
 /**
@@ -404,7 +404,8 @@ function isWhiteSpace(codePoint: number): boolean {
 
 /**
  * [TSON-DATA] §8.2's restricted-character rule alone, over a name `profile` admits: the violation,
- * or `undefined`. Every character must be `Identifier_Status=Allowed` (UTS #39 §3.1).
+ * or `undefined`. Every character must be `Identifier_Status=Allowed` (UTS #39 §3.1) in `unicode`'s
+ * version.
  *
  * Some characters are the grammar's rather than this rule's, though the table may restrict them. A
  * character the profile adds -- `start_add`, `continue_add` or `medial`, as {@link NAME_PROFILE}
@@ -416,6 +417,7 @@ function isWhiteSpace(codePoint: number): boolean {
  * restricted character is an identifier this processor declines to accept.
  */
 export function restrictedCharacterViolation(
+  unicode: Unicode,
   profile: IdentifierProfile,
   text: string,
 ): string | undefined {
@@ -425,7 +427,7 @@ export function restrictedCharacterViolation(
     if (
       codePoint !== ZWNJ &&
       codePoint !== ZWJ &&
-      !identifierStatusAllowed(codePoint) &&
+      !unicode.isIdentifierAllowed(codePoint) &&
       !added(profile, codePoint)
     ) {
       return `${at(text, codePoint, ordinal)} is Identifier_Status=Restricted (UTS #39)`;

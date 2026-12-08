@@ -18,7 +18,7 @@ import {
   tokenPolicyAt,
   withRestrictionLevel,
 } from '../src/core/policy.js';
-import { UTS39_VERSION } from '../src/unicode/uts39.js';
+import { unicode } from '../src/core/unicode.js';
 import { bootstrapKernel } from '../src/schema/bootstrap.js';
 import { linkSchema, type LinkedSchema } from '../src/link/link.js';
 import type { Annotations, Top } from '../src/schema/meta/typedef.js';
@@ -415,7 +415,7 @@ describe('Tson.processorPolicy -- §8.2 stated once for the instance', () => {
     const tson = createTson();
     expect(tson.processorPolicy.identifierPolicy).toEqual(DEFAULT_IDENTIFIER_POLICY);
     expect(tson.processorPolicy.tokenPolicy).toEqual(DEFAULT_TOKEN_POLICY);
-    expect(tson.processorPolicy.unicodeDataVersion).toBe(UTS39_VERSION);
+    expect(tson.processorPolicy.unicodeDataVersion).toBe(unicode().version);
   });
 
   it('carries the policies the instance was configured with, not the defaults', () => {
@@ -429,7 +429,7 @@ describe('Tson.processorPolicy -- §8.2 stated once for the instance', () => {
   it('is answerable with no document in hand -- a sender needs the policy before writing', () => {
     // The whole point of stating it on the instance: nothing has been read, and there is still an
     // answer. A version discoverable only from a refusal arrives one round trip too late.
-    expect(createTson().processorPolicy.unicodeDataVersion).toBe(UTS39_VERSION);
+    expect(createTson().processorPolicy.unicodeDataVersion).toBe(unicode().version);
   });
 });
 

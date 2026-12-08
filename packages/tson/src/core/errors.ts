@@ -336,7 +336,7 @@ export type NameHygieneMechanism =
  * §8.2 requires a refusal to **name the UTS #39 data version it was computed against**, because
  * the mechanisms depend on `confusables.txt`, `IdentifierStatus.txt`, and `Script` -- none of
  * which the Unicode Consortium freezes -- so two conforming processors can legitimately disagree,
- * and the version is the only thing that explains it (`unicode/uts39.ts`'s own `UTS39_VERSION`).
+ * and the version is the only thing that explains it (`core/unicode.ts`'s `unicode().version`).
  *
  * A refusal while loading a schema is a verdict-free outcome too, and carries the §8.2 code its
  * mechanism reports (`diagnosticCodeForMechanism(error.mechanism)`) with {@link schemaId} and a

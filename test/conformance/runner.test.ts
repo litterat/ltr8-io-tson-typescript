@@ -12,7 +12,7 @@ import {
 } from '../../packages/tson/src/core/errors.js';
 import { parseDocument as parseDataDocument } from '../../packages/tson/src/compiler/dataParser.js';
 import { fromBytes, runSync } from '../../packages/tson/src/io/bytes.js';
-import { UTS39_VERSION } from '../../packages/tson/src/unicode/uts39.js';
+import { unicode } from '../../packages/tson/src/core/unicode.js';
 
 import { checkIdentityVector } from './identity.js';
 import { checkLinkVector } from './link.js';
@@ -161,17 +161,17 @@ function registerVectors<L extends string>(
     // `unicode` field names a UTS #39 data version this implementation does not carry -- §8.2
     // says two conforming implementations may legitimately disagree on a refusal, and the data
     // version is the only thing that explains it, so an implementation at a different version has
-    // no verdict to give. A vector at *this* implementation's own version (`UTS39_VERSION`) is
+    // no verdict to give. A vector at *this* implementation's own version (`unicode().version`) is
     // never skippable on this ground.
     const versionMismatch =
       summary?.outcome === 'refused' &&
       summary.refusedUnicode !== undefined &&
-      summary.refusedUnicode !== UTS39_VERSION;
+      summary.refusedUnicode !== unicode().version;
     const skip = encodingSkip || versionMismatch;
     const register = skip ? it.skip : it;
     const name = versionMismatch
       ? `${vector.name} (skipped: computed against UTS #39 data for Unicode ` +
-        `${summary.refusedUnicode}; this implementation carries ${UTS39_VERSION})`
+        `${summary.refusedUnicode}; this implementation carries ${unicode().version})`
       : vector.name;
     register(name, async () => {
       // Rule 1: feed the subject's raw bytes, never a decoded-then-re-encoded string -- several

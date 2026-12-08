@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  identifierStatusAllowed,
   scriptName,
   scriptNamed,
   scriptOf,
@@ -12,8 +11,11 @@ import {
   SCRIPT_INHERITED,
   SCRIPT_KATAKANA,
   SCRIPT_LATIN,
-  UTS39_VERSION,
+  PROPERTY_TABLES_UNICODE_VERSION,
 } from '../../src/unicode/uts39.js';
+import { unicodeOf } from '../../src/unicode/version.js';
+
+const { isIdentifierAllowed: identifierStatusAllowed } = unicodeOf('16.0');
 
 // UTS #39 §3.1's Identifier_Status ([TSON-DATA] §8.2 mechanism 2) and the Script partition
 // {@link "../../src/unicode/restriction-level.js"} and joining-controls.ts build on.
@@ -51,7 +53,7 @@ describe('identifierStatusAllowed (UTS #39 §3.1)', () => {
   });
 
   it('reports a UTS #39 data version', () => {
-    expect(UTS39_VERSION).toMatch(/^\d+\.\d+$/);
+    expect(PROPERTY_TABLES_UNICODE_VERSION).toMatch(/^\d+\.\d+$/);
   });
 });
 

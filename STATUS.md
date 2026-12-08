@@ -833,10 +833,16 @@ record for 'base', found an array`) names the terminal regardless of how many al
       schemas with their five fixtures, byte for byte
 - [x] Unicode tables — `XID_Start` / `XID_Continue` / `Nd`, generated and checked in
 - [x] IDNA2008 and Bidi tables — RFC 5892's derived property and `Bidi_Class`, generated into
-      `src/unicode/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
+      `src/net/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
       the other tables' recorded Unicode version by `check:unicode`
-- [x] UTS #39 tables — `Identifier_Status`, the confusables skeleton map, script data and the
-      joining-control properties, generated into `src/unicode/` by `scripts/gen-uts39-tables.mjs`
+- [x] UTS #39 tables — script data and the joining-control properties, generated into
+      `src/unicode/uts39.ts` by `scripts/gen-uts39-tables.mjs`; `Identifier_Status` and the
+      confusables map for each of Unicode 16.0, 17.0 and 18.0, generated into
+      `src/unicode/version-tables.ts` by `scripts/gen-unicode-version-tables.mjs` from the Unicode
+      data files, and read through `unicode/version.ts`'s `Unicode` of one version
+- [x] The Unicode version a name is judged by is one decision, `core/unicode.ts`: 16.0
+- [ ] Judge names by the host's Unicode version (`unicodeRuntime()`), and take from the host what
+      it can answer: `XID`, `Script_Extensions`, General_Category and the normalization forms
 - [x] General_Category tables — the 29 values a scalar value can have, generated into
       `src/unicode/general-category.ts`
 - [x] Orchestration — `ORCHESTRATION.md` and the eight wave scripts under `.claude/workflows/`

@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 /**
- * Generates the two checked-in UTS #39 tables ([TSON-DATA] §8.2, §7.7 rule 2):
+ * Generates the checked-in property tables the name rules read ([TSON-DATA] §8.2, §7.7 rule 2):
  *
- *   packages/tson/src/unicode/uts39.ts         Identifier_Status, the Script partition, and the
+ *   packages/tson/src/unicode/uts39.ts         the Script partition, and the
  *                                               Joining_Type/Canonical_Combining_Class/
  *                                               Indic_Syllabic_Category tables §7.7 rule 2 needs
- *   packages/tson/src/unicode/confusables.ts    the UTS #39 §4 confusables map
  *
- * Two different sources feed them, because they need two different kinds of data:
+ * `Identifier_Status` and the confusables map differ between Unicode versions for characters that
+ * already existed, and are `scripts/gen-unicode-version-tables.mjs`'s, one table a version.
  *
- * - `Identifier_Status`, `confusables.txt`, and `Joining_Type`/`Canonical_Combining_Class`/
- *   `Indic_Syllabic_Category` have **no ECMAScript `\p{...}` property escape** — V8 exposes
- *   `Script`, `Script_Extensions` and `General_Category` and nothing else UTS #39 needs. So these
- *   are extracted **verbatim** from the pinned Java reference implementation
- *   (`.references/ltr8-io-tson-java/tson-compiler/.../lexer/{Confusables,IdentifierStatus,
- *   JoiningControls}.java`), which already carries them as parseable hex literals. Deriving from
+ * Two different sources feed this file, because it needs two different kinds of data:
+ *
+ * - `Joining_Type`/`Canonical_Combining_Class`/`Indic_Syllabic_Category` have **no ECMAScript
+ *   `\p{...}` property escape** — V8 exposes `Script`, `Script_Extensions` and
+ *   `General_Category` and nothing else these rules need. So these are extracted **verbatim**
+ *   from the pinned Java reference implementation
+ *   (`.references/ltr8-io-tson-java/ltr8-unicode/.../JoiningControls.java`), which
+ *   already carries them as parseable hex literals. Deriving from
  *   the pinned reference isn't a workaround; it is what guarantees this port and the Java return
  *   identical verdicts on the same document, which is the whole point of a conformance-driven
  *   port. This script fails with a clear message if that checkout is absent — see
@@ -26,20 +28,14 @@
  *   runtime. A generated table is what lets two runtimes on different Node builds (and so
  *   different Unicode versions) agree regardless of which one produced it.
  *
- * `UNICODE_VERSION` (this Node build's `process.versions.unicode`) is recorded as
- * `UTS39_VERSION` in the output: §8.2 requires a refusal to name "the UTS #39 data version", and
- * UTS #39 carries no version number of its own independent of the UCD release its data files
- * ship with, so naming the UCD version *is* naming the data version.
+ * This Node build's `process.versions.unicode` is recorded as `PROPERTY_TABLES_UNICODE_VERSION`
+ * in the output.
  *
  * Encoding: every boolean range table reuses `gen-unicode-tables.mjs`'s delta-varint scheme
  * unchanged (gap from the previous range's end, then the range's own width, base64-wrapped). The
  * Script partition is a **total, non-overlapping** cover of every non-surrogate code point (every
  * scalar value has exactly one `Script` value — verified below, not assumed), so it reuses the
- * same range shape with one extra varint per range: a small integer script id. The confusables
- * map is a relation, not a set, so it gets its own encoding: entries sorted by source code point,
- * each a delta-varint gap from the previous source, a varint count of replacement code points,
- * then that many absolute (non-delta — a replacement's code points have no ordering relationship
- * to each other or to the source) varints.
+ * same range shape with one extra varint per range: a small integer script id.
  *
  * Run with `npm run gen:uts39`. Output must be a no-op diff on a matching Unicode version.
  */
@@ -53,11 +49,10 @@ const MAX_CODE_POINT = 0x10ffff;
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const UTS39_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/uts39.ts');
-const CONFUSABLES_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/confusables.ts');
 
-const JAVA_LEXER_DIR = join(
+const JAVA_UNICODE_DIR = join(
   REPO_ROOT,
-  '.references/ltr8-io-tson-java/tson-compiler/src/main/java/io/ltr8/tson/compiler/lexer',
+  '.references/ltr8-io-tson-java/ltr8-unicode/src/main/java/io/ltr8/unicode',
 );
 
 const unicodeVersion = process.versions.unicode;
@@ -65,11 +60,11 @@ const unicodeVersion = process.versions.unicode;
 /* ------------------------------------------------------------------------ Java extraction ------ */
 
 /**
- * @param {string} relativePath - path under {@link JAVA_LEXER_DIR}
+ * @param {string} relativePath - path under {@link JAVA_UNICODE_DIR}
  * @returns {string}
  */
 function readJavaSource(relativePath) {
-  const path = join(JAVA_LEXER_DIR, relativePath);
+  const path = join(JAVA_UNICODE_DIR, relativePath);
   if (!existsSync(path)) {
     throw new Error(
       `${path} does not exist. This generator reads UTS #39 tables from the pinned Java ` +
@@ -97,36 +92,6 @@ function extractRangeArray(source, name) {
   const ranges = [];
   for (let i = 0; i < hex.length; i += 2) ranges.push([hex[i], hex[i + 1]]);
   return ranges;
-}
-
-/**
- * Extracts `Confusables.TABLE` — a `String[]` of comma-separated `src>t1 t2 ...` hex entries,
- * split across constants only because a single Java class-file string may not exceed 65,535
- * bytes — the same way `Confusables.parse()` does: `String.join(",", TABLE)`, then split on `,`.
- *
- * @param {string} source
- * @returns {Map<number, number[]>} source code point -> replacement code points, in source order
- */
-function extractConfusablesTable(source) {
-  const match = /\bTABLE\s*=\s*\{([\s\S]*?)\};/.exec(source);
-  if (!match) throw new Error('could not find `TABLE` in Confusables.java');
-  const pieces = [...match[1].matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-  if (pieces.length === 0) throw new Error('`TABLE` had no string literals');
-  const entries = pieces.join(',').split(',');
-
-  /** @type {Map<number, number[]>} */
-  const mapping = new Map();
-  for (const entry of entries) {
-    const arrow = entry.indexOf('>');
-    if (arrow < 0) throw new Error(`malformed confusables entry: ${entry}`);
-    const source_ = parseInt(entry.slice(0, arrow), 16);
-    const targets = entry
-      .slice(arrow + 1)
-      .split(' ')
-      .map((h) => parseInt(h, 16));
-    mapping.set(source_, targets);
-  }
-  return mapping;
 }
 
 /* ---------------------------------------------------------------------- host range collection ------ */
@@ -295,73 +260,6 @@ function encodeScriptRangesVerified(taggedRanges) {
   return { base64: Buffer.from(bytes).toString('base64'), byteLength: bytes.length };
 }
 
-/**
- * @param {Array<[number, number[]]>} entries - sorted by source code point ascending
- * @returns {Uint8Array}
- */
-function encodeConfusables(entries) {
-  /** @type {number[]} */
-  const out = [];
-  let previousSource = -1;
-  for (const [source, targets] of entries) {
-    pushVarint(out, source - previousSource - 1);
-    pushVarint(out, targets.length);
-    for (const cp of targets) pushVarint(out, cp);
-    previousSource = source;
-  }
-  return Uint8Array.from(out);
-}
-
-/**
- * @param {Uint8Array} bytes
- * @returns {Array<[number, number[]]>}
- */
-function decodeConfusables(bytes) {
-  /** @type {Array<[number, number[]]>} */
-  const entries = [];
-  let i = 0;
-  let previousSource = -1;
-  const readVarint = () => {
-    let result = 0;
-    let shift = 0;
-    for (;;) {
-      const byte = bytes[i++];
-      result |= (byte & 0x7f) << shift;
-      if ((byte & 0x80) === 0) return result >>> 0;
-      shift += 7;
-    }
-  };
-  while (i < bytes.length) {
-    const source = previousSource + 1 + readVarint();
-    const count = readVarint();
-    /** @type {number[]} */
-    const targets = [];
-    for (let k = 0; k < count; k++) targets.push(readVarint());
-    entries.push([source, targets]);
-    previousSource = source;
-  }
-  return entries;
-}
-
-/**
- * @param {Array<[number, number[]]>} entries
- * @returns {{base64: string, byteLength: number}}
- */
-function encodeConfusablesVerified(entries) {
-  const bytes = encodeConfusables(entries);
-  const back = decodeConfusables(bytes);
-  const same =
-    back.length === entries.length &&
-    back.every(
-      ([src, targets], i) =>
-        src === entries[i][0] &&
-        targets.length === entries[i][1].length &&
-        targets.every((cp, k) => cp === entries[i][1][k]),
-    );
-  if (!same) throw new Error('confusables table: encode/decode round trip disagreed');
-  return { base64: Buffer.from(bytes).toString('base64'), byteLength: bytes.length };
-}
-
 /* ------------------------------------------------------------------------ emitted runtime ------ */
 
 /**
@@ -521,83 +419,9 @@ function scriptIdAt(
 }`;
 }
 
-const CONFUSABLES_HELPERS = `const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-/**
- * Decodes a base64 string to bytes without \`atob\` or \`Buffer\`. Duplicated from \`uts39.ts\`
- * rather than imported so this module stays independently loadable, as each generated table
- * under \`unicode/\` is.
- */
-function fromBase64(text: string): Uint8Array {
-  const lookup = new Int16Array(128).fill(-1);
-  for (let i = 0; i < BASE64_ALPHABET.length; i++) {
-    lookup[BASE64_ALPHABET.charCodeAt(i)] = i;
-  }
-
-  const sextet = (index: number): number => lookup[text.charCodeAt(index)] ?? -1;
-
-  let padding = 0;
-  while (padding < 2 && text.charCodeAt(text.length - 1 - padding) === 0x3d /* '=' */) padding++;
-
-  const bytes = new Uint8Array((text.length >> 2) * 3 - padding);
-  let out = 0;
-  for (let i = 0; i < text.length; i += 4) {
-    const a = sextet(i);
-    const b = sextet(i + 1);
-    const c = sextet(i + 2);
-    const d = sextet(i + 3);
-    const chunk = (a << 18) | (b << 12) | ((c < 0 ? 0 : c) << 6) | (d < 0 ? 0 : d);
-    if (out < bytes.length) bytes[out++] = (chunk >> 16) & 0xff;
-    if (out < bytes.length) bytes[out++] = (chunk >> 8) & 0xff;
-    if (out < bytes.length) bytes[out++] = chunk & 0xff;
-  }
-  return bytes;
-}
-
-/**
- * Expands the delta-varint confusables encoding into the lookup map: a gap from the previous
- * source code point, a replacement length, then that many absolute (non-delta) code points —
- * unlike a range table's bounds, a replacement's code points carry no ordering relationship to
- * encode a delta against.
- */
-function decodeConfusables(encoded: string): Map<number, string> {
-  const bytes = fromBase64(encoded);
-  const map = new Map<number, string>();
-  let i = 0;
-  let previousSource = -1;
-
-  const readVarint = (): number => {
-    let result = 0;
-    let shift = 0;
-    for (;;) {
-      const byte = bytes[i++];
-      if (byte === undefined) return result >>> 0;
-      result |= (byte & 0x7f) << shift;
-      if ((byte & 0x80) === 0) return result >>> 0;
-      shift += 7;
-    }
-  };
-
-  while (i < bytes.length) {
-    const source = previousSource + 1 + readVarint();
-    const count = readVarint();
-    let replacement = '';
-    for (let k = 0; k < count; k++) replacement += String.fromCodePoint(readVarint());
-    map.set(source, replacement);
-    previousSource = source;
-  }
-
-  return map;
-}`;
-
 /* ---------------------------------------------------------------------------- uts39.ts ------ */
 
 function buildUts39() {
-  // ---- Identifier_Status (from IdentifierStatus.java, verbatim) -----------------------------
-  const identifierStatusSource = readJavaSource('IdentifierStatus.java');
-  const allowedRanges = extractRangeArray(identifierStatusSource, 'ALLOWED');
-  const allowed = encodeVerified('Identifier_Status=Allowed', allowedRanges);
-
   // ---- Script partition (probed from this host, verified total and non-overlapping) --------
   //
   // Every Unicode Script value name this Node's ICU build recognises is a candidate; an
@@ -880,51 +704,26 @@ function buildUts39() {
   });
 
   const source = `/**
- * UTS #39 identifier-hygiene data ([TSON-DATA] §7.7 rule 2, §8.2): \`Identifier_Status\`, the
- * \`Script\` partition, and the \`Joining_Type\`/\`Canonical_Combining_Class\`/
- * \`Indic_Syllabic_Category\` tables the joining-control contexts need, generated from Unicode
- * ${unicodeVersion}.
+ * Property tables the name rules read ([TSON-DATA] §7.7 rule 2, §8.2): the \`Script\` partition,
+ * and the \`Joining_Type\`/\`Canonical_Combining_Class\`/\`Indic_Syllabic_Category\` tables the
+ * joining-control contexts need, generated from Unicode ${unicodeVersion}.
  *
  * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:uts39\`.
  *
- * \`Identifier_Status\` and the joining-control property tables are extracted **verbatim** from
- * the pinned Java reference implementation (\`IdentifierStatus.java\`, \`JoiningControls.java\`),
- * because none of \`Identifier_Status\`, \`Joining_Type\`, \`Canonical_Combining_Class\`, or
- * \`Indic_Syllabic_Category\` has an ECMAScript \`\\p{...}\` property escape — deriving from the
- * pinned reference is what guarantees this port and the Java return identical verdicts on the
- * same document. \`Script\` and the four general-category helpers below do have a host escape and
- * are probed from it at generation time instead, the same way \`xid.ts\` derives \`XID_Start\`.
+ * The joining-control property tables are extracted **verbatim** from the pinned Java reference
+ * implementation (\`JoiningControls.java\`), because none of \`Joining_Type\`,
+ * \`Canonical_Combining_Class\`, or \`Indic_Syllabic_Category\` has an ECMAScript \`\\p{...}\`
+ * property escape. \`Script\` and the four general-category helpers below do have a host escape
+ * and are probed from it at generation time instead, the same way \`xid.ts\` derives
+ * \`XID_Start\`.
  *
- * {@link UTS39_VERSION} is what [TSON-DATA] §8.2 requires a name-hygiene refusal to name: UTS #39
- * carries no version of its own independent of the UCD release its data files ship with, so
- * naming the UCD version names the data version.
+ * \`Identifier_Status\` and the confusables map are \`version-tables.ts\`'s, one a version.
  */
 
 /** The Unicode Character Database release every table in this file was computed against. */
-export const UTS39_VERSION = '${unicodeVersion}';
+export const PROPERTY_TABLES_UNICODE_VERSION = '${unicodeVersion}';
 
 ${booleanTableHelpers(/** @type {number} */ (scriptId.get('Unknown')))}
-
-/** UTS #39 §3.1's Allowed set: ${allowedRanges.length} ranges, ${allowed.byteLength} bytes encoded. */
-const IDENTIFIER_STATUS_ALLOWED = /* @__PURE__ */ decodeTable('${allowed.base64}');
-
-/**
- * Whether \`codePoint\` is \`Identifier_Status=Allowed\` (UTS #39 §3.1) — [TSON-DATA] §8.2
- * mechanism 2. This narrows \`XID_Continue\` by removing the characters UTS #39 calls Obsolete,
- * Technical, Limited_Use and Exclusion: historic scripts, musical and technical notation, and
- * letters no modern orthography uses. It is per-character with no cross-script judgement in it —
- * it does not reject a mixed-script name such as \`id_пользователя\` — and it covers the joining
- * controls (ZWNJ, ZWJ) without a special case: both are Restricted here, so a caller needs no
- * hand-picked exclusion for them,
- * and what admits them where they do shaping work is the contextual rule in
- * {@link "./joining-controls.js"} rather than this predicate.
- *
- * This is the *name* profile's rule, not the token profile's: an unquoted value in a historic
- * script stays legal, because a value's content is its own.
- */
-export function identifierStatusAllowed(codePoint: number): boolean {
-  return contains(IDENTIFIER_STATUS_ALLOWED, codePoint);
-}
 
 /** ${scriptNames.length} scripts, ${taggedRanges.length} ranges, ${scripts.byteLength} bytes encoded. */
 const SCRIPT_TABLE = /* @__PURE__ */ decodeScriptTable('${scripts.base64}');
@@ -1056,47 +855,12 @@ export function isLetter(codePoint: number): boolean {
 
   return {
     source,
-    allowedRangeCount: allowedRanges.length,
-    allowedByteLength: allowed.byteLength,
     scriptCount: scriptNames.length,
     scriptRangeCount: taggedRanges.length,
     scriptByteLength: scripts.byteLength,
     joiningTables: JOINING_TABLES,
     gcTables: GC_TABLES,
   };
-}
-
-/* ------------------------------------------------------------------------ confusables.ts ------ */
-
-function buildConfusables() {
-  const source = readJavaSource('Confusables.java');
-  const table = extractConfusablesTable(source);
-  const entries = [...table.entries()].sort((a, b) => a[0] - b[0]);
-  const encoded = encodeConfusablesVerified(entries);
-
-  const output = `/**
- * UTS #39 §4's confusables map, generated from Unicode ${unicodeVersion} — ${String(entries.length)} mappings,
- * extracted verbatim from the pinned Java reference implementation's \`Confusables.TABLE\`
- * (\`confusables.txt\`, which has no ECMAScript property-escape equivalent).
- *
- * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:uts39\`.
- */
-
-${CONFUSABLES_HELPERS}
-
-/** ${String(entries.length)} mappings, ${String(encoded.byteLength)} bytes encoded. */
-const MAPPING = /* @__PURE__ */ decodeConfusables('${encoded.base64}');
-
-/**
- * The UTS #39 §4 confusable replacement for \`codePoint\`, or \`undefined\` when the code point maps
- * to itself. {@link "./skeleton.js"} is the only intended caller.
- */
-export function confusableReplacement(codePoint: number): string | undefined {
-  return MAPPING.get(codePoint);
-}
-`;
-
-  return { source: output, entryCount: entries.length, byteLength: encoded.byteLength };
 }
 
 /* ------------------------------------------------------------------------------ main ------ */
@@ -1119,13 +883,7 @@ async function write(path, source) {
 const uts39 = buildUts39();
 await write(UTS39_PATH, uts39.source);
 
-const confusables = buildConfusables();
-await write(CONFUSABLES_PATH, confusables.source);
-
 console.log('unicode/uts39.ts');
-console.log(
-  `  Identifier_Status=Allowed  ${String(uts39.allowedRangeCount).padStart(4)} ranges  ${String(uts39.allowedByteLength).padStart(6)} bytes`,
-);
 console.log(
   `  Script partition           ${String(uts39.scriptCount).padStart(4)} scripts  ${String(uts39.scriptRangeCount)} ranges  ${String(uts39.scriptByteLength)} bytes`,
 );
@@ -1139,8 +897,4 @@ for (const t of uts39.gcTables) {
     `  ${t.label.padEnd(60)} ${String(t.rangeCount).padStart(4)} ranges  ${String(t.byteLength).padStart(5)} bytes`,
   );
 }
-console.log('unicode/confusables.ts');
-console.log(
-  `  ${String(confusables.entryCount)} mappings  ${String(confusables.byteLength)} bytes`,
-);
 console.log(`\nUnicode ${unicodeVersion} (${String(Date.now() - started)} ms)`);

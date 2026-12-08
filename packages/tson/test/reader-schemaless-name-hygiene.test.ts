@@ -8,7 +8,7 @@ import {
   TsonReadError,
   TsonNameHygieneRefusedError,
 } from '../src/core/errors.js';
-import { UTS39_VERSION } from '../src/unicode/uts39.js';
+import { unicode } from '../src/core/unicode.js';
 import {
   DEFAULT_IDENTIFIER_POLICY,
   perSegment,
@@ -107,8 +107,8 @@ describe('schemalessTreeReader -- name hygiene (§8.2), the record-scope check',
     // `Tson.processorPolicy` -- it is deliberately *not* repeated inside the message. A version is
     // constant for the run, so a copy in every refusal is waste, and it says what refused you
     // rather than what would be accepted.
-    expect(refused?.uts39Version).toBe(UTS39_VERSION);
-    expect(refused?.message).not.toContain(UTS39_VERSION);
+    expect(refused?.uts39Version).toBe(unicode().version);
+    expect(refused?.message).not.toContain(unicode().version);
   });
 
   it('a fail-fast refusal is a fifth outcome -- never a TsonReadError, TsonLexError, or TsonParseError (§8.1)', () => {
@@ -223,6 +223,6 @@ describe('schemalessTreeReader -- name hygiene (§8.2), the type-ref/annotation-
     } catch (error) {
       refused = error as TsonNameHygieneRefusedError;
     }
-    expect(refused?.uts39Version).toBe(UTS39_VERSION);
+    expect(refused?.uts39Version).toBe(unicode().version);
   });
 });

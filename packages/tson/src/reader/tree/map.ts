@@ -6,6 +6,7 @@
  * container of that type" once a schema supplies one), so `min_items`/`max_items` are checked against it
  * exactly as they are against a stated entry list.
  */
+import { unicode } from '../../core/unicode.js';
 import type { Task } from '../../io/bytes.js';
 import type { SchemaLocation } from '../../core/diagnostic.js';
 import type { ReadContext, TypeReader } from '../contracts.js';
@@ -24,7 +25,6 @@ import { valuesEqual } from './equality.js';
 import { declareOrder } from '../../value/orderedness.js';
 import { reportConfusablePair } from './refusal.js';
 import { abandonedValue, type TreeTypeResolver } from './support.js';
-import { createConfusableScope } from '../../unicode/skeleton.js';
 
 type Shape = 'entries' | 'empty' | 'mismatch';
 
@@ -100,7 +100,7 @@ export function mapTreeReader(
   function* readInto(ctx: ReadContext, sink: (key: Value, value: Value) => void): Task<void> {
     let count = 0;
     const seenKeys: Value[] = [];
-    const names = keysAreNames ? createConfusableScope() : undefined;
+    const names = keysAreNames ? unicode().confusableScope() : undefined;
     for (;;) {
       const keyPeek = yield* ctx.peek();
       if (keyPeek.kind === 'map-end') break;
