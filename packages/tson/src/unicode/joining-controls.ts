@@ -21,7 +21,7 @@ import { scriptOf, SCRIPT_COMMON, SCRIPT_INHERITED, type ScriptId } from './scri
  *
  * ZWNJ (U+200C) and ZWJ (U+200D) are `XID_Continue`, so the bare identifier production admits
  * them anywhere, and both are `Identifier_Status=Restricted` (`version.ts`'s
- * `Unicode.isIdentifierAllowed`), so mechanism 2 refuses them everywhere by default. Neither answer
+ * `Unicode.isIdentifierAllowed`), so that rule refuses them everywhere by default. Neither answer
  * is right in isolation: dropped into Latin, `ad<ZWNJ>min` renders exactly as `admin` and is pure
  * spoofing surface, but the joiners are not decoration in the scripts that use them — ZWNJ breaks
  * a cursive connection and ZWJ forces one, so Persian `کتاب‌ها` ("books") is misspelled without
@@ -51,15 +51,15 @@ import { scriptOf, SCRIPT_COMMON, SCRIPT_INHERITED, type ScriptId } from './scri
  * three conditions.
  */
 
-const ZWNJ = 0x200c;
-const ZWJ = 0x200d;
+/** U+200C ZERO WIDTH NON-JOINER. */
+export const ZWNJ = 0x200c;
+
+/** U+200D ZERO WIDTH JOINER. */
+export const ZWJ = 0x200d;
 
 /**
- * The code point ending at UTF-16 index `index` — the counterpart to `String.prototype.codePointAt`
- * for walking backwards, which JavaScript does not provide natively. Operates on the identifier's
- * already-decoded text, the same UTF-16-indexed surface `java.lang.String.codePointBefore` walks
- * in the Java reference this mirrors; this is not the byte/column offset the lexer tracks from
- * source text, which stays code-point addressed throughout (see the root `CLAUDE.md`).
+ * The code point ending at string index `index`: the counterpart of
+ * `String.prototype.codePointAt` for walking backwards, which JavaScript does not provide.
  */
 function codePointBefore(text: string, index: number): number {
   const low = text.charCodeAt(index - 1);
@@ -239,22 +239,6 @@ export function joinerPermitted(text: string, index: number): boolean {
     return breaksCursiveConnection(text, index) || inConjunct(text, index, true);
   }
   return codePoint === ZWJ && inConjunct(text, index, false);
-}
-
-/**
- * Whether every ZWNJ and ZWJ in `text` stands in one of UTS #39 §3.1.1.1's three permitted
- * contexts, as {@link joinerPermitted} judges each. `text` must be in NFC; a text with no joiner
- * satisfies this without reading a property.
- */
-export function joiningControlsSatisfied(text: string): boolean {
-  for (let i = 0; i < text.length;) {
-    const codePoint = codePointAtIndex(text, i);
-    if ((codePoint === ZWNJ || codePoint === ZWJ) && !joinerPermitted(text, i)) {
-      return false;
-    }
-    i += charCount(codePoint);
-  }
-  return true;
 }
 
 /**

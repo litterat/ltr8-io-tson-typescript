@@ -44,7 +44,7 @@ import { createMembershipCheck, createPatternCheck, createTextParser } from '../
 import { createIdentifierParser } from '../atom/text/identifier.js';
 import { createEnumParser } from '../atom/enum.js';
 import { createReferenceParser, TYPE_NAME_GRAMMAR } from '../atom/reference.js';
-import { identifierProfileOf } from '../unicode/identifier-profile.js';
+import { identifierProfileOf } from '../unicode/index.js';
 import { parseReference } from '../atom/referenceGrammar.js';
 import { DEFAULT_IDENTIFIER_POLICY, judgeName, type IdentifierPolicy } from '../core/policy.js';
 import { reportNameViolations } from '../reader/tree/refusal.js';

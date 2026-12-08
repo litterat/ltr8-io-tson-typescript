@@ -38,7 +38,7 @@ import type {
   TokenValue,
 } from '../ast/value.js';
 import { TsonReadError } from '../core/errors.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
 import type { Diagnostic, DiagnosticCode } from '../core/diagnostic.js';
 import type { Annotations } from '../annotations/index.js';
 import type { AtomBinding, Binding, BindingRef, RecordBinding, VariantMember } from './binding.js';
@@ -145,7 +145,7 @@ function refuseRepeatedKey(entries: readonly MapEntry[]): void {
   for (const entry of entries) {
     const key = entry.key.coreValue;
     if (key.kind !== 'token') continue;
-    const text = toNfc(key.text);
+    const text = nfc(key.text);
     if (seen.has(text)) {
       throw readError(
         'DUPLICATE_MAP_KEY',

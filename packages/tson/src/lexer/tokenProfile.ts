@@ -1,4 +1,4 @@
-import { isNd, isXidContinue, isXidStart } from '../unicode/xid.js';
+import { isNd, isXidContinue, isXidStart } from '../unicode/index.js';
 
 /**
  * The unquoted-token profile (§7.1): TSON's declared profile of Unicode identifiers per UAX #31

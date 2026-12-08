@@ -1,9 +1,10 @@
+import { nfc } from './nfc.js';
 import { isDefaultIgnorable } from './properties.js';
 
 /**
  * The forms a text is put into before it is judged or compared: the four normalization forms of
- * UAX #15, the `NFKC_Casefold` mapping, ASCII case folding, or none. {@link applyNormalization}
- * puts text into a form and {@link holdsNormalization} tests whether it already is.
+ * UAX #15, the `NFKC_Casefold` mapping, ASCII case folding, or none. {@link normalize} puts text
+ * into a form and {@link isNormalized} tests whether it already is.
  *
  * Every form is the host's: the four normalization forms are `String.prototype.normalize`, and
  * `NFKC_CASEFOLD` is NFC of the NFD text with every code point put through its `NFKC_Casefold`
@@ -41,12 +42,12 @@ export type Normalization =
   | 'ASCII_CASEFOLD';
 
 /** `text` in `form`, the same string when it already is. */
-export function applyNormalization(form: Normalization, text: string): string {
+export function normalize(form: Normalization, text: string): string {
   switch (form) {
     case 'NONE':
       return text;
     case 'NFC':
-      return nfcFloor(text);
+      return nfc(text);
     case 'NFD':
       return nfd(text);
     case 'NFKC':
@@ -56,24 +57,13 @@ export function applyNormalization(form: Normalization, text: string): string {
     case 'NFKC_CASEFOLD':
       return nfkcCasefold(text);
     case 'ASCII_CASEFOLD':
-      return asciiLowercase(text);
+      return asciiCasefold(text);
   }
 }
 
 /** Whether `text` is already in `form`. */
-export function holdsNormalization(form: Normalization, text: string): boolean {
-  return applyNormalization(form, text) === text;
-}
-
-/**
- * `text` in NFC. Allocation-free for text below U+0300, where the combining marks begin: no
- * canonical composition or decomposition changes it.
- */
-export function nfcFloor(text: string): string {
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) >= 0x0300) return text.normalize('NFC');
-  }
-  return text;
+export function isNormalized(form: Normalization, text: string): boolean {
+  return normalize(form, text) === text;
 }
 
 /** `text` in NFKC. Allocation-free for ASCII, which is its own NFKC. */
@@ -152,7 +142,7 @@ function withoutIgnorables(text: string): string {
 export function nfkcCasefold(text: string): string {
   // NFD first, the step D147 puts ahead of the mapping: without it a composed and a decomposed
   // spelling that are NFC-equal can fold apart (`Á` + U+0345).
-  return mapThenNfc(nfd(text), nfkcCasefoldOf, asciiLowercase);
+  return mapThenNfc(nfd(text), nfkcCasefoldOf, asciiCasefold);
 }
 
 /** `text` in NFD. Allocation-free for text below U+00C0, which has no canonical decomposition. */
@@ -164,7 +154,7 @@ export function nfd(text: string): string {
 }
 
 /** U+0041..005A mapped to U+0061..007A and nothing else; the same string when there is none. */
-export function asciiLowercase(text: string): string {
+export function asciiCasefold(text: string): string {
   let i = 0;
   while (i < text.length && !isAsciiUpper(text.charCodeAt(i))) i++;
   if (i === text.length) return text;
@@ -204,15 +194,5 @@ function mapThenNfc(
     const codePoint = character.codePointAt(0) ?? 0;
     mapped += table(codePoint) ?? character;
   }
-  return nfcFloor(mapped);
-}
-
-/**
- * How a refusal names a token: `'written'`, and where the type's form changed it, the value it was
- * read as -- `'PUT' (read as 'put' under NFKC_CASEFOLD)` (§5.5). The facets judge the value, so the
- * message states it; the written spelling leads because it is the text a reader has to find in the
- * document.
- */
-export function describeToken(written: string, value: string, form: Normalization): string {
-  return written === value ? `'${written}'` : `'${written}' (read as '${value}' under ${form})`;
+  return nfc(mapped);
 }

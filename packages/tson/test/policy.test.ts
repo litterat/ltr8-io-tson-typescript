@@ -12,7 +12,7 @@ import {
   withRestrictionLevel,
   withSkeletonDistinctness,
 } from '../src/core/policy.js';
-import { scriptNamed } from '../src/unicode/script.js';
+import { scriptNamed } from '../src/unicode/index.js';
 
 // [TSON-DATA] §8.2's name-hygiene policy value type. Mixed-script/confusable examples are built
 // from code points rather than typed literals, matching `unicode/skeleton.test.ts`/

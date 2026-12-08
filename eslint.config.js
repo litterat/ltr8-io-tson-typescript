@@ -139,10 +139,53 @@ export default defineConfig(
     },
   },
   {
-    // One module names the I-Regexp library and what TSON calls its parts, and is what
-    // `./regex` publishes.
+    // Two libraries, each with one door. One module names the I-Regexp library and what TSON
+    // calls its parts, and is what `./regex` publishes. The identifier code of `unicode/` is a
+    // library with a surface of its own, `unicode/index.ts`, and nothing outside it reaches a
+    // file behind that.
     files: ['packages/tson/src/**'],
-    ignores: ['packages/tson/src/pattern/**'],
+    ignores: ['packages/tson/src/pattern/**', 'packages/tson/src/unicode/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ltr8/iregex',
+              message:
+                'Only pattern/ may import @ltr8/iregex: it is the one door to the library, and what ./regex publishes.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/unicode/*', '!**/unicode/index.js'],
+              message:
+                'Import the identifier code through unicode/index.js: it is the surface of a library, and the files behind it are its own.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/tson/src/pattern/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/unicode/*', '!**/unicode/index.js'],
+              message:
+                'Import the identifier code through unicode/index.js: it is the surface of a library, and the files behind it are its own.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/tson/src/unicode/**'],
     rules: {
       'no-restricted-imports': [
         'error',

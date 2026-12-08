@@ -1,4 +1,4 @@
-import { unicodeRuntime, type Unicode } from '../unicode/version.js';
+import { type Unicode, unicodeRuntime } from '../unicode/index.js';
 
 /**
  * The Unicode version this processor judges a name by ([TSON-DATA] §8.2): the version of

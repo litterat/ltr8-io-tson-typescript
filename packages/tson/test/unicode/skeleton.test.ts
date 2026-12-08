@@ -3,9 +3,8 @@ import { unicodeOf } from '../../src/unicode/version.js';
 
 const { firstCollision: firstConfusableCollision, skeleton } = unicodeOf('16.0');
 
-// UTS #39 §4's skeleton() and [TSON-DATA] §8.2 mechanism 1: two names are confusable exactly
-// when their skeletons are equal, and the mechanism refuses a colliding *pair* within one named
-// scope, never a lone name. Pairs below are built from code points rather than typed literals —
+// UTS #39 §4's skeleton(): two names are confusable exactly when their skeletons are equal, and
+// what is refused is a colliding *pair* within one scope, never a lone name. Pairs below are built from code points rather than typed literals —
 // the whole point of a confusable is that the two spellings are indistinguishable in an editor,
 // so a literal would be unreviewable and one careless normalisation away from testing nothing.
 
@@ -22,7 +21,7 @@ function distinct(a: string, b: string): void {
 }
 
 describe('skeleton (UTS #39 §4)', () => {
-  it('makes the Cyrillic homograph from §9.4 confusable with its Latin spelling', () => {
+  it('makes the Cyrillic homograph confusable with its Latin spelling', () => {
     confusable('admin', cp(0x0430) + 'dmin'); // Cyrillic а (U+0430)
     confusable('data', 'd' + cp(0x0430) + 'ta');
   });
@@ -31,14 +30,14 @@ describe('skeleton (UTS #39 §4)', () => {
     confusable('aec', cp(0x0430, 0x0435, 0x0441));
   });
 
-  it('catches the classic pairs §8.2 names: l/I, O/0, rn/m, Greek upsilon/u', () => {
+  it('catches the classic pairs: l/I, O/0, rn/m, Greek upsilon/u', () => {
     confusable('user', cp(0x03c5) + 'ser');
     confusable('l', 'I');
     confusable('O', '0');
     confusable('rn', 'm');
   });
 
-  it('catches the pure-ASCII false positive §8.2 names: comer/corner, through m -> rn', () => {
+  it('catches a pair of pure ASCII: comer/corner, through m -> rn', () => {
     confusable('comer', 'corner');
   });
 
@@ -79,7 +78,7 @@ describe('skeleton (UTS #39 §4)', () => {
   });
 });
 
-describe('firstConfusableCollision (§8.2 mechanism 1, over a scope)', () => {
+describe('the first collision of a scope', () => {
   it('finds the colliding pair, first occurrence named first', () => {
     const cyrA = cp(0x0430);
     const collision = firstConfusableCollision(['admin', cyrA + 'dmin']);
@@ -87,8 +86,8 @@ describe('firstConfusableCollision (§8.2 mechanism 1, over a scope)', () => {
   });
 
   it('never fires on a lone name', () => {
-    // §8.2's precision: a relation over a set fires only on a pair, so a schema that declares
-    // this name alongside unrelated ones is unaffected.
+    // A relation over a set fires only on a pair, so a name declared alongside unrelated ones
+    // is unaffected.
     const name = 'id_' + cp(0x043f) + '_url_' + cp(0x0430);
     expect(firstConfusableCollision([name])).toBeUndefined();
   });
@@ -107,7 +106,7 @@ describe('firstConfusableCollision (§8.2 mechanism 1, over a scope)', () => {
   it('is silent about scope membership itself — the caller decides what one scope is', () => {
     // firstConfusableCollision only ever sees the names it is handed; a choice's variants are
     // references into the declared-name scope, not a scope of their own — that distinction is
-    // the caller's to make (see [TSON-SCHEMA] §11.4), not this module's.
+    // the caller's to make, not this module's.
     const cyrA = cp(0x0430);
     const declaredNames = ['admin', cyrA + 'dmin', 'either'];
     const collision = firstConfusableCollision(declaredNames);

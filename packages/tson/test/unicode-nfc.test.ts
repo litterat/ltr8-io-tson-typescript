@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isNfc, isUnquotedTokenNfc } from '../src/unicode/nfc.js';
+import { isNfc } from '../src/unicode/index.js';
+import { isUnquotedTokenNfc } from '../src/lexer/tokenNfc.js';
 
 // §7.2.1: "Unquoted tokens MUST be in Unicode Normalization Form C (NFC) in the source text: an
 // unquoted token that is not NFC-normalized is a lexer error."

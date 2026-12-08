@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { NAME_PROFILE, profileSeparates } from '../src/core/identifier.js';
 import {
-  NAME_PROFILE,
   identifierProfileOf,
   identifierViolation,
   profileIncoherence as incoherence,
-  profileSeparates,
+  unicodeOf,
   type IdentifierProfile,
-} from '../../src/unicode/identifier-profile.js';
-import { unicodeOf } from '../../src/unicode/version.js';
+} from '../src/unicode/index.js';
 
 const UNICODE = unicodeOf('16.0');
 const createConfusableScope = UNICODE.confusableScope;

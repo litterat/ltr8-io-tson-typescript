@@ -83,7 +83,7 @@ import { directMembers, type Member } from '../link/recordExtension.js';
 import { selfNames, terminal } from '../link/aliasChain.js';
 import { metaFormOfLexer } from './tokenForms.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import { applyNormalization } from '../unicode/normalization.js';
+import { normalize } from '../unicode/index.js';
 
 const PRODUCT_KINDS: ReadonlySet<string> = new Set([
   'record',
@@ -342,7 +342,7 @@ function buildMemberDispatchReader(
   // A document's names are matched in the base's name type's form, so a family's selector is found
   // however its name is cased under a folding type (§5.2); the tokens are keyed by declared spelling.
   const discriminatorByKey = new Map(
-    discriminators.map((d) => [applyNormalization(fieldNameForm, d), d] as const),
+    discriminators.map((d) => [normalize(fieldNameForm, d), d] as const),
   );
   const members = directMembers(name, entries);
   // §5.2: "a decoder parses them with the one set of types it knows before dispatch" -- every
@@ -414,9 +414,7 @@ function buildMemberDispatchReader(
               `'${fieldNameEvent.kind}'`,
           );
         }
-        const discriminator = discriminatorByKey.get(
-          applyNormalization(fieldNameForm, fieldNameEvent.name),
-        );
+        const discriminator = discriminatorByKey.get(normalize(fieldNameForm, fieldNameEvent.name));
         if (discriminator !== undefined && !tokens.has(discriminator)) {
           // A discriminator's own leading `annotation* type-ref?` (§2.3-§2.4) is skipped before
           // looking for its plain token -- a self-annotation or a redundant `!type` on the

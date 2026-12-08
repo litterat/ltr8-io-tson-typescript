@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isNfc, toNfc } from '../../src/unicode/nfc.js';
+import { isNfc, nfc } from '../../src/unicode/nfc.js';
 import {
-  applyNormalization,
-  holdsNormalization,
+  normalize,
+  isNormalized,
   nfd,
   nfkc,
   nfkcCasefold,
@@ -34,27 +34,27 @@ const FI = cp(0xfb01);
 
 describe('ASCII case folding', () => {
   it('lowercases the ASCII letters', () => {
-    expect(applyNormalization('ASCII_CASEFOLD', 'Content-Type')).toBe('content-type');
-    expect(applyNormalization('ASCII_CASEFOLD', `CAF${cp(0xc9)}`)).toBe(`caf${cp(0xc9)}`);
+    expect(normalize('ASCII_CASEFOLD', 'Content-Type')).toBe('content-type');
+    expect(normalize('ASCII_CASEFOLD', `CAF${cp(0xc9)}`)).toBe(`caf${cp(0xc9)}`);
   });
 
   it('tells folded text from text that is not', () => {
-    expect(holdsNormalization('ASCII_CASEFOLD', 'idempotency-key')).toBe(true);
-    expect(holdsNormalization('ASCII_CASEFOLD', 'Idempotency-Key')).toBe(false);
+    expect(isNormalized('ASCII_CASEFOLD', 'idempotency-key')).toBe(true);
+    expect(isNormalized('ASCII_CASEFOLD', 'Idempotency-Key')).toBe(false);
   });
 
   it('leaves compatibility characters alone', () => {
     const fullWidthC = `${cp(0xff23)}ontent`;
-    expect(applyNormalization('ASCII_CASEFOLD', fullWidthC)).toBe(fullWidthC);
+    expect(normalize('ASCII_CASEFOLD', fullWidthC)).toBe(fullWidthC);
     const kelvin = `${cp(0x212a)}eep`;
-    expect(applyNormalization('ASCII_CASEFOLD', kelvin)).toBe(kelvin);
+    expect(normalize('ASCII_CASEFOLD', kelvin)).toBe(kelvin);
     const longS = `pre${cp(0x17f)}ent`;
-    expect(applyNormalization('ASCII_CASEFOLD', longS)).toBe(longS);
-    expect(applyNormalization('ASCII_CASEFOLD', `AB${cp(0xad)}C`)).toBe(`ab${cp(0xad)}c`);
+    expect(normalize('ASCII_CASEFOLD', longS)).toBe(longS);
+    expect(normalize('ASCII_CASEFOLD', `AB${cp(0xad)}C`)).toBe(`ab${cp(0xad)}c`);
   });
 
   it('does not normalize', () => {
-    expect(applyNormalization('ASCII_CASEFOLD', `E${ACUTE}`)).toBe(`e${ACUTE}`);
+    expect(normalize('ASCII_CASEFOLD', `E${ACUTE}`)).toBe(`e${ACUTE}`);
   });
 });
 
@@ -62,17 +62,17 @@ describe('the decomposed forms', () => {
   it('split what the composed forms join', () => {
     const composed = `caf${E_ACUTE}`;
     const decomposed = `cafe${ACUTE}`;
-    expect(applyNormalization('NFD', composed)).toBe(decomposed);
-    expect(applyNormalization('NFKD', composed)).toBe(decomposed);
-    expect(applyNormalization('NFC', decomposed)).toBe(composed);
-    expect(applyNormalization('NFD', FI)).toBe(FI);
-    expect(applyNormalization('NFKD', FI)).toBe('fi');
-    expect(applyNormalization('NFKD', `${cp(0xff45)}${ACUTE}`)).toBe(`e${ACUTE}`);
-    expect(holdsNormalization('NFD', decomposed)).toBe(true);
-    expect(holdsNormalization('NFD', composed)).toBe(false);
-    expect(holdsNormalization('NFKD', decomposed)).toBe(true);
-    expect(holdsNormalization('NFKD', FI)).toBe(false);
-    expect(holdsNormalization('NFD', FI)).toBe(true);
+    expect(normalize('NFD', composed)).toBe(decomposed);
+    expect(normalize('NFKD', composed)).toBe(decomposed);
+    expect(normalize('NFC', decomposed)).toBe(composed);
+    expect(normalize('NFD', FI)).toBe(FI);
+    expect(normalize('NFKD', FI)).toBe('fi');
+    expect(normalize('NFKD', `${cp(0xff45)}${ACUTE}`)).toBe(`e${ACUTE}`);
+    expect(isNormalized('NFD', decomposed)).toBe(true);
+    expect(isNormalized('NFD', composed)).toBe(false);
+    expect(isNormalized('NFKD', decomposed)).toBe(true);
+    expect(isNormalized('NFKD', FI)).toBe(false);
+    expect(isNormalized('NFD', FI)).toBe(true);
   });
 
   it('are the functions of the same name', () => {
@@ -86,14 +86,14 @@ describe('the decomposed forms', () => {
 describe('every form', () => {
   it('leaves text already in it as it is', () => {
     for (const form of FORMS) {
-      const text = applyNormalization(form, `Caf${E_ACUTE} ${FI}le`);
-      expect(holdsNormalization(form, text), form).toBe(true);
-      expect(applyNormalization(form, text), form).toBe(text);
+      const text = normalize(form, `Caf${E_ACUTE} ${FI}le`);
+      expect(isNormalized(form, text), form).toBe(true);
+      expect(normalize(form, text), form).toBe(text);
     }
   });
 
   it('is a function over text', () => {
-    const fold = (text: string): string => applyNormalization('NFKC_CASEFOLD', text);
+    const fold = (text: string): string => normalize('NFKC_CASEFOLD', text);
     expect([`Stra${cp(0xdf)}e`, `${FI}le`].map(fold)).toEqual(['strasse', 'file']);
   });
 });
@@ -103,13 +103,13 @@ describe('NFC', () => {
     expect(isNfc(cp(0x3b1, 0x3b2, 0x3b3))).toBe(true);
     expect(isNfc(`cafe${ACUTE}`)).toBe(false);
     expect(isNfc('')).toBe(true);
-    expect(holdsNormalization('NFC', `cafe${ACUTE}`)).toBe(false);
+    expect(isNormalized('NFC', `cafe${ACUTE}`)).toBe(false);
   });
 
   it('composes a decomposed name, and leaves a composed one', () => {
-    expect(toNfc(`cafe${ACUTE}`)).toBe(`caf${E_ACUTE}`);
-    expect(toNfc(`caf${E_ACUTE}_total`)).toBe(`caf${E_ACUTE}_total`);
-    expect(toNfc(cp(0x3b1, 0x3b2, 0x3b3))).toBe(cp(0x3b1, 0x3b2, 0x3b3));
+    expect(nfc(`cafe${ACUTE}`)).toBe(`caf${E_ACUTE}`);
+    expect(nfc(`caf${E_ACUTE}_total`)).toBe(`caf${E_ACUTE}_total`);
+    expect(nfc(cp(0x3b1, 0x3b2, 0x3b3))).toBe(cp(0x3b1, 0x3b2, 0x3b3));
   });
 
   it('holds of every character and pair below the combining marks', () => {
@@ -140,7 +140,7 @@ describe('toNFKC_Casefold', () => {
     expect(nfkcCasefold('idempotency-key')).toBe('idempotency-key');
     const folded = `caf${E_ACUTE}_${cp(0x3b1, 0x3b2)}`;
     expect(nfkcCasefold(folded)).toBe(folded);
-    expect(applyNormalization('NFKC_CASEFOLD', folded)).toBe(folded);
+    expect(normalize('NFKC_CASEFOLD', folded)).toBe(folded);
   });
 
   it('folds compatibility characters to their ASCII forms', () => {
@@ -184,7 +184,7 @@ describe('toNFKC_Casefold', () => {
   });
 
   it('tells folded text from text that is not', () => {
-    expect(holdsNormalization('NFKC_CASEFOLD', 'strasse')).toBe(true);
-    expect(holdsNormalization('NFKC_CASEFOLD', `Stra${cp(0xdf)}e`)).toBe(false);
+    expect(isNormalized('NFKC_CASEFOLD', 'strasse')).toBe(true);
+    expect(isNormalized('NFKC_CASEFOLD', `Stra${cp(0xdf)}e`)).toBe(false);
   });
 });

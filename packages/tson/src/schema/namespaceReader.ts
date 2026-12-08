@@ -52,7 +52,8 @@ import { parseReference } from '../atom/referenceGrammar.js';
 import { terminal, type EntryLookup } from '../link/aliasChain.js';
 import { referenceIn, writtenWithoutItsSibling } from '../link/dependentFields.js';
 import { lexerFormOfMeta, metaFormOfLexer } from '../compiler/tokenForms.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
+import { identifierProfileOf, normalize } from '../unicode/index.js';
+import { isIdentifierText } from '../core/identifier.js';
 import {
   fieldOmission,
   groupRefusals,
@@ -87,8 +88,6 @@ import {
 import { isNamespaceType, namespaceMapOf } from './meta/namespaces.js';
 import type { IdentifierType } from './meta/atoms-text.js';
 import { TsonNameHygieneRefusedError } from '../core/errors.js';
-import { identifierProfileOf } from '../unicode/identifier-profile.js';
-import { applyNormalization } from '../unicode/normalization.js';
 import {
   DEFAULT_IDENTIFIER_POLICY,
   judgeName,
@@ -270,7 +269,7 @@ class ValueBodyReader {
     family: IdentifierType,
     path: readonly string[],
   ): void {
-    const values = names.map((name) => applyNormalization(family.normalization, name));
+    const values = names.map((name) => normalize(family.normalization, name));
     const where = path.length === 0 ? 'a namespace value' : `'${path.join('.')}'`;
     const refuse = (refusal: NameHygieneRefusal): never => {
       throw new TsonNameHygieneRefusedError(

@@ -12,10 +12,10 @@ import {
 } from '../../src/unicode/identifier-profile.js';
 import { joinerPermitted, joiningType } from '../../src/unicode/joining-controls.js';
 import { isVirama } from '../../src/unicode/joining-tables.js';
-import { toNfc } from '../../src/unicode/nfc.js';
+import { nfc } from '../../src/unicode/nfc.js';
 import {
-  applyNormalization,
-  holdsNormalization,
+  normalize,
+  isNormalized,
   nfkc,
   nfkcCasefold,
   type Normalization,
@@ -119,7 +119,7 @@ describe('a number that is no code point', () => {
 
 describe('empty text', () => {
   it('has an answer', () => {
-    expect(toNfc('')).toBe('');
+    expect(nfc('')).toBe('');
     expect(nfkc('')).toBe('');
     expect(nfkcCasefold('')).toBe('');
     expect(UNICODE.skeleton('')).toBe('');
@@ -137,8 +137,8 @@ describe('empty text', () => {
       PROFILE,
     );
     for (const form of FORMS) {
-      expect(applyNormalization(form, ''), form).toBe('');
-      expect(holdsNormalization(form, ''), form).toBe(true);
+      expect(normalize(form, ''), form).toBe('');
+      expect(isNormalized(form, ''), form).toBe(true);
     }
     for (const level of RESTRICTION_LEVELS) {
       expect(UNICODE.admits(level, ''), level).toBe(true);

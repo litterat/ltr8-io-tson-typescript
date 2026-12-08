@@ -21,8 +21,8 @@
 import { TsonAtomParseError } from '../../core/errors.js';
 import type { IdentifierType } from '../../schema/meta/atoms-text.js';
 import { identifierMessage } from '../../core/identifierMessage.js';
-import { identifierProfileOf, identifierViolation } from '../../unicode/identifier-profile.js';
-import { applyNormalization, describeToken } from '../../unicode/normalization.js';
+import { identifierProfileOf, identifierViolation, normalize } from '../../unicode/index.js';
+import { describeToken } from '../describeToken.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { createTextFacets } from './text.js';
 
@@ -40,7 +40,7 @@ export function createIdentifierParser(
 
   return {
     read(token: AtomToken): string {
-      const value = applyNormalization(form, token.text);
+      const value = normalize(form, token.text);
       const found = identifierViolation(profile, value);
       const violation = found === undefined ? undefined : identifierMessage(value, found);
       if (violation !== undefined) {

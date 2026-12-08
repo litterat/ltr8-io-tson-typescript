@@ -41,7 +41,8 @@
 import { TsonAtomValidationError } from '../../core/errors.js';
 import type { TextType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { applyNormalization, describeToken, nfcFloor } from '../../unicode/normalization.js';
+import { nfc, normalize } from '../../unicode/index.js';
+import { describeToken } from '../describeToken.js';
 import { parseRegex } from '../../pattern/index.js';
 
 /**
@@ -55,7 +56,7 @@ export function createTextParser(typeRef: string, constraints: TextType): AtomTy
   const facets = createTextFacets(typeRef, constraints);
 
   function read(token: AtomToken): string {
-    const value = applyNormalization(form, token.text);
+    const value = normalize(form, token.text);
     facets(value, describeToken(token.text, value, form));
     return value;
   }
@@ -141,10 +142,10 @@ export function createMembershipCheck(
   form: TextType['normalization'] = 'NONE',
 ): ((text: string, subject?: string) => void) | undefined {
   if (members === undefined) return undefined;
-  const values = new Set(members.map((member) => nfcFloor(applyNormalization(form, member))));
+  const values = new Set(members.map((member) => nfc(normalize(form, member))));
   const membership = `one of (${members.join(', ')})`;
   return (text: string, subject = `'${text}'`): void => {
-    if (!values.has(nfcFloor(text))) {
+    if (!values.has(nfc(text))) {
       throw new TsonAtomValidationError(
         typeRef,
         `${subject} is not a member of '${typeRef}' -- expected ${membership}`,

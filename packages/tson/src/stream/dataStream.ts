@@ -64,8 +64,8 @@ import { isQualifiedName } from '../atom/referenceGrammar.js';
 import type { ByteInput, Task } from '../io/bytes.js';
 import { createLexer, currentToken, type Lexer } from '../lexer/lexer.js';
 import { adjacentTo, type Token, type TokenType } from '../lexer/token.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
+import { isIdentifierText } from '../core/identifier.js';
 import { isSchemaTag, type DocumentStart, type EventSource, type TsonEvent } from './event.js';
 
 /**
@@ -624,7 +624,7 @@ function fieldNameText(token: Token, construct: string): string {
   if (!isFieldNameTokenType(token.type)) {
     throw mismatch(construct, token);
   }
-  return toNfc(token.text);
+  return nfc(token.text);
 }
 
 /** `field-name = unquoted-token / single-line-token` (§2.5, §7.4). */

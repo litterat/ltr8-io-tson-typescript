@@ -3,80 +3,67 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hostProperty } from '../../src/unicode/host.js';
 import {
-  applyNormalization,
-  asciiLowercase,
-  describeToken,
-  holdsNormalization,
+  normalize,
+  asciiCasefold,
+  isNormalized,
   nfkcCasefold,
   nfkcCasefoldOf,
 } from '../../src/unicode/normalization.js';
 
-// [TSON-SCHEMA] §5.5: a text value is its token's text put into the type's `normalization` form.
+// A text value is its text put into a normalization form.
 // Built from code points where a literal would be unreviewable.
 
 const KELVIN = 'K';
 const FULL_WIDTH_C = 'Ｃ';
 const SOFT_HYPHEN = '­';
 
-describe('applyNormalization -- the five forms (§5.5)', () => {
+describe('normalize -- the composed forms and the folds', () => {
   it('NONE keeps the text as written', () => {
-    expect(applyNormalization('NONE', 'Café')).toBe('Café');
+    expect(normalize('NONE', 'Café')).toBe('Café');
   });
 
   it('NFC puts the text into Normalization Form C', () => {
-    expect(applyNormalization('NFC', 'café')).toBe('café');
+    expect(normalize('NFC', 'café')).toBe('café');
   });
 
   it('NFKC folds compatibility variants to their ordinary forms, then composes', () => {
-    expect(applyNormalization('NFKC', 'ﬁ')).toBe('fi');
-    expect(applyNormalization('NFKC', FULL_WIDTH_C)).toBe('C');
+    expect(normalize('NFKC', 'ﬁ')).toBe('fi');
+    expect(normalize('NFKC', FULL_WIDTH_C)).toBe('C');
     // A decomposed compatibility character is composed in the same step.
-    expect(applyNormalization('NFKC', 'é①')).toBe('é1');
+    expect(normalize('NFKC', 'é①')).toBe('é1');
   });
 
   it('NFKC_CASEFOLD is NFKC, a full case fold, and the default ignorables removed', () => {
-    expect(applyNormalization('NFKC_CASEFOLD', 'Content-Type')).toBe('content-type');
-    expect(applyNormalization('NFKC_CASEFOLD', `${FULL_WIDTH_C}ontent-Type`)).toBe('content-type');
-    expect(applyNormalization('NFKC_CASEFOLD', `${KELVIN}eep-Alive`)).toBe('keep-alive');
-    expect(applyNormalization('NFKC_CASEFOLD', 'Straße')).toBe('strasse');
-    expect(applyNormalization('NFKC_CASEFOLD', `a${SOFT_HYPHEN}b`)).toBe('ab');
+    expect(normalize('NFKC_CASEFOLD', 'Content-Type')).toBe('content-type');
+    expect(normalize('NFKC_CASEFOLD', `${FULL_WIDTH_C}ontent-Type`)).toBe('content-type');
+    expect(normalize('NFKC_CASEFOLD', `${KELVIN}eep-Alive`)).toBe('keep-alive');
+    expect(normalize('NFKC_CASEFOLD', 'Straße')).toBe('strasse');
+    expect(normalize('NFKC_CASEFOLD', `a${SOFT_HYPHEN}b`)).toBe('ab');
     // U+0130 folds to `i` plus a combining dot, which NFC leaves decomposed.
-    expect(applyNormalization('NFKC_CASEFOLD', 'İ')).toBe('i̇');
+    expect(normalize('NFKC_CASEFOLD', 'İ')).toBe('i̇');
   });
 
-  it('ASCII_CASEFOLD maps A-Z and nothing else (§5.5)', () => {
-    expect(applyNormalization('ASCII_CASEFOLD', 'Content-Type')).toBe('content-type');
+  it('ASCII_CASEFOLD maps A-Z and nothing else', () => {
+    expect(normalize('ASCII_CASEFOLD', 'Content-Type')).toBe('content-type');
     // No Unicode normalization runs: a full-width or Kelvin-sign spelling stays distinct.
-    expect(applyNormalization('ASCII_CASEFOLD', `${FULL_WIDTH_C}ontent-Type`)).toBe(
+    expect(normalize('ASCII_CASEFOLD', `${FULL_WIDTH_C}ontent-Type`)).toBe(
       `${FULL_WIDTH_C}ontent-type`,
     );
-    expect(applyNormalization('ASCII_CASEFOLD', `${KELVIN}eep-Alive`)).toBe(`${KELVIN}eep-alive`);
-    expect(asciiLowercase('ÀB')).toBe('Àb');
+    expect(normalize('ASCII_CASEFOLD', `${KELVIN}eep-Alive`)).toBe(`${KELVIN}eep-alive`);
+    expect(asciiCasefold('ÀB')).toBe('Àb');
   });
 
   it('returns the same string when it already is in the form', () => {
     for (const form of ['NONE', 'NFC', 'NFKC', 'NFKC_CASEFOLD', 'ASCII_CASEFOLD'] as const) {
-      expect(holdsNormalization(form, 'abc-123')).toBe(true);
+      expect(isNormalized(form, 'abc-123')).toBe(true);
     }
-    expect(holdsNormalization('NFKC_CASEFOLD', 'Abc')).toBe(false);
-    expect(holdsNormalization('ASCII_CASEFOLD', 'abc')).toBe(true);
+    expect(isNormalized('NFKC_CASEFOLD', 'Abc')).toBe(false);
+    expect(isNormalized('ASCII_CASEFOLD', 'abc')).toBe(true);
   });
 
   it('judges a supplementary character as one code point, not two UTF-16 units', () => {
     // U+1D400 MATHEMATICAL BOLD CAPITAL A -> `a`
     expect(nfkcCasefold('\u{1d400}b')).toBe('ab');
-  });
-});
-
-describe('describeToken -- how a refusal names a token (§5.5)', () => {
-  it('names the written spelling alone when the form did not change it', () => {
-    expect(describeToken('put', 'put', 'NFKC_CASEFOLD')).toBe("'put'");
-  });
-
-  it('names the written spelling and then the value it was read as when the form changed it', () => {
-    expect(describeToken('PUT', 'put', 'NFKC_CASEFOLD')).toBe(
-      "'PUT' (read as 'put' under NFKC_CASEFOLD)",
-    );
   });
 });
 

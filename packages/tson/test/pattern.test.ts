@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIRegex as parseWithHost } from '@ltr8/iregex';
 import { IRegexSyntaxError, parseRegex } from '../src/pattern/index.js';
-import { hostProperty } from '../src/unicode/host.js';
 
 /**
  * `pattern/`: `@ltr8/iregex` as TSON reads a pattern with it, its `\\p{..}` judged by the host's
@@ -11,6 +10,10 @@ describe("TSON's reading of an I-Regexp pattern", () => {
   it("judges a category by the host's character data", () => {
     // Code points one Unicode version assigns and another does not. Whichever the host holds,
     // a pattern answers as the host does.
+    const hostProperty = (property: string): ((codePoint: number) => boolean) => {
+      const one = new RegExp(`^\\p{${property}}$`, 'u');
+      return (codePoint) => one.test(String.fromCodePoint(codePoint));
+    };
     const unassigned = hostProperty('Cn');
     const letter = hostProperty('L');
     for (const codePoint of [0x20c1, 0x088f, 0x10940, 0x1e6c0, 0x16ea0, 0x2b73a, 0x0378, 0x61]) {

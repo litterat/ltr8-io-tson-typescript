@@ -25,7 +25,7 @@ import { defaultAtomEncoder } from '../write/bindingWriter.js';
 import type { AtomEncoder } from '../bind/encode.js';
 import type { CoreValue, DataValue } from '../ast/value.js';
 import type { Value } from '../tree/nodes.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
+import { isIdentifierText } from '../core/identifier.js';
 import { isQualifiedName } from '../atom/referenceGrammar.js';
 import type {
   Annotation,

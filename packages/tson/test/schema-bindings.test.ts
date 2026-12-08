@@ -135,11 +135,11 @@ import type {
   MacType,
 } from '../src/schema/meta/atoms-network.js';
 import type { SourcePosition } from '../src/schema/meta/position.js';
-import type {
-  IdentifierBase as UnicodeIdentifierBase,
-  IdentifierProfileDeclaration,
-} from '../src/unicode/identifier-profile.js';
-import type { Normalization as UnicodeNormalization } from '../src/unicode/normalization.js';
+import {
+  type IdentifierBase as UnicodeIdentifierBase,
+  type IdentifierProfileDeclaration,
+  type Normalization as UnicodeNormalization,
+} from '../src/unicode/index.js';
 import type { PlainDateTime, PlainTime } from '../src/value/types.js';
 
 /**

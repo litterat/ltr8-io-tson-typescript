@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isNd, isXidContinue, isXidStart } from '../src/unicode/xid.js';
-import { isNfc } from '../src/unicode/nfc.js';
+import { isNd, isNfc, isXidContinue, isXidStart } from '../../src/unicode/index.js';
 
 const MAX_CODE_POINT = 0x10ffff;
 
-/** Code points that are not scalar values; no well-formed document can contain one. */
+/** Code points that are not scalar values; no well-formed text holds one. */
 function isSurrogate(codePoint: number): boolean {
   return codePoint >= 0xd800 && codePoint <= 0xdfff;
 }
@@ -57,28 +56,24 @@ describe("the identifier properties, over the host's character data", () => {
     }
   });
 
-  it('rejects the dollar sign, as the reference implementation also does', () => {
-    // Not a divergence, despite being an obvious candidate for one: `$` is Sc, so real XID tables
-    // reject it AND `Character.isUnicodeIdentifierStart(0x24)` is false. Verified by running the
-    // JDK predicate directly rather than assuming.
+  it('rejects the dollar sign', () => {
+    // `$` is Sc, a currency symbol, and in no identifier property, though many languages admit
+    // it in their own names: a profile that wants it adds it.
     expect(isXidStart(0x24)).toBe(false);
     expect(isXidContinue(0x24)).toBe(false);
   });
 
-  it('rejects the identifier-ignorable characters the reference implementation admits', () => {
-    // This is where the two really diverge. Character.isUnicodeIdentifierPart returns true for
-    // every identifier-ignorable code point, so the Java accepts all of these inside an unquoted
-    // token. Real XID tables do not. U+FEFF is the case worth reporting upstream: §7.1 says a
-    // byte-order mark is not a character of the token at all.
+  it('rejects the identifier-ignorable characters a host identifier predicate admits', () => {
+    // A predicate such as Java's Character.isUnicodeIdentifierPart is true of every
+    // identifier-ignorable code point. The properties themselves hold none of these.
     for (const cp of [0x00ad, 0x2060, 0xfeff, 0x0000, 0x0008, 0x007f]) {
       expect(isXidStart(cp), `U+${cp.toString(16).toUpperCase()} start`).toBe(false);
       expect(isXidContinue(cp), `U+${cp.toString(16).toUpperCase()} continue`).toBe(false);
     }
   });
 
-  it('has ZWNJ and ZWJ in XID_Continue, which is why §7.1 must subtract them', () => {
-    // From Unicode 16 these are XID_Continue, so the unquoted-token profile cannot be built from
-    // the property alone. See unicode/token-profile.ts, which removes them.
+  it('has ZWNJ and ZWJ in XID_Continue, which is why a profile judges a joiner by its context', () => {
+    // The property admits both anywhere; UTS #39 §3.1.1.1 says where each has a shaping effect.
     expect(isXidContinue(0x200c)).toBe(true);
     expect(isXidContinue(0x200d)).toBe(true);
   });

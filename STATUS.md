@@ -595,7 +595,7 @@ s.tn --root person -` would read `data.tn`'s TSON text as JSON there. This port 
     text. `src/bind/**` is importable from `src/json/**` (`eslint.config.js`'s own zone comment),
     so nothing structural blocks adding one; it is simply unbuilt.
   - **§7.7 rule 2's contextual carve-out for a joining control does not reach JSON member names.**
-    For TSON text, `isIdentifierText` (`unicode/identifier-profile.ts`) enforces the rule ahead of
+    For TSON text, `isIdentifierText` (`core/identifier.ts`) enforces the rule ahead of
     name hygiene as a matter of form, so a joiner (ZWNJ/ZWJ) reaching hygiene has already been
     proven to sit in a permitted shaping context (a Persian compound, an Indic conjunct). A JSON
     member name has no such lexer to enforce it first, and `core/policy.ts`'s own hygiene scan

@@ -25,7 +25,7 @@ import type { IdentifierType, Normalization } from '../schema/meta/atoms-text.js
 import type { RecordBody } from '../schema/meta/bodies.js';
 import type { Top } from '../schema/meta/typedef.js';
 import { recordsInPlace } from '../schema/meta/typeInline.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
+import { isIdentifierText } from '../core/identifier.js';
 import {
   isIdentifierFamily,
   isKernelIdentifier,

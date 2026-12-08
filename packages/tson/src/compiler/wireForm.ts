@@ -24,7 +24,7 @@ import type { FieldGroup } from '../schema/meta/bodies.js';
 import { metaName } from '../schema/meta/kernel.js';
 import type { TypeRef } from '../schema/meta/typedef.js';
 import { referenceToWire } from '../schema/referenceAtoms.js';
-import { isIdentifierText } from '../unicode/identifier-profile.js';
+import { isIdentifierText } from '../core/identifier.js';
 
 // ── The vocabulary's own member names ────────────────────────────────────────────────────────
 

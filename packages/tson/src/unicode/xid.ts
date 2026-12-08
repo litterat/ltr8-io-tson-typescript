@@ -49,7 +49,7 @@ export function isXidContinue(codePoint: number): boolean {
 /**
  * Whether `codePoint` has the Unicode property `ID_Start`: `XID_Start` plus the few characters
  * whose NFKC form is not an identifier. The base an identifier profile draws from when it asks for
- * `ID` rather than `XID` ([TSON-SCHEMA] §5.5).
+ * `ID` rather than `XID`.
  */
 export function isIdStart(codePoint: number): boolean {
   return isAscii(codePoint) ? isAsciiLetter(codePoint) : idStart(codePoint);
@@ -65,9 +65,8 @@ export function isIdContinue(codePoint: number): boolean {
 /**
  * Whether `codePoint` is in general category `Nd`, decimal number.
  *
- * This is the Unicode category, not the ASCII digits: §7.5's unquoted-token profile admits any
- * `Nd` as an identifier start. The number grammar's digits are ASCII-only and are matched there
- * by code, not by this property.
+ * This is the Unicode category, not the ASCII digits: the digits of every script, which
+ * `XID_Continue` holds and `XID_Start` does not.
  */
 export function isNd(codePoint: number): boolean {
   return isAscii(codePoint) ? isAsciiDigit(codePoint) : decimalNumber(codePoint);

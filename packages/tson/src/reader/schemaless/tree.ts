@@ -82,8 +82,8 @@ import type {
 import type { AtomValue, MapEntry as TreeMapEntry, Value } from '../../tree/nodes.js';
 import { voidNode, arrayNode, atomNode, mapNode, recordNode } from '../../tree/nodes.js';
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
-import { toNfc } from '../../unicode/nfc.js';
-import { isIdentifierText } from '../../unicode/identifier-profile.js';
+import { nfc } from '../../unicode/index.js';
+import { isIdentifierText } from '../../core/identifier.js';
 import {
   DEFAULT_IDENTIFIER_POLICY,
   DEFAULT_TOKEN_POLICY,
@@ -582,7 +582,7 @@ function* readRecord(
     }
     // §2.5 settles identity on the NFC form of the decoded name, so the two spellings of one
     // character are one field however each was written, and the map is keyed on that form.
-    const fieldName = toNfc(fieldNameEvent.name);
+    const fieldName = nfc(fieldNameEvent.name);
     // A schema-bound document's names are its schema's to judge (`judgeFieldNames`).
     if (judgeNames && !isIdentifierText(fieldName)) {
       ctx
@@ -973,13 +973,13 @@ function keyIdentity(node: Value): unknown {
     case 'atom':
       // §2.6 asks for "the same NFC-normalized string after escape processing" for a scalar; a
       // decoded atom that is not text carries no spelling for normalization to reach.
-      return typeof node.value === 'string' ? toNfc(node.value) : node.value;
+      return typeof node.value === 'string' ? nfc(node.value) : node.value;
     case 'array':
       return node.elements.map(keyIdentity);
     case 'record': {
       const identity = new Map<string, unknown>();
       for (const [name, value] of node.fields) {
-        identity.set(toNfc(name), keyIdentity(value));
+        identity.set(nfc(name), keyIdentity(value));
       }
       return identity;
     }

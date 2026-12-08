@@ -1,7 +1,12 @@
 import { identifierMessage } from './identifierMessage.js';
 import { unicode } from './unicode.js';
-import { profileSeparates, type IdentifierProfile } from '../unicode/identifier-profile.js';
-import type { RestrictionLevel, ScriptCombination } from '../unicode/restriction-level.js';
+import {
+  type IdentifierProfile,
+  type RestrictionLevel,
+  type ScriptCombination,
+  type ScriptId,
+} from '../unicode/index.js';
+import { profileSeparates } from './identifier.js';
 import {
   DEFAULT_RESTRICTION_LEVEL,
   DEFAULT_RESTRICTION_UNIT,
@@ -9,7 +14,6 @@ import {
   satisfiesRestrictionLevel,
   type RestrictionUnit,
 } from './restrictionUnit.js';
-import type { ScriptId } from '../unicode/script.js';
 import { limitsPolicyOf, type LimitsPolicy } from './limits.js';
 
 /**

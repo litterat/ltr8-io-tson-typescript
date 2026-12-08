@@ -4,9 +4,12 @@ import {
   DEFAULT_RESTRICTION_UNIT,
   satisfiesRestrictionLevel as satisfies,
 } from '../src/core/restrictionUnit.js';
-import type { RestrictionLevel, ScriptCombination } from '../src/unicode/restriction-level.js';
-import { scriptNamed } from '../src/unicode/script.js';
-import { unicodeOf } from '../src/unicode/version.js';
+import {
+  type RestrictionLevel,
+  type ScriptCombination,
+  scriptNamed,
+  unicodeOf,
+} from '../src/unicode/index.js';
 
 // Judged by Unicode 16.0's rules whatever the host: 18.0 makes Latin with Han one writing system.
 const UNICODE = unicodeOf('16.0');

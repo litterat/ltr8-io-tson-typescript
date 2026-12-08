@@ -56,7 +56,7 @@ import {
   type ComparableTime,
   type DateFields,
 } from '../atom/temporal/rfc3339.js';
-import { toNfc } from '../unicode/nfc.js';
+import { nfc } from '../unicode/index.js';
 import { declaredOrder, sameMembers } from './orderedness.js';
 import type { Complex, PlainDateTime, PlainTime, Rational, TsonDecimal } from './types.js';
 
@@ -154,7 +154,7 @@ export function deepEqual(a: unknown, b: unknown): boolean {
     return typeof a === typeof b && a === b;
   }
   if (typeof a === 'string' && typeof b === 'string') {
-    return toNfc(a) === toNfc(b);
+    return nfc(a) === nfc(b);
   }
   if (typeof a === 'number' && typeof b === 'number') {
     // Reached only when `a !== b` already failed above, so two ordinary reals are correctly
@@ -330,7 +330,7 @@ export function identityKey(value: unknown): string {
   if (typeof value === 'boolean') return `b:${String(value)}`;
   if (typeof value === 'bigint') return `i:${value.toString()}`;
   if (typeof value === 'number') return `f:${Number.isNaN(value) ? 'nan' : value.toString()}`;
-  if (typeof value === 'string') return `s:${toNfc(value)}`;
+  if (typeof value === 'string') return `s:${nfc(value)}`;
   if (value instanceof Uint8Array) return `y:${bytesIdentityKey(value)}`;
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, unknown>;

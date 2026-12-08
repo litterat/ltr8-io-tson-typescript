@@ -87,14 +87,14 @@ import {
   renderBoundValue,
 } from './atomNarrowing.js';
 import {
-  codePointSet,
+  asciiCasefold,
   identifierProfileOf,
   identifierViolation,
+  nfc,
+  normalize,
   profileIncoherence,
-} from '../unicode/identifier-profile.js';
+} from '../unicode/index.js';
 import { identifierMessage } from '../core/identifierMessage.js';
-import { applyNormalization, asciiLowercase } from '../unicode/normalization.js';
-import { toNfc } from '../unicode/nfc.js';
 import { parseRegex } from '../pattern/index.js';
 import {
   checkNonNegative,
@@ -572,8 +572,8 @@ function effectiveMaxLength(t: TextConstraints): bigint | undefined {
  */
 function sameMembers(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;
-  const normalized = new Set(a.map(toNfc));
-  return b.every((value) => normalized.has(toNfc(value)));
+  const normalized = new Set(a.map(nfc));
+  return b.every((value) => normalized.has(nfc(value)));
 }
 
 /**
@@ -602,10 +602,13 @@ function checkFixed<T>(
   }
 }
 
+/** Whether `a` and `b` hold the same set of code points, an absent text holding none. */
 function sameCodePoints(a: string | undefined, b: string | undefined): boolean {
-  const left = codePointSet(a);
-  const right = codePointSet(b);
-  return left.length === right.length && left.every((codePoint, i) => codePoint === right[i]);
+  const left = new Set(a ?? '');
+  const right = new Set(b ?? '');
+  if (left.size !== right.size) return false;
+  for (const character of left) if (!right.has(character)) return false;
+  return true;
 }
 
 /**
@@ -679,7 +682,7 @@ function textUniqueMembers(members: readonly string[], form: Normalization = 'NO
   const seen = new Map<string, string>();
   for (const member of members) {
     // A member is a value of the type (§5.5): put into its form, compared in NFC.
-    const identity = toNfc(applyNormalization(form, member));
+    const identity = nfc(normalize(form, member));
     const earlier = seen.get(identity);
     if (earlier !== undefined) {
       out.push(
@@ -722,7 +725,7 @@ function textMemberCoherence(
   const maxLength = effectiveMaxLength(t);
   for (const written of t.members) {
     // Judged as the value it is, in the type's form (§5.5).
-    const member = applyNormalization(t.normalization, written);
+    const member = normalize(t.normalization, written);
     const codePoints = BigInt(Array.from(member).length);
     if (fixedLength !== undefined && codePoints !== fixedLength) {
       out.push(
@@ -791,7 +794,7 @@ function identifierCoherence(t: IdentifierType): string[] {
   const profile = identifierProfileOf(t);
   for (const problem of profileIncoherence(profile)) out.push(problem.message);
   for (const member of t.members ?? []) {
-    const value = applyNormalization(t.normalization, member);
+    const value = normalize(t.normalization, member);
     const found = identifierViolation(profile, value);
     const why = found === undefined ? undefined : identifierMessage(value, found);
     if (why !== undefined) out.push(`member '${member}' is not an identifier: ${why}`);
@@ -1373,7 +1376,7 @@ function mediaTypeNarrows(source: MediaTypeType, refined: MediaTypeType): string
   const out: string[] = [];
   checkOnlyWithdraws(out, 'allow_parameters', source.allowParameters, refined.allowParameters);
   const fold = (names: readonly string[] | undefined): readonly string[] =>
-    (names ?? []).map(asciiLowercase);
+    (names ?? []).map(asciiCasefold);
   checkSubset(out, 'types', fold(source.types), fold(refined.types));
   checkSubset(out, 'suffixes', fold(source.suffixes), fold(refined.suffixes));
   return out;
@@ -1389,8 +1392,8 @@ function uriNarrows(source: UriType | IriType, refined: UriType | IriType): stri
   checkSubset(
     out,
     'schemes',
-    (source.schemes ?? []).map(asciiLowercase),
-    (refined.schemes ?? []).map(asciiLowercase),
+    (source.schemes ?? []).map(asciiCasefold),
+    (refined.schemes ?? []).map(asciiCasefold),
   );
   checkOnlyWithdraws(out, 'allow_relative', source.allowRelative, refined.allowRelative);
   checkOnlyWithdraws(out, 'allow_fragment', source.allowFragment, refined.allowFragment);
