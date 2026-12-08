@@ -432,8 +432,9 @@ s.tn --root person -` would read `data.tn`'s TSON text as JSON there. This port 
 
 - [x] I-Regexp engine (RFC 9485) — linear-time, ReDoS-safe; a pattern is bounded where it is
       parsed (200,000 instructions, groups 1,000 deep), a refusal names the first code point of
-      the construct refused, and `\p{..}` is judged by a caller's source of general categories or
-      the checked-in tables
+      the construct refused, and `\p{..}` is judged by a caller's source of general categories.
+      The engine (`regex/`) carries no Unicode data and asks the host where none is passed;
+      `pattern/` passes the checked-in tables, and is the only door to it
 - [x] Binding layer — authored descriptors with inferred static types
 - [x] Front door — `parse`, `readTree`, `validate`, `write` (flat, tree-shakable), `createTson`
       as a config-bound registry over them (`src/facade/`, `src/config.ts`). A collecting read
@@ -836,5 +837,6 @@ record for 'base', found an array`) names the terminal regardless of how many al
       the other tables' recorded Unicode version by `check:unicode`
 - [x] UTS #39 tables — `Identifier_Status`, the confusables skeleton map, script data and the
       joining-control properties, generated into `src/unicode/` by `scripts/gen-uts39-tables.mjs`
-- [x] I-Regexp general categories — all 36 of RFC 9485's, generated into the `regex/` leaf
+- [x] General_Category tables — the 29 values a scalar value can have, generated into
+      `src/unicode/general-category.ts`
 - [x] Orchestration — `ORCHESTRATION.md` and the eight wave scripts under `.claude/workflows/`

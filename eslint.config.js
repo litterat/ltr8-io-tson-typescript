@@ -83,6 +83,12 @@ export default defineConfig(
                 'regex/ is a standalone RFC 9485 engine that names no TSON type; it must import nothing outside itself.',
             },
             {
+              target: './packages/tson/src/!(regex|pattern)/**',
+              from: './packages/tson/src/regex/**',
+              message:
+                'Only pattern/ may import regex/. The engine carries no Unicode data and asks the host for general categories where its caller passes none; pattern/ binds it to the checked-in tables, and a pattern read any other way would mean what the host says.',
+            },
+            {
               target: './packages/tson/src/tree/**',
               from: './packages/tson/src/!(tree|core|annotations|value)/**',
               message:

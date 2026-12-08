@@ -1,4 +1,9 @@
-import { isInCategory } from './categories.js';
+import {
+  type GeneralCategorySource,
+  type RegexCategory,
+  categoryBitOf,
+  categoryMask,
+} from './regexCategory.js';
 
 /**
  * An immutable set of Unicode code points as sorted, disjoint, merged inclusive intervals over
@@ -8,8 +13,8 @@ import { isInCategory } from './categories.js';
  *
  * Unlike the matcher's opaque `(codePoint: number) => boolean` predicates (`nfa.ts`), these can
  * be intersected and tested for emptiness — required to explore a product automaton over a
- * Unicode-sized alphabet without enumerating it. A `\p{...}` category is materialised once (a
- * scan of `categories.ts`'s tables) and cached.
+ * Unicode-sized alphabet without enumerating it. The categories of a source are materialised
+ * once, by asking it about every scalar value, and cached.
  *
  * A plain `readonly number[]` rather than a wrapper object: every operation is a pure function
  * over the flattened interval array, so there is nothing a class would hold that the array
@@ -114,35 +119,66 @@ export function intersectCodePointSets(a: CodePointSet, b: CodePointSet): CodePo
 
 // ── Category materialisation (cached) ─────────────────────────────────────
 
-const categoryCache = new Map<string, CodePointSet>();
-
-/**
- * The set of every code point in Unicode general category `name` — a full `[0, 0x10FFFF]` scan
- * against `categories.ts`'s tables the first time a given category is asked for, cached
- * thereafter. Only `disjoint.ts` calls this: the matcher tests category membership directly
- * (`isInCategory`) and never materialises the set of an entire category.
- */
-export function codePointSetOfCategory(name: string): CodePointSet {
-  const cached = categoryCache.get(name);
-  if (cached !== undefined) return cached;
-  const built = buildCategorySet(name);
-  categoryCache.set(name, built);
-  return built;
+/** By source: the set of each two-letter category by its bit, and of each name already asked for. */
+interface CategorySets {
+  readonly leaves: ReadonlyMap<number, CodePointSet>;
+  readonly named: Map<RegexCategory, CodePointSet>;
 }
 
-function buildCategorySet(name: string): CodePointSet {
-  const out: Interval[] = [];
-  let runStart = -1;
+const categoryCache = new WeakMap<GeneralCategorySource, CategorySets>();
+
+/**
+ * The set of every scalar value `generalCategory` puts in category `name`. The first call for a
+ * source asks it about every scalar value, once each, and the answers are kept for as long as
+ * the source is. Only `disjoint.ts` calls this: the matcher asks about the code points of its
+ * input and never materialises the set of an entire category.
+ *
+ * @throws RangeError if the source answers with a value that is not one of the 29 two-letter
+ *   general categories a scalar value can have.
+ */
+export function codePointSetOfCategory(
+  name: RegexCategory,
+  generalCategory: GeneralCategorySource,
+): CodePointSet {
+  let sets = categoryCache.get(generalCategory);
+  if (sets === undefined) {
+    sets = { leaves: buildLeafSets(generalCategory), named: new Map() };
+    categoryCache.set(generalCategory, sets);
+  }
+  let set = sets.named.get(name);
+  if (set === undefined) {
+    const mask = categoryMask(name);
+    set = EMPTY_CODE_POINT_SET;
+    for (const [bit, leaf] of sets.leaves) {
+      if ((mask & bit) !== 0) set = unionCodePointSets(set, leaf);
+    }
+    sets.named.set(name, set);
+  }
+  return set;
+}
+
+function buildLeafSets(generalCategory: GeneralCategorySource): Map<number, CodePointSet> {
+  const flat = new Map<number, number[]>();
+  let runStart = 0;
+  let runBit = 0;
+  const close = (end: number): void => {
+    if (runBit === 0) return;
+    let ranges = flat.get(runBit);
+    if (ranges === undefined) flat.set(runBit, (ranges = []));
+    ranges.push(runStart, end);
+  };
   for (let cp = 0; cp <= MAX_CODE_POINT; cp++) {
-    if (isInCategory(name, cp)) {
-      if (runStart < 0) runStart = cp;
-    } else if (runStart >= 0) {
-      out.push({ lo: runStart, hi: cp - 1 });
-      runStart = -1;
+    // A surrogate is in no category a pattern can name, and a source is never asked about one.
+    const bit = cp >= 0xd800 && cp <= 0xdfff ? 0 : categoryBitOf(cp, generalCategory);
+    if (bit !== runBit) {
+      close(cp - 1);
+      runStart = cp;
+      runBit = bit;
     }
   }
-  if (runStart >= 0) out.push({ lo: runStart, hi: MAX_CODE_POINT });
-  return fromIntervals(out);
+  close(MAX_CODE_POINT);
+  // Each list is already sorted, disjoint and non-adjacent: a run ends where the category changes.
+  return flat;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────

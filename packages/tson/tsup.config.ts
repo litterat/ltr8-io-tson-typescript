@@ -6,7 +6,7 @@ export default defineConfig([
       index: 'src/index.ts',
       bind: 'src/bind/index.ts',
       tree: 'src/tree/index.ts',
-      regex: 'src/regex/index.ts',
+      regex: 'src/pattern/index.ts',
       schema: 'src/schema/index.ts',
       write: 'src/write/index.ts',
       identity: 'src/identity/index.ts',

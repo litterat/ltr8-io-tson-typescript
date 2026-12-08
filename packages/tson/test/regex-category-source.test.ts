@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { generalCategory, parseRegex } from '../src/regex/index.js';
+import { hostGeneralCategory } from '../src/regex/hostCategories.js';
+import { parseRegex } from '../src/regex/index.js';
 import { REGEX_CATEGORIES } from '../src/regex/regexCategory.js';
 
 /**
- * A caller's source of general categories judges `\p{..}` in place of the checked-in tables; it is
- * asked only when a category escape is tested, and an answer that is no two-letter category a
+ * A caller's source of general categories judges `\p{..}` in place of the host; it is asked only
+ * when a category escape is tested, and an answer that is no two-letter category a
  * scalar value can have is refused by `matches`.
  */
 describe('an I-Regexp category source', () => {
-  it('judges in place of the tables', () => {
+  it('judges in place of the host', () => {
     const upper = parseRegex('\\p{Lu}+', () => 'Lu');
     expect(upper.matches('abc')).toBe(true);
     const digits = parseRegex('[\\p{N}x]', (cp) => (cp === 0x71 ? 'No' : 'Lo'));
@@ -21,7 +22,7 @@ describe('an I-Regexp category source', () => {
     let asked = 0;
     const regex = parseRegex('[a-z]+(\\p{Nd})?', (cp) => {
       asked++;
-      return generalCategory(cp);
+      return hostGeneralCategory(cp);
     });
     expect(asked).toBe(0);
     expect(regex.matches('abc')).toBe(true);

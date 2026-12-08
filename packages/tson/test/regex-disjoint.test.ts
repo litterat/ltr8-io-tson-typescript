@@ -46,6 +46,23 @@ describe('I-Regexp disjointness (product-NFA emptiness)', () => {
     expect(disjoint('\\p{L}\\p{Nd}*', '\\p{L}\\p{Nd}*')).toBe(false);
   });
 
+  it('judges the categories of both patterns by the source the first was parsed with', () => {
+    // A source that calls every letter a digit: `\p{Nd}` then holds 'a', and `\p{L}` nothing.
+    const digits = (cp: number): string => (cp === 0x61 ? 'Nd' : 'Cn');
+    expect(parseRegex('\\p{Nd}', digits).isDisjointFrom(parseRegex('a'))).toBe(false);
+    expect(parseRegex('\\p{Nd}').isDisjointFrom(parseRegex('a', digits))).toBe(true);
+    expect(parseRegex('[\\p{L}]', digits).isDisjointFrom(parseRegex('.'))).toBe(true);
+    expect(parseRegex('\\P{C}', digits).isDisjointFrom(parseRegex('[a-z]'))).toBe(false);
+    expect(parseRegex('\\P{C}', digits).isDisjointFrom(parseRegex('[b-z]'))).toBe(true);
+  });
+
+  it('refuses a source whose answer is no two-letter category of a scalar value', () => {
+    const regex = parseRegex('\\p{L}', () => 'Cs');
+    expect(() => regex.isDisjointFrom(parseRegex('a'))).toThrow(RangeError);
+    // A pattern naming no category asks nothing.
+    expect(parseRegex('a', () => 'Cs').isDisjointFrom(parseRegex('b'))).toBe(true);
+  });
+
   it('decides disjointness for the empty pattern correctly', () => {
     // "" matches only the empty string; anything that can also match "" is not disjoint from it.
     expect(disjoint('', 'a*')).toBe(false);

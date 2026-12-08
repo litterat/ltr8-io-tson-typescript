@@ -53,7 +53,7 @@ reach. Measured with esbuild against the published tarball — minified, then gz
 | `classifyDocument` — is this data or schema?                       | 69 KB    | **22 KB** |
 | `parse` — the parse tree, no schema                                | 80 KB    | **25 KB** |
 | `readTree` / `validate`, schemaless (base syntax + built-in types) | 89 KB    | **28 KB** |
-| `parseRegex` from `@ltr8/tson/regex`, standalone                   | 30 KB    | **13 KB** |
+| `parseRegex` from `@ltr8/tson/regex`, standalone                   | 30 KB    | **14 KB** |
 | `standardLibrary()` — compile a schema and validate against it     | 268 KB   | **80 KB** |
 | everything, every entry point                                      | 530 KB   | 160 KB    |
 

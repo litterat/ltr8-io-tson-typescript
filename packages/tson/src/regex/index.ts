@@ -1,10 +1,11 @@
 /**
  * A native RFC 9485 (I-Regexp) engine.
  *
- * Published as `@ltr8/tson/regex`. This subtree is a true leaf — it names no TSON type and
- * imports nothing outside itself, which an `import-x/no-restricted-paths` zone enforces. That
- * isolation is deliberate: I-Regexp is an external standard, and the engine could reasonably
- * become its own package.
+ * This subtree is a true leaf — it names no TSON type, carries no Unicode data and imports
+ * nothing outside itself, which an `import-x/no-restricted-paths` zone enforces. That isolation
+ * is deliberate: I-Regexp is an external standard, and the engine could reasonably become its own
+ * package. `pattern/` is the rest of the package's only door to it, and what `@ltr8/tson/regex`
+ * publishes.
  *
  * {@link parseRegex} validates a pattern against the RFC's grammar (`parse.ts`), rejecting
  * anything outside the interoperable subset — `\d`/`\w`/`\s`, character-class subtraction,
@@ -23,15 +24,12 @@
  * untrusted sources bounds the length of the input as well.
  *
  * **`\p{...}`/`\P{...}` is judged by a source of general categories**, a function from a code
- * point to its two-letter General_Category, and by `categories.ts`'s checked-in tables where a
- * caller passes none — never by a host regex engine, which accepts a Perl-derived superset and
- * drifts across JS engine versions. TSON pins RFC 9485 as a strict gate — "an implementation MUST
- * implement the pinned dialect as specified... and MUST document any divergence it cannot avoid"
- * ([TSON-SCHEMA] §9). The one divergence, inherited from the RFC itself: RFC 9485 pins no Unicode
- * version, so a category test here can disagree with another conforming implementation judging
- * by a different Unicode release, for a code point reassigned between the two versions.
+ * point to its two-letter General_Category. The engine carries no table of its own: where a
+ * caller passes no source the host's own Unicode data answers (`hostCategories.ts`), and a caller
+ * for whom two hosts must agree passes the table it means. RFC 9485 pins no Unicode version, so a
+ * category test can disagree with another conforming implementation judging by a different
+ * Unicode release, for a code point reassigned between the two versions.
  */
-export * from './categories.js';
 export * from './errors.js';
 export type {
   Alternation,
@@ -49,8 +47,8 @@ export type {
 export { parseIRegex, toCodePoints } from './parse.js';
 export type { GeneralCategorySource, RegexCategory } from './regexCategory.js';
 
-import { generalCategory as tableCategories } from './categories.js';
 import { isDisjoint } from './disjoint.js';
+import { hostGeneralCategory } from './hostCategories.js';
 import { compileNfa } from './nfa.js';
 import { type RegexNode, parseIRegex } from './parse.js';
 import { matcherOf } from './pike.js';
@@ -80,7 +78,8 @@ export interface Regex {
   /**
    * Whether this pattern and `other` are **disjoint** — no string matches both. Exact (regular
    * languages have decidable intersection emptiness), so this is a definitive yes/no, never
-   * "unknown". It reads `categories.ts`'s tables whatever source either pattern was parsed with.
+   * "unknown". Both patterns are judged by the source of general categories this one was parsed
+   * with, whatever source `other` was.
    *
    * **Not a [TSON-SCHEMA] §5.4 choice-disjointness derivation** — that rule is discrimination-
    * class distinctness and forbids proving more ("value-set separation such as disjoint numeric
@@ -97,15 +96,15 @@ export interface Regex {
  * match and to test disjointness. Every refusal a pattern can meet is met here: a `Regex` that
  * was returned matches without throwing a {@link TsonRegexSyntaxError}.
  *
- * `generalCategory` judges `\p{..}` and `\P{..}`; `categories.ts`'s tables do where it is absent.
- * It lets a caller judge by the Unicode version it means.
+ * `generalCategory` judges `\p{..}` and `\P{..}`; the host's own Unicode data does where it is
+ * absent. It lets a caller judge by the Unicode version it means.
  *
  * @throws TsonRegexSyntaxError if `pattern` is not valid I-Regexp, or passes the expansion or the
  *   nesting limit; `position` is a code-point index into `pattern`.
  */
 export function parseRegex(
   pattern: string,
-  generalCategory: GeneralCategorySource = tableCategories,
+  generalCategory: GeneralCategorySource = hostGeneralCategory,
 ): Regex {
   const ast = parseIRegex(pattern);
   const matches = matcherOf(compileNfa(ast, pattern, generalCategory));
@@ -114,7 +113,7 @@ export function parseRegex(
     ast,
     matches,
     isDisjointFrom(other: Regex): boolean {
-      return isDisjoint(ast, other.ast);
+      return isDisjoint(ast, other.ast, generalCategory);
     },
   };
 }

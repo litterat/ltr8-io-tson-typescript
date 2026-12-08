@@ -94,7 +94,7 @@ import {
 } from '../unicode/identifier-profile.js';
 import { applyNormalization, asciiLowercase } from '../unicode/normalization.js';
 import { toNfc } from '../unicode/nfc.js';
-import { parseRegex } from '../regex/index.js';
+import { parseRegex } from '../pattern/index.js';
 import {
   checkNonNegative,
   checkOrdered,

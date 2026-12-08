@@ -32,7 +32,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const GENERATED = [
   'packages/tson/src/unicode/xid.ts',
-  'packages/tson/src/regex/categories.ts',
+  'packages/tson/src/unicode/general-category.ts',
   'packages/tson/src/unicode/normalization-tables.ts',
   'packages/tson/src/unicode/idna-tables.ts',
 ];
@@ -54,7 +54,7 @@ const GENERATORS = [
 /** @param {string} relative */
 function recordedVersion(relative) {
   const source = readFileSync(join(REPO_ROOT, relative), 'utf8');
-  const match = /export const (?:[A-Z0-9]+_)?UNICODE_VERSION = '([^']+)'/.exec(source);
+  const match = /export const (?:[A-Z0-9_]+_)?UNICODE_VERSION = '([^']+)'/.exec(source);
   if (match === null) {
     throw new Error(`${relative}: no UNICODE_VERSION found — is the file generated?`);
   }

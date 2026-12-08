@@ -10,6 +10,7 @@ import {
   unionCodePointSets,
 } from './disjointSets.js';
 import type { CategoryEscape, CharClass, ClassMember, RegexNode, Repeat } from './parse.js';
+import type { GeneralCategorySource } from './regexCategory.js';
 
 /**
  * Decides whether two I-Regexp patterns are **disjoint** — no string matches both — by
@@ -26,15 +27,21 @@ import type { CategoryEscape, CharClass, ClassMember, RegexNode, Repeat } from '
  * patterns, or for anything else that genuinely needs exact regular-language intersection
  * emptiness.
  *
+ * `generalCategory` judges the `\p{..}` and `\P{..}` of both patterns.
+ *
  * The alphabet is Unicode-sized, so the product is explored symbolically: at each product
  * configuration (a set of active states in each NFA, epsilon-closed), the outgoing transition
  * label sets are partitioned into elementary intervals over which every transition's firing is
  * constant; one representative code point per elementary interval advances both sides. A
  * configuration is revisited at most once, so the search terminates.
  */
-export function isDisjoint(a: RegexNode, b: RegexNode): boolean {
-  const na = buildSymbolicNfa(a);
-  const nb = buildSymbolicNfa(b);
+export function isDisjoint(
+  a: RegexNode,
+  b: RegexNode,
+  generalCategory: GeneralCategorySource,
+): boolean {
+  const na = buildSymbolicNfa(a, generalCategory);
+  const nb = buildSymbolicNfa(b, generalCategory);
 
   const start: Config = {
     a: closureOfState(na, na.start),
@@ -167,7 +174,7 @@ interface Fragment {
   readonly end: number;
 }
 
-function buildSymbolicNfa(ast: RegexNode): SymbolicNfa {
+function buildSymbolicNfa(ast: RegexNode, generalCategory: GeneralCategorySource): SymbolicNfa {
   const epsilon: number[][] = [];
   const labelled: Edge[][] = [];
 
@@ -204,9 +211,9 @@ function buildSymbolicNfa(ast: RegexNode): SymbolicNfa {
       case 'any-char':
         return consuming(anyCharSet());
       case 'category-escape':
-        return consuming(categorySet(n));
+        return consuming(categorySet(n, generalCategory));
       case 'char-class':
-        return consuming(charClassSet(n));
+        return consuming(charClassSet(n, generalCategory));
       case 'group':
         return node(n.body);
       case 'sequence':
@@ -297,24 +304,25 @@ function anyCharSet(): CodePointSet {
   return complementCodePointSet(unionCodePointSets(singleCodePoint(0x0a), singleCodePoint(0x0d)));
 }
 
-function categorySet(cat: CategoryEscape): CodePointSet {
-  const set = codePointSetOfCategory(cat.category);
+function categorySet(cat: CategoryEscape, generalCategory: GeneralCategorySource): CodePointSet {
+  const set = codePointSetOfCategory(cat.category, generalCategory);
   return cat.complement ? complementCodePointSet(set) : set;
 }
 
-function charClassSet(cc: CharClass): CodePointSet {
+function charClassSet(cc: CharClass, generalCategory: GeneralCategorySource): CodePointSet {
   let set: CodePointSet = EMPTY_CODE_POINT_SET;
-  for (const member of cc.members) set = unionCodePointSets(set, memberSet(member));
+  for (const member of cc.members)
+    set = unionCodePointSets(set, memberSet(member, generalCategory));
   return cc.negated ? complementCodePointSet(set) : set;
 }
 
-function memberSet(member: ClassMember): CodePointSet {
+function memberSet(member: ClassMember, generalCategory: GeneralCategorySource): CodePointSet {
   switch (member.kind) {
     case 'literal':
       return singleCodePoint(member.codePoint);
     case 'class-range':
       return codePointRange(member.low, member.high);
     case 'category-escape':
-      return categorySet(member);
+      return categorySet(member, generalCategory);
   }
 }

@@ -2,20 +2,19 @@
 /**
  * Generates the two checked-in Unicode tables:
  *
- *   packages/tson/src/unicode/xid.ts        identifier tables, for the lexer (§7.5)
- *   packages/tson/src/regex/categories.ts   general categories, for I-Regexp \p{...} (RFC 9485)
+ *   packages/tson/src/unicode/xid.ts                identifier tables, for the lexer (§7.5)
+ *   packages/tson/src/unicode/general-category.ts   General_Category, for a `pattern`'s \p{...}
  *
  * Both are derived from whichever Unicode version this Node build carries and checked in, rather
  * than consulted from the host at runtime. That is deliberate: a TSON document's identity can be a
  * hash of its bytes, so two runtimes must never disagree about whether a document is well-formed.
  * Node 22 and Node 24 in the same container already ship different Unicode versions; asking the
- * host would make validity a property of the host. Each file records UNICODE_VERSION so a mismatch
- * is visible rather than silent.
+ * host would make validity a property of the host. Each file records its Unicode version so a
+ * mismatch is visible rather than silent.
  *
- * They are two files, with two copies of the same small decoder, because eslint's first zone makes
- * src/regex/ a leaf that may import nothing outside itself — the I-Regexp engine names no TSON
- * type. Duplicating ~40 generated lines is the price of that isolation, and the generator is what
- * keeps the two copies identical.
+ * They are two files, each with its own copy of the same small decoder, as every generated table
+ * under src/unicode/ has: a table is loadable on its own, and a bundle that reaches one does not
+ * carry another. The generator is what keeps the copies identical.
  *
  * Encoding: each property is a sorted list of inclusive code-point ranges, delta-varint encoded
  * (gap from the previous range's end, then the range's own width) and base64-wrapped. Deltas are
@@ -34,7 +33,7 @@ const MAX_CODE_POINT = 0x10ffff;
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const XID_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/xid.ts');
-const CATEGORIES_PATH = join(REPO_ROOT, 'packages/tson/src/regex/categories.ts');
+const CATEGORIES_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/general-category.ts');
 
 const unicodeVersion = process.versions.unicode;
 
@@ -228,7 +227,7 @@ function subtract(ranges, exclusions) {
  * The decoder every generated table file carries. Emitted into each rather than shared, because
  * src/regex/ may import nothing outside itself.
  */
-const RUNTIME_HELPERS = `const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const DECODE_HELPERS = `const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /**
  * Decodes a base64 string to bytes without \`atob\` or \`Buffer\`.
@@ -296,7 +295,9 @@ function decodeTable(encoded: string): Uint32Array {
   }
 
   return Uint32Array.from(bounds);
-}
+}`;
+
+const RUNTIME_HELPERS = `${DECODE_HELPERS}
 
 /** Binary search over a flat \`[start, end, start, end, ...]\` array of inclusive ranges. */
 function contains(table: Uint32Array, codePoint: number): boolean {
@@ -451,25 +452,22 @@ export function isNd(codePoint: number): boolean {
   return { source, tables };
 }
 
-/* --------------------------------------------------------------- regex/categories.ts ------ */
+/* ------------------------------------------------------ unicode/general-category.ts ------ */
 
-// The 36 general categories an I-Regexp \p{...} escape admits, per RFC 9485 and the reference
-// implementation's RegexCategory. Only the 29 two-letter categories are stored: each one-letter
-// category is exactly the union of its members, verified against the host before emitting, so
-// deriving them costs one extra lookup and removes 2,320 ranges that could otherwise disagree
-// with the parts they are made of.
-const CATEGORY_GROUPS = {
-  L: ['Lu', 'Ll', 'Lt', 'Lm', 'Lo'],
-  M: ['Mn', 'Mc', 'Me'],
-  N: ['Nd', 'Nl', 'No'],
-  P: ['Pc', 'Pd', 'Ps', 'Pe', 'Pi', 'Pf', 'Po'],
-  Z: ['Zs', 'Zl', 'Zp'],
-  S: ['Sm', 'Sc', 'Sk', 'So'],
-  C: ['Cc', 'Cf', 'Cn', 'Co'],
-};
+// The 29 values of General_Category a scalar value can have. The thirtieth, Cs, is the
+// surrogates', and has no table.
+const GENERAL_CATEGORIES = [
+  ...['Lu', 'Ll', 'Lt', 'Lm', 'Lo'],
+  ...['Mn', 'Mc', 'Me'],
+  ...['Nd', 'Nl', 'No'],
+  ...['Pc', 'Pd', 'Ps', 'Pe', 'Pi', 'Pf', 'Po'],
+  ...['Zs', 'Zl', 'Zp'],
+  ...['Sm', 'Sc', 'Sk', 'So'],
+  ...['Cc', 'Cf', 'Cn', 'Co'],
+];
 
 function buildCategories() {
-  const leaves = Object.values(CATEGORY_GROUPS).flat();
+  const leaves = GENERAL_CATEGORIES;
 
   /** @type {Map<string, Array<[number, number]>>} */
   const leafRanges = new Map();
@@ -477,20 +475,21 @@ function buildCategories() {
     leafRanges.set(cat, collectRanges(`General_Category=${cat}`));
   }
 
-  // Verify the union property rather than assuming it: if a future Unicode version ever broke it,
-  // deriving the one-letter categories would silently return wrong answers.
-  for (const [sup, members] of Object.entries(CATEGORY_GROUPS)) {
-    const supTest = new RegExp(`^\\p{General_Category=${sup}}$`, 'u');
-    const memberTests = members.map((m) => new RegExp(`^\\p{General_Category=${m}}$`, 'u'));
-    for (let cp = 0; cp <= MAX_CODE_POINT; cp++) {
-      if (cp >= 0xd800 && cp <= 0xdfff) continue;
-      const ch = String.fromCodePoint(cp);
-      if (supTest.test(ch) !== memberTests.some((t) => t.test(ch))) {
-        throw new Error(
-          `${sup} is not the union of ${members.join('/')} at U+${cp.toString(16).toUpperCase()}`,
-        );
-      }
+  // Verify that the tables partition the code space rather than assuming it: the lookup below
+  // answers from the one range that holds a code point. collectRanges skips the surrogates, so
+  // the run that reaches them carries on through them, and the lookup answers Cs there itself.
+  const all = [...leafRanges.values()].flat().sort((a, b) => a[0] - b[0]);
+  let next = 0;
+  for (const [start, end] of all) {
+    if (start !== next) {
+      throw new Error(
+        `the general categories do not partition the code space at U+${next.toString(16).toUpperCase()}`,
+      );
     }
+    next = end + 1;
+  }
+  if (next !== MAX_CODE_POINT + 1) {
+    throw new Error('the general categories do not reach U+10FFFF');
   }
 
   const tables = leaves.map((cat) => {
@@ -500,118 +499,65 @@ function buildCategories() {
   });
 
   const source = `/**
- * Unicode general-category tables for I-Regexp \`\\p{...}\` and \`\\P{...}\`, generated from
- * Unicode ${unicodeVersion}.
+ * Unicode General_Category tables, generated from Unicode ${unicodeVersion}.
  *
  * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:unicode\`.
  *
- * This file lives inside \`regex/\` rather than beside the identifier tables in \`unicode/\` because
- * the I-Regexp engine is a leaf: it names no TSON type and imports nothing outside itself, which
- * is what lets it be used and tested on its own. The decoder below is therefore a second copy of
- * the one in \`unicode/xid.ts\`; the generator emits both and is what keeps them identical.
+ * These exist so that what a \`pattern\`'s \`\\p{...}\` matches is a property of the schema, not of
+ * the host: two runtimes on different Unicode versions disagree about which characters are
+ * letters, and a value one accepted the other would refuse.
  *
- * Only the 29 two-letter categories are stored. Each one-letter category is exactly the union of
- * its members — verified against the host at generation time, not assumed — so \`\\p{L}\` is
- * answered by asking the five letter categories rather than by a 677-range table that could
- * disagree with the parts it is made of.
+ * One table for each of the 29 values a scalar value can have. The surrogates' \`Cs\` has none.
+ *
+ * {@link GENERAL_CATEGORY_UNICODE_VERSION} records the version these tables were derived from.
  */
 
-/** The Unicode version these tables were derived from. */
-export const UNICODE_VERSION = '${unicodeVersion}';
+/** The Unicode version {@link generalCategory} describes. */
+export const GENERAL_CATEGORY_UNICODE_VERSION = '${unicodeVersion}';
 
-${RUNTIME_HELPERS}
+${DECODE_HELPERS}
 
 ${tables.map(emitTable).join('\n\n')}
 
-/** The two-letter general categories, each backed by its own table. */
-const LEAF_TABLES: Readonly<Record<string, Uint32Array>> = {
-${leaves.map((c) => `  ${c}: GC_${c.toUpperCase()},`).join('\n')}
-};
-
-/** The one-letter categories, each the union of its members. */
-const GROUPS: Readonly<Record<string, readonly string[]>> = {
-${Object.entries(CATEGORY_GROUPS)
-  .map(([sup, members]) => `  ${sup}: [${members.map((m) => `'${m}'`).join(', ')}],`)
-  .join('\n')}
-};
-
-/**
- * Every category name an I-Regexp \`\\p{...}\` escape may name, in the reference implementation's
- * order. A parser should reject anything outside this set rather than treating it as unmatched.
- */
-export const CATEGORY_NAMES: readonly string[] = [
-${Object.entries(CATEGORY_GROUPS)
-  .map(([sup, members]) => `  '${sup}', ${members.map((m) => `'${m}'`).join(', ')},`)
-  .join('\n')}
-];
-
-const CATEGORY_NAME_SET = /* @__PURE__ */ new Set(CATEGORY_NAMES);
-
-/** Whether \`name\` is a general category this engine recognises. */
-export function isCategoryName(name: string): boolean {
-  return CATEGORY_NAME_SET.has(name);
-}
-
-/**
- * Whether \`codePoint\` is in general category \`name\`.
- *
- * Returns \`false\` for a name this engine does not recognise; callers that need to reject an
- * unknown category as a syntax error should check {@link isCategoryName} while parsing, where
- * there is a position to report it at.
- */
-export function isInCategory(name: string, codePoint: number): boolean {
-  const leaf = LEAF_TABLES[name];
-  if (leaf !== undefined) return contains(leaf, codePoint);
-
-  const members = GROUPS[name];
-  if (members === undefined) return false;
-
-  for (const member of members) {
-    const table = LEAF_TABLES[member];
-    if (table !== undefined && contains(table, codePoint)) return true;
-  }
-  return false;
-}
-
-/** The two-letter general categories, in the order {@link CategoryRuns.leaves} numbers them. */
-const LEAF_NAMES: readonly string[] = [
-${leaves.map((c) => `  '${c}',`).join('\n')}
+/** The tables, in the order {@link CategoryRuns.categories} numbers them. */
+const TABLES: readonly (readonly [string, Uint32Array])[] = [
+${leaves.map((c) => `  ['${c}', GC_${c.toUpperCase()}],`).join('\n')}
 ];
 
 /** Every table's ranges as one list sorted by start, each with the index of its category. */
 interface CategoryRuns {
   readonly starts: Uint32Array;
   readonly ends: Uint32Array;
-  readonly leaves: Uint8Array;
+  readonly categories: Uint8Array;
 }
 
 let categoryRuns: CategoryRuns | undefined;
 
 function buildCategoryRuns(): CategoryRuns {
-  const runs: { start: number; end: number; leaf: number }[] = [];
-  LEAF_NAMES.forEach((name, leaf) => {
-    const table = LEAF_TABLES[name];
-    if (table === undefined) return;
+  const runs: { start: number; end: number; category: number }[] = [];
+  TABLES.forEach(([, table], category) => {
     for (let i = 0; i + 1 < table.length; i += 2) {
-      runs.push({ start: table[i] ?? 0, end: table[i + 1] ?? 0, leaf });
+      runs.push({ start: table[i] ?? 0, end: table[i + 1] ?? 0, category });
     }
   });
   runs.sort((a, b) => a.start - b.start);
   return {
     starts: Uint32Array.from(runs, (run) => run.start),
     ends: Uint32Array.from(runs, (run) => run.end),
-    leaves: Uint8Array.from(runs, (run) => run.leaf),
+    categories: Uint8Array.from(runs, (run) => run.category),
   };
 }
 
 /**
  * The General_Category of \`codePoint\` as its two-letter alias: one of the 29 the tables hold,
- * or \`Cs\` for a surrogate, which is in none of them, and for a number that is no code point.
+ * or \`Cs\` for a surrogate and for a number outside the code space.
  *
- * One binary search over every table's ranges merged, which are built on the first call. This is
- * the source of general categories \`parseRegex\` judges \`\\p{...}\` by when a caller passes none.
+ * One binary search over every table's ranges merged, which are built on the first call.
  */
 export function generalCategory(codePoint: number): string {
+  // The tables are built over the scalar values, so the run that reaches the surrogates carries
+  // on through them.
+  if (codePoint >= 0xd800 && codePoint <= 0xdfff) return 'Cs';
   const runs = (categoryRuns ??= buildCategoryRuns());
   let low = 0;
   let high = runs.starts.length - 1;
@@ -622,7 +568,7 @@ export function generalCategory(codePoint: number): string {
     } else if (codePoint > (runs.ends[mid] ?? 0)) {
       low = mid + 1;
     } else {
-      return LEAF_NAMES[runs.leaves[mid] ?? 0] ?? 'Cs';
+      return TABLES[runs.categories[mid] ?? 0]?.[0] ?? 'Cs';
     }
   }
   return 'Cs';
@@ -666,6 +612,6 @@ for (const t of xid.tables) {
 const categoryRanges = categories.tables.reduce((n, t) => n + t.ranges.length, 0);
 const categoryBytes = categories.tables.reduce((n, t) => n + t.byteLength, 0);
 console.log(
-  `regex/categories.ts\n  ${String(categories.tables.length)} categories  ${String(categoryRanges)} ranges  ${String(categoryBytes)} bytes  (7 one-letter categories derived)`,
+  `unicode/general-category.ts\n  ${String(categories.tables.length)} categories  ${String(categoryRanges)} ranges  ${String(categoryBytes)} bytes`,
 );
 console.log(`\nUnicode ${unicodeVersion} (${String(Date.now() - started)} ms)`);

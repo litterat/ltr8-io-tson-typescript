@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generalCategory, parseRegex } from '../src/regex/index.js';
+import { hostGeneralCategory } from '../src/regex/hostCategories.js';
+import { parseRegex } from '../src/regex/index.js';
 import { MAX_INSTRUCTIONS, compileNfa, sizeOf } from '../src/regex/nfa.js';
 import { type RegexNode, parseIRegex } from '../src/regex/parse.js';
 import { matchThreads } from '../src/regex/pike.js';
@@ -113,7 +114,7 @@ describe('the closures of an I-Regexp program', () => {
           beside === '' ? randomPattern(rnd, 3) : `(${randomPattern(rnd, 3)})${beside}`;
         const tree = parseIRegex(pattern);
         const regex = parseRegex(pattern);
-        const program = compileNfa(tree, pattern, generalCategory);
+        const program = compileNfa(tree, pattern, hostGeneralCategory);
         for (const input of inputs) {
           const expected = ends(tree, input, new Set([0])).has(input.length);
           expect(regex.matches(input), `"${pattern}" on "${input}"`).toBe(expected);

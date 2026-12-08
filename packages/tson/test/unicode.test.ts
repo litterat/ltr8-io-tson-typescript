@@ -217,13 +217,13 @@ describeIfHostMatches(`exhaustive cross-check against host Unicode ${UNICODE_VER
 });
 
 describe('NFC is the one property read from the host, and stably so', () => {
-  // `unicode/xid.ts` and `regex/categories.ts` ship their own tables precisely because two hosts
-  // on different Unicode versions disagree about them. NFC is different: Unicode's normalization
-  // stability policy freezes a character's canonical decomposition once it is encoded, and adds no
-  // new canonically-decomposable characters — so `String.prototype.normalize` cannot disagree
-  // across versions about anything the checked-in tables admit. These pin the cases that policy
-  // covers, so a host that somehow answered differently would fail here rather than silently
-  // change which documents are well-formed.
+  // `unicode/xid.ts` and `unicode/general-category.ts` ship their own tables precisely because
+  // two hosts on different Unicode versions disagree about them. NFC is different: Unicode's
+  // normalization stability policy freezes a character's canonical decomposition once it is
+  // encoded, and adds no new canonically-decomposable characters — so `String.prototype.normalize`
+  // cannot disagree across versions about anything the checked-in tables admit. These pin the
+  // cases that policy covers, so a host that somehow answered differently would fail here rather
+  // than silently change which documents are well-formed.
 
   it('accepts a precomposed character and rejects its decomposed spelling', () => {
     // Written with escapes rather than literal text: the two spellings are indistinguishable on

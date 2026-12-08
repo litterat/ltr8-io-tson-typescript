@@ -1,22 +1,19 @@
 /**
- * Unicode general-category tables for I-Regexp `\p{...}` and `\P{...}`, generated from
- * Unicode 16.0.
+ * Unicode General_Category tables, generated from Unicode 16.0.
  *
  * GENERATED FILE — do not edit by hand. Regenerate with `npm run gen:unicode`.
  *
- * This file lives inside `regex/` rather than beside the identifier tables in `unicode/` because
- * the I-Regexp engine is a leaf: it names no TSON type and imports nothing outside itself, which
- * is what lets it be used and tested on its own. The decoder below is therefore a second copy of
- * the one in `unicode/xid.ts`; the generator emits both and is what keeps them identical.
+ * These exist so that what a `pattern`'s `\p{...}` matches is a property of the schema, not of
+ * the host: two runtimes on different Unicode versions disagree about which characters are
+ * letters, and a value one accepted the other would refuse.
  *
- * Only the 29 two-letter categories are stored. Each one-letter category is exactly the union of
- * its members — verified against the host at generation time, not assumed — so `\p{L}` is
- * answered by asking the five letter categories rather than by a 677-range table that could
- * disagree with the parts it is made of.
+ * One table for each of the 29 values a scalar value can have. The surrogates' `Cs` has none.
+ *
+ * {@link GENERAL_CATEGORY_UNICODE_VERSION} records the version these tables were derived from.
  */
 
-/** The Unicode version these tables were derived from. */
-export const UNICODE_VERSION = '16.0';
+/** The Unicode version {@link generalCategory} describes. */
+export const GENERAL_CATEGORY_UNICODE_VERSION = '16.0';
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -86,29 +83,6 @@ function decodeTable(encoded: string): Uint32Array {
   }
 
   return Uint32Array.from(bounds);
-}
-
-/** Binary search over a flat `[start, end, start, end, ...]` array of inclusive ranges. */
-function contains(table: Uint32Array, codePoint: number): boolean {
-  let low = 0;
-  let high = (table.length >> 1) - 1;
-  while (low <= high) {
-    const mid = (low + high) >> 1;
-    const start = table[mid << 1];
-    const end = table[(mid << 1) + 1];
-    // Both indices are in bounds for any table this module decodes; the guard is what lets the
-    // reads stay unasserted, and a missing bound can only mean "not in the table".
-    if (start === undefined || end === undefined) return false;
-
-    if (codePoint < start) {
-      high = mid - 1;
-    } else if (codePoint > end) {
-      low = mid + 1;
-    } else {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** Lu: 651 ranges, 1325 bytes encoded. */
@@ -234,188 +208,73 @@ const GC_CN = /* @__PURE__ */ decodeTable(
 /** Co: 3 ranges, 15 bytes encoded. */
 const GC_CO = /* @__PURE__ */ decodeTable('gMAD/zGAjjj9/wMC/f8D');
 
-/** The two-letter general categories, each backed by its own table. */
-const LEAF_TABLES: Readonly<Record<string, Uint32Array>> = {
-  Lu: GC_LU,
-  Ll: GC_LL,
-  Lt: GC_LT,
-  Lm: GC_LM,
-  Lo: GC_LO,
-  Mn: GC_MN,
-  Mc: GC_MC,
-  Me: GC_ME,
-  Nd: GC_ND,
-  Nl: GC_NL,
-  No: GC_NO,
-  Pc: GC_PC,
-  Pd: GC_PD,
-  Ps: GC_PS,
-  Pe: GC_PE,
-  Pi: GC_PI,
-  Pf: GC_PF,
-  Po: GC_PO,
-  Zs: GC_ZS,
-  Zl: GC_ZL,
-  Zp: GC_ZP,
-  Sm: GC_SM,
-  Sc: GC_SC,
-  Sk: GC_SK,
-  So: GC_SO,
-  Cc: GC_CC,
-  Cf: GC_CF,
-  Cn: GC_CN,
-  Co: GC_CO,
-};
-
-/** The one-letter categories, each the union of its members. */
-const GROUPS: Readonly<Record<string, readonly string[]>> = {
-  L: ['Lu', 'Ll', 'Lt', 'Lm', 'Lo'],
-  M: ['Mn', 'Mc', 'Me'],
-  N: ['Nd', 'Nl', 'No'],
-  P: ['Pc', 'Pd', 'Ps', 'Pe', 'Pi', 'Pf', 'Po'],
-  Z: ['Zs', 'Zl', 'Zp'],
-  S: ['Sm', 'Sc', 'Sk', 'So'],
-  C: ['Cc', 'Cf', 'Cn', 'Co'],
-};
-
-/**
- * Every category name an I-Regexp `\p{...}` escape may name, in the reference implementation's
- * order. A parser should reject anything outside this set rather than treating it as unmatched.
- */
-export const CATEGORY_NAMES: readonly string[] = [
-  'L',
-  'Lu',
-  'Ll',
-  'Lt',
-  'Lm',
-  'Lo',
-  'M',
-  'Mn',
-  'Mc',
-  'Me',
-  'N',
-  'Nd',
-  'Nl',
-  'No',
-  'P',
-  'Pc',
-  'Pd',
-  'Ps',
-  'Pe',
-  'Pi',
-  'Pf',
-  'Po',
-  'Z',
-  'Zs',
-  'Zl',
-  'Zp',
-  'S',
-  'Sm',
-  'Sc',
-  'Sk',
-  'So',
-  'C',
-  'Cc',
-  'Cf',
-  'Cn',
-  'Co',
-];
-
-const CATEGORY_NAME_SET = /* @__PURE__ */ new Set(CATEGORY_NAMES);
-
-/** Whether `name` is a general category this engine recognises. */
-export function isCategoryName(name: string): boolean {
-  return CATEGORY_NAME_SET.has(name);
-}
-
-/**
- * Whether `codePoint` is in general category `name`.
- *
- * Returns `false` for a name this engine does not recognise; callers that need to reject an
- * unknown category as a syntax error should check {@link isCategoryName} while parsing, where
- * there is a position to report it at.
- */
-export function isInCategory(name: string, codePoint: number): boolean {
-  const leaf = LEAF_TABLES[name];
-  if (leaf !== undefined) return contains(leaf, codePoint);
-
-  const members = GROUPS[name];
-  if (members === undefined) return false;
-
-  for (const member of members) {
-    const table = LEAF_TABLES[member];
-    if (table !== undefined && contains(table, codePoint)) return true;
-  }
-  return false;
-}
-
-/** The two-letter general categories, in the order {@link CategoryRuns.leaves} numbers them. */
-const LEAF_NAMES: readonly string[] = [
-  'Lu',
-  'Ll',
-  'Lt',
-  'Lm',
-  'Lo',
-  'Mn',
-  'Mc',
-  'Me',
-  'Nd',
-  'Nl',
-  'No',
-  'Pc',
-  'Pd',
-  'Ps',
-  'Pe',
-  'Pi',
-  'Pf',
-  'Po',
-  'Zs',
-  'Zl',
-  'Zp',
-  'Sm',
-  'Sc',
-  'Sk',
-  'So',
-  'Cc',
-  'Cf',
-  'Cn',
-  'Co',
+/** The tables, in the order {@link CategoryRuns.categories} numbers them. */
+const TABLES: readonly (readonly [string, Uint32Array])[] = [
+  ['Lu', GC_LU],
+  ['Ll', GC_LL],
+  ['Lt', GC_LT],
+  ['Lm', GC_LM],
+  ['Lo', GC_LO],
+  ['Mn', GC_MN],
+  ['Mc', GC_MC],
+  ['Me', GC_ME],
+  ['Nd', GC_ND],
+  ['Nl', GC_NL],
+  ['No', GC_NO],
+  ['Pc', GC_PC],
+  ['Pd', GC_PD],
+  ['Ps', GC_PS],
+  ['Pe', GC_PE],
+  ['Pi', GC_PI],
+  ['Pf', GC_PF],
+  ['Po', GC_PO],
+  ['Zs', GC_ZS],
+  ['Zl', GC_ZL],
+  ['Zp', GC_ZP],
+  ['Sm', GC_SM],
+  ['Sc', GC_SC],
+  ['Sk', GC_SK],
+  ['So', GC_SO],
+  ['Cc', GC_CC],
+  ['Cf', GC_CF],
+  ['Cn', GC_CN],
+  ['Co', GC_CO],
 ];
 
 /** Every table's ranges as one list sorted by start, each with the index of its category. */
 interface CategoryRuns {
   readonly starts: Uint32Array;
   readonly ends: Uint32Array;
-  readonly leaves: Uint8Array;
+  readonly categories: Uint8Array;
 }
 
 let categoryRuns: CategoryRuns | undefined;
 
 function buildCategoryRuns(): CategoryRuns {
-  const runs: { start: number; end: number; leaf: number }[] = [];
-  LEAF_NAMES.forEach((name, leaf) => {
-    const table = LEAF_TABLES[name];
-    if (table === undefined) return;
+  const runs: { start: number; end: number; category: number }[] = [];
+  TABLES.forEach(([, table], category) => {
     for (let i = 0; i + 1 < table.length; i += 2) {
-      runs.push({ start: table[i] ?? 0, end: table[i + 1] ?? 0, leaf });
+      runs.push({ start: table[i] ?? 0, end: table[i + 1] ?? 0, category });
     }
   });
   runs.sort((a, b) => a.start - b.start);
   return {
     starts: Uint32Array.from(runs, (run) => run.start),
     ends: Uint32Array.from(runs, (run) => run.end),
-    leaves: Uint8Array.from(runs, (run) => run.leaf),
+    categories: Uint8Array.from(runs, (run) => run.category),
   };
 }
 
 /**
  * The General_Category of `codePoint` as its two-letter alias: one of the 29 the tables hold,
- * or `Cs` for a surrogate, which is in none of them, and for a number that is no code point.
+ * or `Cs` for a surrogate and for a number outside the code space.
  *
- * One binary search over every table's ranges merged, which are built on the first call. This is
- * the source of general categories `parseRegex` judges `\p{...}` by when a caller passes none.
+ * One binary search over every table's ranges merged, which are built on the first call.
  */
 export function generalCategory(codePoint: number): string {
+  // The tables are built over the scalar values, so the run that reaches the surrogates carries
+  // on through them.
+  if (codePoint >= 0xd800 && codePoint <= 0xdfff) return 'Cs';
   const runs = (categoryRuns ??= buildCategoryRuns());
   let low = 0;
   let high = runs.starts.length - 1;
@@ -426,7 +285,7 @@ export function generalCategory(codePoint: number): string {
     } else if (codePoint > (runs.ends[mid] ?? 0)) {
       low = mid + 1;
     } else {
-      return LEAF_NAMES[runs.leaves[mid] ?? 0] ?? 'Cs';
+      return TABLES[runs.categories[mid] ?? 0]?.[0] ?? 'Cs';
     }
   }
   return 'Cs';
