@@ -11,14 +11,12 @@
  * **The derivation is total and two-valued, and deliberately coarse.** §5.4 states exactly what a
  * resolver may prove: "a resolver MUST record exactly this — it MUST NOT prove more (value-set
  * separation such as disjoint numeric bounds or disjoint patterns does not make a choice
- * disjoint) or less". So this module does not reach for `regex/`'s product-NFA pattern
- * disjointness at all, even though two `regex`-refined string variants might provably never
- * share a value: both classify as `STRING` and are therefore *not* disjoint by this rule, however
- * separated their patterns are, because separating them would need the very second, type-directed
- * inspection of the value's form that [TSON-DATA] §2.4's once-only-pass rule forbids a reader.
- * `regex/disjoint.ts`'s `isDisjointFrom` is real and tested (Wave 1), but this is the one place in
- * the linker it is deliberately *not* wired in — see this package's own report on this work
- * package for the citation.
+ * disjoint) or less". So this module decides nothing from two patterns' languages, even though
+ * two `regex`-refined string variants might provably never share a value: both classify as
+ * `STRING` and are therefore *not* disjoint by this rule, however separated their patterns are,
+ * because separating them would need the very second, type-directed inspection of the value's
+ * form that [TSON-DATA] §2.4's once-only-pass rule forbids a reader. The I-Regexp engine offers
+ * no such test.
  *
  * **§5.4's no-class list includes two straddling kinds: an approximate atom
  * (`float_type`) still admitting `allow_nan` or `allow_infinity`, and a map whose key type, after
