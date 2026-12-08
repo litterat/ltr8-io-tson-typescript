@@ -65,7 +65,7 @@
       }
     },
     "./regex": {
-      "@ltr8/source": "./src/regex/index.ts",
+      "@ltr8/source": "./src/pattern/index.ts",
       "import": {
         "types": "./dist/regex.d.ts",
         "default": "./dist/regex.js"

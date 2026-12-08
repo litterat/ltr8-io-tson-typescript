@@ -483,11 +483,12 @@ class TsonRegexSyntaxError extends Error {
   readonly position: number; // code points, at the first code point of the construct refused
 }
 function generalCategory(codePoint: number): string; // the checked-in tables, the default source
+const UNICODE_VERSION: string; // the Unicode version of those tables
 function parseIRegex(pattern: string): RegexNode;
 function toCodePoints(text: string): readonly number[];
 ```
 
-A true leaf: it names no TSON type and imports nothing outside itself. Anything outside the
+It names no TSON type: the engine, and the General_Category tables it is read with. Anything outside the
 interoperable subset (`\d`/`\w`/`\s`, class subtraction, captures, back-references, lookaround,
 Unicode blocks, non-greedy quantifiers) is a syntax error, not a silent acceptance.
 

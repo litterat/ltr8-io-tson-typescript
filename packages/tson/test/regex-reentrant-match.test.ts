@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Regex, generalCategory, parseRegex } from '../src/regex/index.js';
+import { hostGeneralCategory } from '../src/regex/hostCategories.js';
+import { type Regex, parseRegex } from '../src/regex/index.js';
 
 /** Every string over `alphabet` of at most `maxLength` characters. */
 function inputs(alphabet: string, maxLength: number): string[] {
@@ -40,7 +41,7 @@ describe('an I-Regexp match within a match', () => {
           depth--;
         }
       }
-      return generalCategory(cp);
+      return hostGeneralCategory(cp);
     });
     for (const input of inputs('Ab1', 4)) {
       expect(self.regex.matches(input), `"${pattern}" on "${input}"`).toBe(plain.matches(input));
@@ -55,7 +56,7 @@ describe('an I-Regexp match within a match', () => {
         if (cp === 0x21 /* ! */) {
           throw new TypeError('no table');
         }
-        return cp === 0x3f /* ? */ ? 'Cs' : generalCategory(cp);
+        return cp === 0x3f /* ? */ ? 'Cs' : hostGeneralCategory(cp);
       });
       for (const input of inputs('Ab1', 4)) {
         expect(() => throwing.matches(`a!${input}`)).toThrow(TypeError);

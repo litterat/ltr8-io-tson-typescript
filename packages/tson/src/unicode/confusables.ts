@@ -10,8 +10,8 @@ const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 
 /**
  * Decodes a base64 string to bytes without `atob` or `Buffer`. Duplicated from `uts39.ts`
- * rather than imported so this module stays independently loadable — the same reasoning
- * `regex/categories.ts` gives for its own copy.
+ * rather than imported so this module stays independently loadable, as each generated table
+ * under `unicode/` is.
  */
 function fromBase64(text: string): Uint8Array {
   const lookup = new Int16Array(128).fill(-1);

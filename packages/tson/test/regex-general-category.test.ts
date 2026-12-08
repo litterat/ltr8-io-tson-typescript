@@ -3,9 +3,9 @@ import { parseRegex } from '../src/regex/index.js';
 import { REGEX_CATEGORIES } from '../src/regex/regexCategory.js';
 
 /**
- * Every category RFC 9485's `IsCategory` admits, judged against one code point of each
- * two-letter category. Each code point's category is the same in every Unicode version from 15.0
- * on, so the expectations hold whichever version the tables carry.
+ * Every category RFC 9485's `IsCategory` admits, judged by the host against one code point of
+ * each two-letter category. Each code point's category is the same in every Unicode version from
+ * 15.0 on, so the expectations hold whichever version the host carries.
  */
 describe('the I-Regexp general categories', () => {
   const samples: Readonly<Record<string, number>> = {

@@ -34,14 +34,15 @@
  * time -- schema load has already validated its syntax (`compiler/atomChecks.ts`'s own
  * `textCoherence`), so a pattern reaching this module is always well-formed, and re-parsing it
  * per read would repeat work every value pays for. `regex/`'s own `matches` runs a Thompson-NFA
- * (`pike.ts`), never a host `RegExp`, matching every other read path's own I-Regexp use.
+ * (`pike.ts`), never a host `RegExp`, matching every other read path's own I-Regexp use, and
+ * `pattern/` has its `\p{..}` judged by the checked-in General_Category tables, never the host's.
  */
 
 import { TsonAtomValidationError } from '../../core/errors.js';
 import type { TextType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { applyNormalization, describeToken, nfcFloor } from '../../unicode/normalization.js';
-import { parseRegex } from '../../regex/index.js';
+import { parseRegex } from '../../pattern/index.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `text_type` instance -- `text =>

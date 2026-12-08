@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generalCategory, parseRegex } from '../src/regex/index.js';
+import { hostGeneralCategory } from '../src/regex/hostCategories.js';
+import { parseRegex } from '../src/regex/index.js';
 
 /**
  * RFC 9485 matches sequences of Unicode scalar values, so an input holding a lone surrogate
@@ -27,7 +28,7 @@ describe('an I-Regexp input holding a lone surrogate', () => {
     const asked = new Set<number>();
     const regex = parseRegex('\\p{L}*\\p{C}*', (cp) => {
       asked.add(cp);
-      return generalCategory(cp);
+      return hostGeneralCategory(cp);
     });
     expect(regex.matches('ab\uD800c')).toBe(false);
     expect(regex.matches('\uDC00')).toBe(false);

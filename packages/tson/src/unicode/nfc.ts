@@ -8,9 +8,11 @@
  *
  * `String.prototype.normalize` is ECMA-262, not `Intl` — present in small-icu Node builds and
  * every browser, so it needs no separate Unicode data of its own, unlike the tables in
- * {@link "./xid.js"}. It is also the one place this library consults the *host's* Unicode data at
- * all, where `xid.ts` and `regex/categories.ts` ship their own; that asymmetry is deliberate and
- * safe for the reason the tables are not. Unicode's normalization stability policy freezes this
+ * {@link "./xid.js"}. It is also the one place reading a document consults the *host's* Unicode
+ * data at all, where `xid.ts` and `general-category.ts` ship their own; that asymmetry is
+ * deliberate and safe for the reason the tables are not. (The I-Regexp engine asks the host for
+ * general categories on behalf of a caller that passes it no source, and `pattern/` always
+ * passes one.) Unicode's normalization stability policy freezes this
  * question: a character's canonical decomposition never changes once encoded, and no new
  * canonically-decomposable characters are added — so two hosts on different Unicode versions
  * cannot disagree about whether a token is NFC, where they demonstrably do disagree about
