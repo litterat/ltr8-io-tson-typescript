@@ -93,7 +93,7 @@ import {
   nfc,
   normalize,
   profileIncoherence,
-} from '../unicode/index.js';
+} from '@ltr8/unicode-identifier';
 import { identifierMessage } from '../core/identifierMessage.js';
 import { parseRegex } from '../pattern/index.js';
 import {

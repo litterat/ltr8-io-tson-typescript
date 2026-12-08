@@ -43,7 +43,7 @@ import { TsonSchemaValidationError } from '../core/errors.js';
 import { isIriReference } from '../atom/network/uri.js';
 import { isUcscharCode } from '../atom/network/uriGrammar.js';
 import { parseHostText, type HostValue } from '../atom/network/host.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 
 const UNRESERVED = new Set(
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split(''),

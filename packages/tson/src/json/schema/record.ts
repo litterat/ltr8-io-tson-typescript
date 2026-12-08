@@ -69,7 +69,7 @@ import {
 } from '../../schema/meta/bodies.js';
 import { dependentOn, type Atom, type Top, type TypeRef } from '../../schema/meta/typedef.js';
 import type { RefBody } from '../../schema/meta/bodies.js';
-import { nfc } from '../../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import type { JsonReadContext } from '../readContext.js';
 import type { JsonEvent } from '../stream.js';
 import {

@@ -7,7 +7,7 @@ import {
   profileAdds,
   ZWJ,
   ZWNJ,
-} from '../unicode/index.js';
+} from '@ltr8/unicode-identifier';
 
 /**
  * The identifier grammar (§7.7): the profile a name — a field name, type name, annotation name,

@@ -10,7 +10,7 @@
 `/Users/david/github/ltr8-io-tson-typescript` is an empty directory. It is to become the TypeScript
 implementation of **TSON** (Typed Schema Object Notation), ported from the reference Java implementation
 at `github.com/litterat/ltr8-io-tson-java` — 41,754 LOC main / 43,302 LOC test across 8 Gradle modules,
-one runtime dependency (`@ltr8/iregex`), built against TSON spec 2026 Revision 33.
+two runtime dependencies (`@ltr8/iregex`, `@ltr8/unicode-identifier`), built against TSON spec 2026 Revision 33.
 
 Two public sibling repos define the target:
 
@@ -32,7 +32,7 @@ tooling, reference-fetch, conformance harness and phase gates must exist and be 
 | Decision        | Choice                                                                                                                                                     |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Packages        | npm workspace: `@ltr8/tson` (library, four subpath entries) + `@ltr8/tson-cli`. `@ltr8/tson` is unclaimed; bare `tson` is taken.                           |
-| Runtime         | Node 24+ **and** modern browsers; dual ESM+CJS via `tsup`; **one runtime dependency**, `@ltr8/iregex`                                                      |
+| Runtime         | Node 24+ **and** modern browsers; dual ESM+CJS via `tsup`; **two runtime dependencies**, `@ltr8/iregex` and `@ltr8/unicode-identifier`                     |
 | Fidelity        | **Idiomatic TypeScript rewrite** — same behaviour and conformance, restructured around discriminated unions and plain functions                            |
 | Scope           | Everything except Java-only bits. `tson-annotation` (Java APT) is dropped; `tson-bind`'s 6.3k LOC of reflection collapses to ~1.2k of authored descriptors |
 | Tooling         | Vitest, tsup, ESLint flat config + Prettier, `tsc --noEmit`                                                                                                |
@@ -198,7 +198,7 @@ is a finding to file back to the Java repo and worth a new vector in the shared 
 
 ### A6. `CLAUDE.md`
 
-Adapted from the Java conventions: one runtime dependency, `@ltr8/iregex`; Node 24+; streaming non-negotiable; **the
+Adapted from the Java conventions: two runtime dependencies, `@ltr8/iregex` and `@ltr8/unicode-identifier`; Node 24+; streaming non-negotiable; **the
 number grammar is hand-written one function per ABNF rule and must not be a host regex** (the Java
 `NumberScanner` javadoc states this for the benefit of ports); the lexer decodes UTF-8 itself and is
 code-point addressed — never index a JS string by UTF-16 unit; TSDoc states current contract only, no

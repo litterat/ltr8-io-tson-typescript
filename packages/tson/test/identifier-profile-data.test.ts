@@ -6,7 +6,7 @@ import {
   profileIncoherence as incoherence,
   unicodeOf,
   type IdentifierProfile,
-} from '../src/unicode/index.js';
+} from '@ltr8/unicode-identifier';
 
 const UNICODE = unicodeOf('16.0');
 const createConfusableScope = UNICODE.confusableScope;

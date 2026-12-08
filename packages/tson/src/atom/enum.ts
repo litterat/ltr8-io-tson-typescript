@@ -18,7 +18,7 @@
 import { TsonAtomValidationError } from '../core/errors.js';
 import type { EnumBody } from '../schema/meta/bodies.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import { nfc, normalize } from '../unicode/index.js';
+import { nfc, normalize } from '@ltr8/unicode-identifier';
 import { describeToken } from './describeToken.js';
 import type { AtomToken, AtomType } from './contract.js';
 

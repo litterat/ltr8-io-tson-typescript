@@ -28,7 +28,7 @@
  */
 import { TsonAtomParseError, TsonAtomValidationError, TsonWriteError } from '../core/errors.js';
 import { createUriParser } from '../atom/network/uri.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
 
 /** Where an {@link Emitter}'s text goes, one chunk at a time -- the port of Java's `Appendable`. */

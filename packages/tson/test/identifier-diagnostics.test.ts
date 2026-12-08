@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { identifierMessage } from '../src/core/identifierMessage.js';
-import { identifierProfile, identifierViolation } from '../src/unicode/index.js';
+import { identifierProfile, identifierViolation } from '@ltr8/unicode-identifier';
 import { jsonMessages, load, textMessages } from './schema-read-helpers.js';
 
 describe('identifier diagnostics index code points, never UTF-16 units (§2.6, §7.7)', () => {

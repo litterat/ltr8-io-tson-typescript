@@ -44,7 +44,7 @@ import {
 } from '../core/errors.js';
 import { DEFAULT_MAX_SUPERTYPE_CHAIN, supertypeChainLimitRefusal } from '../core/limits.js';
 import type { DataValue, RecordValue } from '../ast/value.js';
-import { asciiCasefold } from '../unicode/index.js';
+import { asciiCasefold } from '@ltr8/unicode-identifier';
 import type { Annotation as WrittenAnnotation } from '../ast/value.js';
 import type { Declaration } from '../ast/schema/document.js';
 import type { ConstructionDef, TypeDef } from '../ast/schema/typedef.js';

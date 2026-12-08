@@ -299,7 +299,7 @@ header, which the parser reads before any value.
 forbids importing `lexer/`, `stream/`, `reader/`, `compiler/`, `tree/`, `write/` or `facade/` at
 all — so a schemaless JSON read returns `json/tree.ts`'s own `JsonValue`, never `tree/nodes.ts`'s
 `Value`, settling this work package's own open question about what a schemaless read should hand
-back (`json/index.ts`'s own top note has the full reasoning). `core/`, `io/` and `unicode/` are
+back (`json/index.ts`'s own top note has the full reasoning). `core/` and `io/` are
 shared without a second copy: `json/lexer.ts` decodes UTF-8 through `io/utf8.ts`'s
 `decodeCodePoint`, `json/stream.ts`'s nesting bound is `core/limits.ts`'s own
 `LimitsPolicy`/`nestingLimitRefusal` (so raising the bound raises it for both encodings at once,

@@ -52,7 +52,7 @@ import { parseReference } from '../atom/referenceGrammar.js';
 import { terminal, type EntryLookup } from '../link/aliasChain.js';
 import { referenceIn, writtenWithoutItsSibling } from '../link/dependentFields.js';
 import { lexerFormOfMeta, metaFormOfLexer } from '../compiler/tokenForms.js';
-import { identifierProfileOf, normalize } from '../unicode/index.js';
+import { identifierProfileOf, normalize } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
 import {
   fieldOmission,

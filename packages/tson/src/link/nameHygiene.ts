@@ -63,7 +63,7 @@ import {
   type NameHygieneRefusal,
   type IdentifierPolicy,
 } from '../core/policy.js';
-import { identifierProfileOf, normalize } from '../unicode/index.js';
+import { identifierProfileOf, normalize } from '@ltr8/unicode-identifier';
 import { judgeName } from '../core/policy.js';
 import type { EnumLabelProfile } from './enumLabels.js';
 import type { FieldNameType } from './fieldNames.js';

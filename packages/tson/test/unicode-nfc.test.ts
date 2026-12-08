@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNfc } from '../src/unicode/index.js';
+import { isNfc } from '@ltr8/unicode-identifier';
 import { isUnquotedTokenNfc } from '../src/lexer/tokenNfc.js';
 
 // §7.2.1: "Unquoted tokens MUST be in Unicode Normalization Form C (NFC) in the source text: an

@@ -6,7 +6,7 @@ description: Read, validate, write and bind TSON (`.tn`) documents with `@ltr8/t
 # `@ltr8/tson` — the TypeScript implementation
 
 A TypeScript port of TSON (Typed Schema Object Notation) for **Node 24+ and modern browsers**, with
-**one runtime dependency**, the I-Regexp library `@ltr8/iregex`, which has none. It implements all three spec parts — Class 1 (the text data format),
+**two runtime dependencies**, the I-Regexp library `@ltr8/iregex` and the Unicode identifier library `@ltr8/unicode-identifier`, which have none. It implements all three spec parts — Class 1 (the text data format),
 Class 2 (the schema layer), and Part 3 (the JSON encoding, behind its own `./json` subpath) — and
 passes the shared conformance suite in full (1458/1458 subjects).
 

@@ -77,16 +77,10 @@ export default defineConfig(
         {
           zones: [
             {
-              target: './packages/tson/src/unicode/**',
-              from: './packages/tson/src/!(unicode)/**',
-              message:
-                'unicode/ holds Unicode Character Database properties and the algorithms over them; it must import nothing outside itself. Policy over them belongs in core/policy.ts.',
-            },
-            {
               target: './packages/tson/src/net/**',
-              from: './packages/tson/src/!(net|unicode)/**',
+              from: './packages/tson/src/!(net)/**',
               message:
-                'net/ holds IDNA2008 and the Bidi rule over Unicode properties; it may import only itself and unicode/.',
+                'net/ holds IDNA2008 and the Bidi rule over Unicode properties; it may import only itself and the identifier library.',
             },
             {
               target: './packages/tson/src/tree/**',
@@ -130,7 +124,7 @@ export default defineConfig(
                 'json/ is a stack of its own with no dependency on the TSON text encoding’s ' +
                 'lexer, stream, reader, compiler, tree, writer or facade modules -- the TypeScript ' +
                 'form of the reference’s "tson-json has no dependency on tson-compiler". It may ' +
-                'use core/, io/, unicode/, atom/, base/, value/, schema/, link/, annotations/ and ' +
+                'use core/, io/, atom/, base/, value/, schema/, link/, annotations/ and ' +
                 'bind/.',
             },
           ],
@@ -139,53 +133,10 @@ export default defineConfig(
     },
   },
   {
-    // Two libraries, each with one door. One module names the I-Regexp library and what TSON
-    // calls its parts, and is what `./regex` publishes. The identifier code of `unicode/` is a
-    // library with a surface of its own, `unicode/index.ts`, and nothing outside it reaches a
-    // file behind that.
+    // One module names the I-Regexp library and what TSON calls its parts, and is what
+    // `./regex` publishes.
     files: ['packages/tson/src/**'],
-    ignores: ['packages/tson/src/pattern/**', 'packages/tson/src/unicode/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@ltr8/iregex',
-              message:
-                'Only pattern/ may import @ltr8/iregex: it is the one door to the library, and what ./regex publishes.',
-            },
-          ],
-          patterns: [
-            {
-              group: ['**/unicode/*', '!**/unicode/index.js'],
-              message:
-                'Import the identifier code through unicode/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/tson/src/pattern/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['**/unicode/*', '!**/unicode/index.js'],
-              message:
-                'Import the identifier code through unicode/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/tson/src/unicode/**'],
+    ignores: ['packages/tson/src/pattern/**'],
     rules: {
       'no-restricted-imports': [
         'error',

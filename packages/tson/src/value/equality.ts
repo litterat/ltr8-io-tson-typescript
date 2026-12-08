@@ -56,7 +56,7 @@ import {
   type ComparableTime,
   type DateFields,
 } from '../atom/temporal/rfc3339.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { declaredOrder, sameMembers } from './orderedness.js';
 import type { Complex, PlainDateTime, PlainTime, Rational, TsonDecimal } from './types.js';
 

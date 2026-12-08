@@ -32,7 +32,7 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { asciiCasefold, nfc, nfkcCasefold } from '../../unicode/index.js';
+import { asciiCasefold, nfc, nfkcCasefold } from '@ltr8/unicode-identifier';
 import { bidiViolation, hasRightToLeft } from '../../net/bidi.js';
 import { isDecimalDigit, uLabelProblem } from '../../net/idna.js';
 import type { AtomToken, AtomType } from '../contract.js';

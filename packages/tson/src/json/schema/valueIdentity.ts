@@ -20,7 +20,7 @@
  *   included), so its reduction stays here.
  */
 import { decimalIdentityKey, identityKey } from '../../value/equality.js';
-import { nfc } from '../../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { declaredOrder } from '../../value/orderedness.js';
 import { toBigDecimal, type JsonValue } from '../tree.js';
 

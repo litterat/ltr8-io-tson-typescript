@@ -2,7 +2,7 @@
  * `Pattern_White_Space` (§7.2 rule 1): the eleven code points the lexer consumes between tokens.
  *
  * UAX #31 guarantees `Pattern_White_Space` is immutable — membership never changes between
- * Unicode versions, unlike `XID_Start`/`XID_Continue`/`Nd` in `unicode/xid.ts`, which grow.
+ * Unicode versions, unlike `XID_Start`, `XID_Continue` and `Nd`, which grow.
  * That is why this is a fixed, hand-written check that asks no host: every host of every
  * version would answer the same.
  *

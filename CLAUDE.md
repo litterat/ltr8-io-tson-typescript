@@ -19,7 +19,7 @@ The spec is a _working revision_ that changes between revisions without compatib
 When in doubt, **re-fetch the current URL** and check the revision number at the top rather than
 trusting a cached copy.
 
-`scripts/fetch-references.sh` populates the gitignored `.references/` with the three repositories this
+`scripts/fetch-references.sh` populates the gitignored `.references/` with the two repositories this
 port is written against:
 
 - `.references/ltr8-io-tson-java` — the reference implementation, **pinned** to a fixed commit so the
@@ -30,13 +30,8 @@ port is written against:
   subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (319: `lexer`, `parser`, `reader`,
   `resolver`, `vocabulary` and `identity`) and Class 2 (1139: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
-- `.references/ltr8-unicode-identifier-java` — the Unicode identifier library the reference is
-  built on, **pinned** to its 1.0.0 release. Its `src/tables/resources/.../ucd/<version>/` holds
-  the Unicode data files `scripts/gen-identifier-tables.mjs` reads: `IdentifierStatus.txt`,
-  `confusables.txt` and `DerivedGeneralCategory.txt` for each Unicode version carried, and for the
-  newest the files of the joining properties and `DerivedNormalizationProps.txt`.
 
-The first two are required before the conformance project will run. A SessionStart hook fetches them
+Both are required before the conformance project will run. A SessionStart hook fetches them
 automatically in cloud sessions; run the script yourself locally.
 
 `spec/` holds the same spec snapshots, the change log, and bundled schemas — Parts 1 through 3 plus
@@ -48,8 +43,9 @@ without network access. They are copies: do not edit them, and move the pin and 
 
 ## Hard constraints
 
-- **One runtime dependency** in `@ltr8/tson`: `@ltr8/iregex`, the I-Regexp library, which has none
-  of its own. Dev dependencies are fine; a second runtime one is not.
+- **Two runtime dependencies** in `@ltr8/tson`, which have none of their own: `@ltr8/iregex`, the
+  I-Regexp library, and `@ltr8/unicode-identifier`, the Unicode identifier library. Dev
+  dependencies are fine; a third runtime one is not.
 - **Node 24+ and modern browsers.** No `DOM` lib in the type configuration, no Node built-ins in code
   that must run in a browser. Platform-specific pieces go behind conditional exports.
 - **Streaming is non-negotiable.** Memory is proportional to nesting depth. Nothing materialises a
@@ -99,26 +95,24 @@ weight:
 - `src/json` (the Part 3 JSON encoding, published under `./json`) may not import `lexer`, `stream`,
   `reader`, `compiler`, `tree`, `write` or `facade` — the TypeScript form of the reference's own
   `tson-json` module carrying no dependency on `tson-compiler`. It may import `core`, `io`,
-  `unicode`, `atom`, `base`, `value`, `schema`, `link`, `annotations` and `bind`. The two encodings
+  `atom`, `base`, `value`, `schema`, `link`, `annotations` and `bind`. The two encodings
   share the grammar below the token and the schema model above it; they do not share a reader, so a
   JSON-side bug can never come from the text reader and cannot introduce one there. `IDIOM-DEBT.md`
   §9 records where this costs a second copy of the read-plan shape and what would unify it.
-- `src/unicode` imports nothing outside itself, and nothing outside it imports a file of it but
-  `unicode/index.ts`. It is the reference's `ltr8-unicode-identifier` library, which has no
-  project dependency: the identifier rules of UAX #31, UAX #15 and UTS #39 over the host's
-  character data and the few tables no host answers. `index.ts` is its whole surface, an explicit
-  list, and a `no-restricted-imports` pattern holds the one door; nothing in the directory cites
-  TSON or its spec. It declares the types its functions take (`Normalization`, `IdentifierBase`,
-  `IdentifierProfileDeclaration`), and `schema/meta` keeps the same two unions as local
-  stand-ins, since neither may import the other; `schema-bindings.test.ts` fails the typecheck if
-  they differ. What is TSON's reading of those rules sits above it: the policy types
-  (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`) in `core/policy.ts`, as the reference
-  keeps them in `tson-base`; §7.7's identifier grammar and its profile in `core/identifier.ts`;
-  the unquoted-token profile, its NFC rule and the whitespace groups in the lexer
-  (`lexer/tokenProfile.ts`, `lexer/tokenNfc.ts`, `lexer/whitespace.ts`).
-- `src/net` may import only itself and `src/unicode`. It holds IDNA2008's code-point rules and RFC
-  5893's Bidi rule with the tables they read, which the reference keeps in `ltr8-net`: a protocol
-  over Unicode properties, and no part of the Unicode library.
+- The identifier rules of UAX #31, UAX #15 and UTS #39 are the library `@ltr8/unicode-identifier`,
+  the TypeScript counterpart of the reference's `ltr8-unicode-identifier`, with no dependency:
+  the host's character data and the few tables no host answers. Any module may import it, since
+  it names nothing of TSON. `schema/meta` names no library, so it declares `Normalization` and
+  `IdentifierBase` for itself, the same string literals, and `schema-bindings.test.ts` fails the
+  typecheck if a form the model names is not one the library knows. What is TSON's reading of
+  those rules is here: the policy types (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`) in
+  `core/policy.ts`, as the reference keeps them in `tson-base`; §7.7's identifier grammar and its
+  profile in `core/identifier.ts`; §8.2's unit in `core/restrictionUnit.ts`; the unquoted-token
+  profile, its NFC rule and the whitespace groups in the lexer (`lexer/tokenProfile.ts`,
+  `lexer/tokenNfc.ts`, `lexer/whitespace.ts`).
+- `src/net` may import only itself and the identifier library. It holds IDNA2008's code-point
+  rules and RFC 5893's Bidi rule with the tables they read, which the reference keeps in
+  `ltr8-net`: a protocol over Unicode properties, and no part of the identifier library.
 
 ## Conventions
 
@@ -172,47 +166,24 @@ in conversation rather than silently picking.
 
   **A processor answers as its host's Unicode version, and says which.** Every implementation
   runs on a host that carries one version of the Unicode Character Database, and two hosts on
-  different versions are a fact of a distributed system that no table checked in here can undo. So
-  every property the host can answer is asked of the host and carried nowhere: `XID_Start`,
-  `XID_Continue`, `General_Category`, `Script`, `Script_Extensions`,
-  `Default_Ignorable_Code_Point`, `White_Space` through the
-  property escapes of a regular expression (`unicode/host.ts`), and the four normalization forms
-  through `String.prototype.normalize`, both ECMA-262 rather than `Intl`. `NFKC_Casefold` is
-  derived from the host's normalization and case mappings (`unicode/normalization.ts`), and
-  `ASCII_CASEFOLD` maps A–Z alone. A refusal the host's data decided names the version that judged
-  and says when that version does not assign the character (`unicode/host-version.ts`,
-  `hostJudgement`), which is what tells a reader to change the host. Do not check in a table of a
-  property the host answers, and do not ask `Intl`.
+  different versions are a fact of a distributed system that no table checked in here can undo.
+  `@ltr8/unicode-identifier` is built on that: every property the host can answer it asks of the
+  host, it carries a table only for what no host answers (UTS #39's `Identifier_Status` and
+  confusables map for each of Unicode 16.0, 17.0 and 18.0, and the joining properties), and a
+  refusal the host's data decided names the version that judged and says when that version does
+  not assign the character. That is what tells a reader to change the host. `core/unicode.ts` is
+  the one place this processor chooses a `Unicode`, and it chooses the host's, `unicodeRuntime()`.
+  The one property this repository asks the host itself is `Nd`, for the unquoted-token profile
+  (`lexer/tokenProfile.ts`). Do not check in a table of a property the host answers, and do not
+  ask `Intl`.
 
-  A table is carried only for what no host answers, and all of them are generated by
-  `scripts/gen-identifier-tables.mjs` from the Unicode data files of
-  `.references/ltr8-unicode-identifier-java`, the same on every host:
-  - `src/unicode/version-tables.ts` — `Identifier_Status` and the confusables map, which UTS #39
-    changes for characters that already existed, so once for each of Unicode 16.0, 17.0 and 18.0,
-    with the code points each version newly assigns. `unicode/version.ts` reads them through a
-    `Unicode` object of one version: `unicodeRuntime()` is the host's, told by which versions'
-    newly assigned code points the host assigns; `unicodeOf` forces one, and changes these two
-    tables and the rules of UTS #39 that changed with the version, and no property the host
-    answers. `core/unicode.ts` is the one place this processor chooses, and it chooses the
-    host's.
-  - `src/unicode/joining-tables.ts` — `Joining_Type`, `Canonical_Combining_Class` and
-    `Indic_Syllabic_Category`, at the newest version carried. A later version states them for the
-    characters it adds and leaves the ones it had, so one table answers every host.
-
-  `src/unicode/script.ts` lists the script names, since a host says whether a code point is of a
-  script it is asked about and names none; `script.test.ts` fails on a host with a script the
-  list lacks.
-
-  A restriction level is judged by UTS #39 §5.1's resolved script set
-  (`unicode/restriction-level.ts`): each character's `Script_Extensions`, the host's, augmented
-  with the writing systems of the version asked. Those rules are the version's and are stated in
-  code, not tabled: Latin with Han is one writing system from Unicode 18.0, and Bopomofo is a
-  Recommended script to 16.0. §8.2's unit, the whole name or each `_`/`-` segment, is TSON's own
-  and sits above in `core/restrictionUnit.ts`.
+  A restriction level is the library's, judged by UTS #39 §5.1's resolved script set. §8.2's
+  unit, the whole name or each `_`/`-` segment, is TSON's own and sits above in
+  `core/restrictionUnit.ts`.
 
   **An identifier violation carries a string index, and a diagnostic states a code point's.**
-  `unicode/identifier-profile.ts` reports a `Violation` whose `rule`, `index` and `codePoint` are
-  what a caller routes on, `index` being what `String.prototype.codePointAt` takes.
+  The library reports a `Violation` whose `rule`, `index` and `codePoint` are what a caller
+  routes on, `index` being what `String.prototype.codePointAt` takes.
   `core/identifierMessage.ts` restates it in code points for a diagnostic, as every position this
   processor reports is a code point's. The reference reports the JVM's string index there, which
   is the same number until a supplementary character precedes the place.
@@ -226,8 +197,7 @@ in conversation rather than silently picking.
   is never a dependency of the repository. Both record the `UNICODE_VERSION` they were derived
   from.
 
-  `npm run check:unicode` regenerates the identifier tables on every host and requires a no-op
-  diff. It requires the two network tables to agree on one version, and regenerates
+  `npm run check:unicode` requires the two network tables to agree on one version, and regenerates
   `idna-tables.ts` only when the host's version matches theirs, reporting rather than failing
   when it does not. Regenerating a network table on a host with a different Unicode version is a
   **behavioural change** and belongs in its own commit.
@@ -235,7 +205,7 @@ in conversation rather than silently picking.
   Pinning a Node major does **not** pin the character data: Node 24.3.0 carries Unicode 16.0 and
   GitHub's newest Node 24 a later version, which changes `XID_Start` — i.e. which documents are
   well-formed. CI therefore runs on both, and a test must hold on any host: one that needs a
-  version's answer asks `unicodeOf` for it and never assumes the host's.
+  version's answer asks the library's `unicodeOf` for it and never assumes the host's.
 
 - Every built-in atom is parsed here from scratch, since JS has no host `UUID`, `InetAddress`,
   `LocalDate` or `BigDecimal` to delegate to. `.references/ltr8-io-tson-java/CONFORMANCE.md` records

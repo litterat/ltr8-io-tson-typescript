@@ -22,7 +22,7 @@ import type { RecordBody } from '../schema/meta/bodies.js';
 import type { Top } from '../schema/meta/typedef.js';
 import { metaName } from '../schema/meta/kernel.js';
 import { terminal, type EntryLookup } from './aliasChain.js';
-import { identifierProfileOf, profileAdmits } from '../unicode/index.js';
+import { identifierProfileOf, profileAdmits } from '@ltr8/unicode-identifier';
 
 /** The kernel's `identifier` (§7.7): an enum's default name type, and the name type a record stating none has (§5.2). */
 const IDENTIFIER = metaName('identifier');

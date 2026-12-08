@@ -1,4 +1,4 @@
-import { isNd, isXidContinue, isXidStart } from '../unicode/index.js';
+import { isXidContinue, isXidStart } from '@ltr8/unicode-identifier';
 
 /**
  * The unquoted-token profile (§7.1): TSON's declared profile of Unicode identifiers per UAX #31
@@ -13,7 +13,7 @@ import { isNd, isXidContinue, isXidStart } from '../unicode/index.js';
  * This is a module of its own rather than part of the scanner, since it is a pure
  * Unicode-property question — no lookahead, no token boundaries, just "may this code point occupy
  * this position of an unquoted token". The identifier properties it composes are
- * `unicode/xid.ts`'s, which the host's character data answers.
+ * `@ltr8/unicode-identifier`'s, and `Nd` is asked here, all of the host's character data.
  *
  * The three extension characters `-`, `+`, `.` are all `Pattern_White_Space`'s sibling property
  * `Pattern_Syntax` and therefore immutable, so the profile is frozen exactly here: the
@@ -39,7 +39,8 @@ import { isNd, isXidContinue, isXidStart } from '../unicode/index.js';
  * grammar's contextual rule at naming positions (§7.7 rule 2, UTS #39 §3.1.1.1's contexts A1, A2,
  * B), applied above this module — a joining control is ordinary token content everywhere, and
  * whether it may stand in a *name* is a question this module does not answer.
- * `unicode/identifier-profile.ts` implements the rest of §7.7 and documents exactly where rule 2 composes on top.
+ * `core/identifier.ts` implements the rest of §7.7 and documents exactly where rule 2 composes
+ * on top.
  *
  * Because {@link isXidStart}/{@link isXidContinue} are the `XID_Start`/`XID_Continue` properties
  * rather than the Java reference implementation's `Character.isUnicodeIdentifierStart`/`Part`
@@ -58,6 +59,19 @@ import { isNd, isXidContinue, isXidStart } from '../unicode/index.js';
 const HYPHEN_MINUS = 0x2d;
 const PLUS_SIGN = 0x2b;
 const FULL_STOP = 0x2e;
+
+const DECIMAL_NUMBER = /^\p{Nd}$/u;
+
+/**
+ * Whether `codePoint` is in general category `Nd`, decimal number, in the host's character data:
+ * the digits of every script, and not the ASCII digits alone. The number grammar's digits are
+ * ASCII-only and are matched there by code, not by this property.
+ */
+function isNd(codePoint: number): boolean {
+  if (codePoint >>> 0 !== codePoint || codePoint > 0x10ffff) return false;
+  if (codePoint < 0x80) return codePoint >= 0x30 && codePoint <= 0x39;
+  return DECIMAL_NUMBER.test(String.fromCodePoint(codePoint));
+}
 
 function isExtensionCharacter(codePoint: number): boolean {
   return codePoint === HYPHEN_MINUS || codePoint === PLUS_SIGN || codePoint === FULL_STOP;

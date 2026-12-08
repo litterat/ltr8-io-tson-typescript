@@ -82,7 +82,7 @@ import type {
 import type { AtomValue, MapEntry as TreeMapEntry, Value } from '../../tree/nodes.js';
 import { voidNode, arrayNode, atomNode, mapNode, recordNode } from '../../tree/nodes.js';
 import { diagnosticCodeForMechanism } from '../../core/diagnostic.js';
-import { nfc } from '../../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../../core/identifier.js';
 import {
   DEFAULT_IDENTIFIER_POLICY,
@@ -350,7 +350,7 @@ function* readTypeRefName(
  *
  * **Mechanism 1 (skeleton distinctness) cannot apply here and none is disabled to get that**:
  * it is a relation over a scope, and a lone name has no scope to be distinct within
- * (`unicode/skeleton.ts`'s own note). Calling {@link nameHygieneRefusal} with a single-element
+ * (a skeleton says nothing of one string alone). Calling {@link nameHygieneRefusal} with a single-element
  * name array already cannot produce a `'skeleton-distinctness'` result -- collision detection
  * needs two names -- so passing `identifierPolicy` through unmodified still checks only mechanisms 2
  * and 3, with no extra flag to thread or override.
