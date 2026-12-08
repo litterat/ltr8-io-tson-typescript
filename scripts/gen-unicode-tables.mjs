@@ -224,8 +224,8 @@ function subtract(ranges, exclusions) {
 /* ------------------------------------------------------------------- emitted runtime ------ */
 
 /**
- * The decoder every generated table file carries. Emitted into each rather than shared, because
- * src/regex/ may import nothing outside itself.
+ * The decoder every generated table file carries. Emitted into each rather than shared, so that a
+ * generated file imports nothing.
  */
 const DECODE_HELPERS = `const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 

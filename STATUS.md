@@ -433,8 +433,8 @@ s.tn --root person -` would read `data.tn`'s TSON text as JSON there. This port 
 - [x] I-Regexp engine (RFC 9485) — linear-time, ReDoS-safe; a pattern is bounded where it is
       parsed (200,000 instructions, groups 1,000 deep), a refusal names the first code point of
       the construct refused, and `\p{..}` is judged by a caller's source of general categories.
-      The engine (`regex/`) carries no Unicode data and asks the host where none is passed;
-      `pattern/` passes the checked-in tables, and is the only door to it
+      The engine is the library `@ltr8/iregex`, which carries no Unicode data and asks the host
+      where none is passed; `pattern/` passes the checked-in tables, and is the only door to it
 - [x] Binding layer — authored descriptors with inferred static types
 - [x] Front door — `parse`, `readTree`, `validate`, `write` (flat, tree-shakable), `createTson`
       as a config-bound registry over them (`src/facade/`, `src/config.ts`). A collecting read

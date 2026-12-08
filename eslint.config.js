@@ -77,18 +77,6 @@ export default defineConfig(
         {
           zones: [
             {
-              target: './packages/tson/src/regex/**',
-              from: './packages/tson/src/!(regex)/**',
-              message:
-                'regex/ is a standalone RFC 9485 engine that names no TSON type; it must import nothing outside itself.',
-            },
-            {
-              target: './packages/tson/src/!(regex|pattern)/**',
-              from: './packages/tson/src/regex/**',
-              message:
-                'Only pattern/ may import regex/. The engine carries no Unicode data and asks the host for general categories where its caller passes none; pattern/ binds it to the checked-in tables, and a pattern read any other way would mean what the host says.',
-            },
-            {
               target: './packages/tson/src/tree/**',
               from: './packages/tson/src/!(tree|core|annotations|value)/**',
               message:
@@ -132,6 +120,27 @@ export default defineConfig(
                 'form of the reference’s "tson-json has no dependency on tson-compiler". It may ' +
                 'use core/, io/, unicode/, atom/, base/, value/, schema/, link/, annotations/ and ' +
                 'bind/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The I-Regexp library carries no Unicode data and asks the host for general categories
+    // where its caller passes none. pattern/ binds it to the checked-in tables, and a pattern
+    // read any other way would mean what the host's Unicode version says.
+    files: ['packages/tson/src/**'],
+    ignores: ['packages/tson/src/pattern/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ltr8/iregex',
+              message:
+                'Only pattern/ may import @ltr8/iregex: it passes the checked-in General_Category tables, and a pattern read without them would mean what the host says.',
             },
           ],
         },

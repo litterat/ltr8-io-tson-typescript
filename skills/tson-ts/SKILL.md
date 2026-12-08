@@ -6,7 +6,7 @@ description: Read, validate, write and bind TSON (`.tn`) documents with `@ltr8/t
 # `@ltr8/tson` — the TypeScript implementation
 
 A TypeScript port of TSON (Typed Schema Object Notation) for **Node 24+ and modern browsers**, with
-**zero runtime dependencies**. It implements all three spec parts — Class 1 (the text data format),
+**one runtime dependency**, the I-Regexp library `@ltr8/iregex`, which has none. It implements all three spec parts — Class 1 (the text data format),
 Class 2 (the schema layer), and Part 3 (the JSON encoding, behind its own `./json` subpath) — and
 passes the shared conformance suite in full (1458/1458 subjects).
 
@@ -52,7 +52,8 @@ exact pin, never a range.
 - `@ltr8/tson/bind` — binding descriptors and combinators.
 - `@ltr8/tson/identity` — `sha256Hex`, `withSha256Pin`, `declaredSha256`, `verifyContentHash`,
   `canonicalizeIdentity`.
-- `@ltr8/tson/regex` — the standalone RFC 9485 I-Regexp engine.
+- `@ltr8/tson/regex` — RFC 9485 I-Regexp as TSON reads it: `@ltr8/iregex` over the checked-in
+  Unicode tables.
 - `@ltr8/tson/stdlib` — `standardLibrary()` / `registerStandardLibrary()` and the six bundled
   schemas as source text (`meta` is the kernel; `numeric`, `temporal`, `net`, `core`, `policy`). Pulls in the compiler.
 - `@ltr8/tson/json` — Part 3, the JSON encoding (below).

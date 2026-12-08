@@ -9,7 +9,7 @@ vi.mock('../src/unicode/general-category.js', () => ({
 }));
 
 const { parseRegex } = await import('../src/pattern/index.js');
-const { parseRegex: parseWithHost } = await import('../src/regex/index.js');
+const { parseIRegex: parseWithHost } = await import('@ltr8/iregex');
 const { createPatternCheck } = await import('../src/atom/text/text.js');
 const { checkAtomCoherence } = await import('../src/compiler/atomChecks.js');
 

@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { parseIRegex as parseWithHost } from '@ltr8/iregex';
 import {
-  TsonRegexSyntaxError,
+  IRegexSyntaxError,
   UNICODE_VERSION,
   generalCategory,
   parseRegex,
 } from '../src/pattern/index.js';
-import { parseRegex as parseWithHost } from '../src/regex/index.js';
 import { UNICODE_VERSION as IDENTIFIER_UNICODE_VERSION } from '../src/unicode/xid.js';
 
 /**
- * `pattern/`: the I-Regexp engine as TSON reads a pattern with it, its `\p{..}` judged by the
- * checked-in General_Category tables rather than by the host the engine asks by default.
+ * `pattern/`: `@ltr8/iregex` as TSON reads a pattern with it, its `\p{..}` judged by the
+ * checked-in General_Category tables rather than by the host the library asks by default.
  */
 describe("TSON's reading of an I-Regexp pattern", () => {
   it('judges a category by the checked-in tables, whatever the host says', () => {
@@ -40,9 +40,9 @@ describe("TSON's reading of an I-Regexp pattern", () => {
     expect(parseRegex('\\p{Nd}+').matches('a1a')).toBe(false);
   });
 
-  it("refuses what the engine refuses, with the engine's own error", () => {
-    expect(() => parseRegex('\\d')).toThrow(TsonRegexSyntaxError);
-    expect(() => parseRegex('a{200000}')).toThrow(TsonRegexSyntaxError);
+  it("refuses what the library refuses, with the library's own error", () => {
+    expect(() => parseRegex('\\d')).toThrow(IRegexSyntaxError);
+    expect(() => parseRegex('a{200000}')).toThrow(IRegexSyntaxError);
     let caught: unknown;
     try {
       parseWithHost('(');
@@ -50,10 +50,10 @@ describe("TSON's reading of an I-Regexp pattern", () => {
       caught = error;
     }
     // One class, whichever door the pattern came through.
-    expect(caught).toBeInstanceOf(TsonRegexSyntaxError);
+    expect(caught).toBeInstanceOf(IRegexSyntaxError);
   });
 
-  it('matches as the engine does where no category is named', () => {
+  it('matches as the library does where no category is named', () => {
     for (const [pattern, input] of [
       ['[A-Z]{3}-[0-9]{4}', 'ABC-1234'],
       ['[A-Z]{3}-[0-9]{4}', 'abc-1234'],

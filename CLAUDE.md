@@ -43,7 +43,8 @@ without network access. They are copies: do not edit them, and move the pin and 
 
 ## Hard constraints
 
-- **Zero runtime dependencies** in `@ltr8/tson`. Dev dependencies are fine; a runtime one is not.
+- **One runtime dependency** in `@ltr8/tson`: `@ltr8/iregex`, the I-Regexp library, which has none
+  of its own. Dev dependencies are fine; a second runtime one is not.
 - **Node 24+ and modern browsers.** No `DOM` lib in the type configuration, no Node built-ins in code
   that must run in a browser. Platform-specific pieces go behind conditional exports.
 - **Streaming is non-negotiable.** Memory is proportional to nesting depth. Nothing materialises a
@@ -72,7 +73,8 @@ text and are ordinary sync functions. Above `TypeReader`, the facades drive with
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Four zones carry real design weight:
+fires, the fix is the import, not the rule. Three zones and one import rule carry real design
+weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
   type — that is what lets the schema model ship to a browser that never compiles a schema, and why
@@ -84,10 +86,11 @@ fires, the fix is the import, not the rule. Four zones carry real design weight:
   bidirectional by construction, so `src/bind/encode.ts` exposes `toCoreValue(binding, value)`
   depending only on `ast/` and `bind/`, the resolver merges on that, and the text round-trip is gone.
   Keep it that way.
-- `src/regex` imports nothing outside itself, and only `src/pattern` may import it. The engine is
-  the reference's `ltr8-iregex`, a library with no dependency and no Unicode data of its own: its
-  `\p{..}` is judged by a source of general categories its caller passes, and by the host where
-  none is passed. `src/pattern` is the one place that passes it, binding the engine to
+- Only `src/pattern` may import `@ltr8/iregex`, which a `no-restricted-imports` rule holds rather
+  than a zone, the library being a package. It is the TypeScript counterpart of the reference's
+  `ltr8-iregex`, with no dependency and no Unicode data of its own: its `\p{..}` is judged by a
+  source of general categories its caller passes, and by the host where none is passed.
+  `src/pattern` is the one place that passes it, binding the library to
   `unicode/general-category.ts`, and is what `./regex` publishes. A pattern read through any other
   door would mean what the host's Unicode version says, which is why there is no other door.
 - `src/json` (the Part 3 JSON encoding, published under `./json`) may not import `lexer`, `stream`,
