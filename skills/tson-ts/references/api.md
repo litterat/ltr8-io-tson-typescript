@@ -481,11 +481,9 @@ class IRegexSyntaxError extends Error {
   readonly pattern: string; // exactly as passed
   readonly position: number; // code points, at the first code point of the construct refused
 }
-function generalCategory(codePoint: number): string; // the checked-in tables, the default source
-const UNICODE_VERSION: string; // the Unicode version of those tables
 ```
 
-It names no TSON type: the library `@ltr8/iregex`, and the General_Category tables it is read with. Anything outside the
+It names no TSON type: it is the library `@ltr8/iregex`. Anything outside the
 interoperable subset (`\d`/`\w`/`\s`, class subtraction, captures, back-references, lookaround,
 Unicode blocks, non-greedy quantifiers) is a syntax error, not a silent acceptance.
 
@@ -495,8 +493,8 @@ whose groups nest more than 1,000 deep. `message` is safe to log whatever the pa
 code points of it, with control characters, bidirectional controls and lone surrogates shown as
 `\uXXXX`.
 
-`\p{…}`/`\P{…}` is judged by `generalCategory` when one is passed and by checked-in Unicode
-tables otherwise, never by a host regex engine. A source's answer that is not one of the 29
+`\p{…}`/`\P{…}` is judged by `generalCategory` when one is passed and by the host's
+General_Category otherwise, so by the host's Unicode version. A source's answer that is not one of the 29
 two-letter categories a scalar value can have makes `matches` throw a `RangeError`. An input
 holding a lone surrogate matches no pattern.
 

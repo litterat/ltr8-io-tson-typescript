@@ -139,9 +139,8 @@ export default defineConfig(
     },
   },
   {
-    // The I-Regexp library carries no Unicode data and asks the host for general categories
-    // where its caller passes none. pattern/ binds it to the checked-in tables, and a pattern
-    // read any other way would mean what the host's Unicode version says.
+    // One module names the I-Regexp library and what TSON calls its parts, and is what
+    // `./regex` publishes.
     files: ['packages/tson/src/**'],
     ignores: ['packages/tson/src/pattern/**'],
     rules: {
@@ -152,7 +151,7 @@ export default defineConfig(
             {
               name: '@ltr8/iregex',
               message:
-                'Only pattern/ may import @ltr8/iregex: it passes the checked-in General_Category tables, and a pattern read without them would mean what the host says.',
+                'Only pattern/ may import @ltr8/iregex: it is the one door to the library, and what ./regex publishes.',
             },
           ],
         },

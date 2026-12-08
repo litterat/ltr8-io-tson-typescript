@@ -18,7 +18,7 @@
  * Unstable (§2.2), IgnorableProperties (§2.3), IgnorableBlocks (§2.4), OldHangulJamo (§2.9) ->
  * LetterDigits (§2.1: `Ll Lu Lo Nd Lm Mn Mc`) -> otherwise DISALLOWED. ASCII is LDH alone (§2.5).
  * `Unstable` is NFKC, then a full case fold, then NFKC again, differing from the code point itself;
- * the fold is `scripts/gen-normalization-tables.mjs`'s, which states and checks it against
+ * the fold is `unicode/normalization.ts`'s, whose test checks it against
  * `DerivedNormalizationProps.txt`.
  *
  * **Checked against IANA's last table.** When the pinned reference checkout is present
@@ -29,7 +29,7 @@
  *
  * **The name classes.** `Bidi_Class` is a separate file (`gen-bidi-tables.mjs`), since ECMAScript
  * has no escape for it. This file also carries three general-category classes that RFC 5891 §4.2.3
- * and §5.4's label checks and the host-name grammar ask about and `uts39.ts` does not carry: a
+ * and §5.4's label checks and the host-name grammar ask about: a
  * combining mark (`Mn`, `Mc`, `Me`), a decimal digit (`Nd`) and an uppercase letter (`Uppercase`,
  * for a refusal's message).
  *
@@ -79,7 +79,7 @@ const UPPERCASE = /^\p{Uppercase}$/u;
 /* ------------------------------------------------------------------ the derivation ------ */
 
 /**
- * `CaseFolding.txt`'s full fold (statuses C and F), as `gen-normalization-tables.mjs` computes it:
+ * `CaseFolding.txt`'s full fold (statuses C and F), as `unicode/normalization.ts` computes it:
  * `toUpperCase` then `toLowerCase`, with the three places that differs from the file handled.
  *
  * @param {string} text

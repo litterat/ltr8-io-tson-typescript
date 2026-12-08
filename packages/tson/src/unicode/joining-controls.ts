@@ -1,19 +1,19 @@
 import {
+  isEnclosingMark,
+  isFormatControl,
+  isLetter,
+  isNonSpacingMark,
+} from './general-category.js';
+import {
   isExplicitlyNotTransparent,
   isExplicitlyTransparent,
   isLeftJoining,
-  isLetter,
   isNonzeroCombiningClass,
-  isNonSpacingMark,
-  isEnclosingMark,
-  isFormatControl,
   isRightJoining,
   isVirama,
   isVowelDependent,
-  scriptOf,
-  SCRIPT_COMMON,
-  SCRIPT_INHERITED,
-} from './uts39.js';
+} from './joining-tables.js';
+import { scriptOf, SCRIPT_COMMON, SCRIPT_INHERITED, type ScriptId } from './script.js';
 
 /**
  * UTS #39 §3.1.1.1, *Limited Contexts for Joining Controls* — [TSON-DATA] §7.7 rule 2.
@@ -43,8 +43,8 @@ import {
  *
  * **All three properties this needs beyond `General_Category`** (`Joining_Type`,
  * `Canonical_Combining_Class`, `Indic_Syllabic_Category=Vowel_Dependent`) are carried in
- * {@link "./uts39.js"}, extracted verbatim from the pinned Java reference implementation, because
- * none of the three has an ECMAScript `\p{...}` property escape.
+ * `joining-tables.ts`, because no host answers any of the three. `General_Category` and `Script`
+ * are the host's.
  *
  * **A1 and the two conjunct rules are implemented together or not at all.** A1 alone admits
  * Persian and refuses Malayalam — the spec is explicit that an implementation MUST implement all
@@ -81,8 +81,8 @@ function charCount(codePoint: number): number {
  * `text.codePointAt(index)`, total rather than `number | undefined`. Every call site below only
  * ever calls this at an index a loop bound already proved is `< text.length`, where
  * `codePointAt` cannot return `undefined` — but the type does not know that, so this falls back
- * to a sentinel outside every property table this module consults (never a valid code point)
- * rather than asserting, the same reasoning `xid.ts`'s own `contains()` gives for staying total.
+ * to a sentinel outside every property this module consults (never a valid code point)
+ * rather than asserting.
  */
 function codePointAtIndex(text: string, index: number): number {
   return text.codePointAt(index) ?? -1;
@@ -95,7 +95,7 @@ function codePointAtIndex(text: string, index: number): number {
  * coherent to be single-script about).
  */
 function singleScriptSpan(text: string, from: number, to: number): boolean {
-  let only: number | undefined;
+  let only: ScriptId | undefined;
   for (let i = from; i < to;) {
     const codePoint = codePointAtIndex(text, i);
     i += charCount(codePoint);

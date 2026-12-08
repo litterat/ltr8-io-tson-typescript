@@ -1,4 +1,4 @@
-import { compatibilityDecompositionOf, nfkcCasefoldOf } from './normalization-tables.js';
+import { hostProperty } from './host.js';
 
 /**
  * The `normalization` facet's five forms ([TSON-SCHEMA] §5.5): the form a text family puts its
@@ -10,11 +10,11 @@ import { compatibilityDecompositionOf, nfkcCasefoldOf } from './normalization-ta
  * each in its type's form, they are NFC-equal. `NONE` and `NFC` therefore share one equality and
  * differ only in the value a read returns. {@link nfcFloor} is that floor.
  *
- * The compatibility forms read checked-in data (`normalization-tables.ts`), not the host's:
- * `NFKC` is NFC of the text with every code point put through its compatibility decomposition, and
+ * Every form is the host's: `NFC` and `NFKC` are `String.prototype.normalize`, and
  * `NFKC_CASEFOLD` is NFC of the NFD text with every code point put through its `NFKC_Casefold`
- * value. NFC and NFD are `String.prototype.normalize`, the one place the host is consulted, which
- * is safe because canonical decompositions never change once a character is encoded (`nfc.ts`).
+ * value, which {@link nfkcCasefoldOf} derives from the host's normalization and case mappings.
+ * So a character a later Unicode version adds is put into a form by a host that carries it and
+ * left as written by one that does not.
  * `ASCII_CASEFOLD` maps U+0041..005A to U+0061..007A and nothing else: no Unicode normalization
  * runs, so a full-width or Kelvin-sign spelling stays distinct. It is the comparison the
  * case-insensitive ASCII naming systems state -- RFC 9110 field names, RFC 3986 §3.1 schemes,
@@ -37,7 +37,7 @@ export function applyNormalization(form: Normalization, text: string): string {
     case 'NFC':
       return nfcFloor(text);
     case 'NFKC':
-      return mapThenNfc(text, compatibilityDecompositionOf);
+      return nfkc(text);
     case 'NFKC_CASEFOLD':
       return nfkcCasefold(text);
     case 'ASCII_CASEFOLD':
@@ -61,6 +61,69 @@ export function nfcFloor(text: string): string {
   return text;
 }
 
+/** `text` in NFKC. Allocation-free for ASCII, which is its own NFKC. */
+function nfkc(text: string): string {
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) >= 0x80) return text.normalize('NFKC');
+  }
+  return text;
+}
+
+const isDefaultIgnorable = hostProperty('Default_Ignorable_Code_Point');
+
+/**
+ * One code point's `NFKC_Casefold` value (The Unicode Standard §3.13), or `undefined` where it is
+ * the code point itself.
+ *
+ * The host carries no such mapping, so it is derived from what the host does carry, as the
+ * property is defined: NFKD, a full case fold, the default ignorable code points removed, then
+ * NFKC, repeated until the text stops changing. `ẞ` lowercases to `ß`, which only a second pass
+ * folds to `ss`.
+ */
+export function nfkcCasefoldOf(codePoint: number): string | undefined {
+  const written = String.fromCodePoint(codePoint);
+  let text = written;
+  for (;;) {
+    const next = withoutIgnorables(caseFold(text.normalize('NFKD'))).normalize('NFKC');
+    if (next === text) return text === written ? undefined : text;
+    text = next;
+  }
+}
+
+/**
+ * `CaseFolding.txt`'s full fold (statuses C and F) of `text`, a code point at a time.
+ *
+ * The host carries case mappings and no case folding. Uppercasing and then lowercasing a code
+ * point is its fold in all but three places, each handled here: dotless `ı` folds to itself, the
+ * Cherokee letters fold to their uppercase forms, and U+13F8..13FD fold onto U+13F0..13F5.
+ * `toUpperCase` and `toLowerCase` are ECMA-262's and locale-independent, and a code point folded
+ * alone is in no context a final sigma is.
+ */
+function caseFold(text: string): string {
+  let folded = '';
+  for (const character of text) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    if (codePoint === 0x0131 || (codePoint >= 0x13a0 && codePoint <= 0x13f5)) {
+      folded += character;
+    } else if (codePoint >= 0x13f8 && codePoint <= 0x13fd) {
+      folded += String.fromCodePoint(codePoint - 8);
+    } else if (codePoint >= 0xab70 && codePoint <= 0xabbf) {
+      folded += String.fromCodePoint(codePoint - 0xab70 + 0x13a0);
+    } else {
+      folded += character.toUpperCase().toLowerCase();
+    }
+  }
+  return folded;
+}
+
+function withoutIgnorables(text: string): string {
+  let kept = '';
+  for (const character of text) {
+    if (!isDefaultIgnorable(character.codePointAt(0) ?? 0)) kept += character;
+  }
+  return kept;
+}
+
 /**
  * `toNFKC_Casefold(NFD(text))` (The Unicode Standard D147): the text decomposed canonically, each
  * code point mapped to its `NFKC_Casefold` value, then the whole text put into NFC. Over ASCII it is lowercasing.
@@ -73,7 +136,7 @@ export function nfkcCasefold(text: string): string {
  * `text` in NFD, the step Unicode D147 puts ahead of the `NFKC_Casefold` mapping. Without it a
  * composed and a decomposed spelling that are NFC-equal can fold apart (`Á` + U+0345), and no
  * comparison may go below NFC. Allocation-free for text below U+00C0, which has no canonical
- * decomposition. Canonical decomposition is covered by the same stability policy as NFC.
+ * decomposition.
  */
 function nfdFloor(text: string): string {
   for (let i = 0; i < text.length; i++) {

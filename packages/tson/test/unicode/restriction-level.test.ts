@@ -4,7 +4,7 @@ import {
   DEFAULT_RESTRICTION_UNIT,
   satisfiesRestrictionLevel,
 } from '../../src/unicode/restriction-level.js';
-import { scriptNamed } from '../../src/unicode/uts39.js';
+import { scriptNamed } from '../../src/unicode/script.js';
 
 // UTS #39 §5.2's restriction levels and [TSON-DATA] §8.2's unit refinement — two independent
 // axes. Mixed-script names are built from code points, never typed: the whole subject is

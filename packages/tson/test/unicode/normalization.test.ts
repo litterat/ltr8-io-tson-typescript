@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { hostProperty } from '../../src/unicode/host.js';
 import {
   applyNormalization,
   asciiLowercase,
   describeToken,
   holdsNormalization,
   nfkcCasefold,
-} from '../../src/unicode/normalization.js';
-import {
-  compatibilityDecompositionOf,
-  NORMALIZATION_UNICODE_VERSION,
   nfkcCasefoldOf,
-} from '../../src/unicode/normalization-tables.js';
+} from '../../src/unicode/normalization.js';
 
 // [TSON-SCHEMA] §5.5: a text value is its token's text put into the type's `normalization` form.
 // Built from code points where a literal would be unreviewable.
@@ -81,32 +80,61 @@ describe('describeToken -- how a refusal names a token (§5.5)', () => {
   });
 });
 
-describe('the checked-in normalization tables', () => {
-  it('record the Unicode version they were derived from', () => {
-    expect(NORMALIZATION_UNICODE_VERSION).toMatch(/^\d+\.\d+$/);
-  });
-
-  it('name the Kelvin sign and a soft hyphen', () => {
+describe("NFKC_Casefold, derived from the host's normalization and case mappings", () => {
+  it('names the Kelvin sign and a soft hyphen', () => {
     expect(nfkcCasefoldOf(0x212a)).toBe('k');
     expect(nfkcCasefoldOf(0xad)).toBe('');
     expect(nfkcCasefoldOf(0x61)).toBeUndefined();
-    expect(compatibilityDecompositionOf(0xfb01)).toBe('fi');
-    expect(compatibilityDecompositionOf(0xe9)).toBeUndefined();
+    expect(nfkcCasefoldOf(0xfb01)).toBe('fi');
   });
 
-  // The tables are authoritative and the host is not consulted at runtime; this checks them
-  // against the host only when the host carries the same Unicode version, as
-  // `npm run check:unicode` does.
-  it.runIf(process.versions.unicode === NORMALIZATION_UNICODE_VERSION)(
-    "agree with the host's own NFKC over every non-surrogate code point (same Unicode version)",
+  it('folds where uppercasing and then lowercasing would not', () => {
+    expect(nfkcCasefoldOf(0x1e9e)).toBe('ss'); // capital sharp s, which takes a second pass
+    expect(nfkcCasefoldOf(0xdf)).toBe('ss');
+    expect(nfkcCasefoldOf(0x3c2)).toBe('\u03c3'); // final sigma
+    expect(nfkcCasefoldOf(0x131)).toBeUndefined(); // dotless i folds to itself
+    expect(nfkcCasefoldOf(0x13a0)).toBeUndefined(); // a Cherokee capital is its own fold
+    expect(nfkcCasefoldOf(0xab70)).toBe('\u13a0'); // and its small letter folds to it
+    expect(nfkcCasefoldOf(0x13f8)).toBe('\u13f0');
+  });
+
+  // `DerivedNormalizationProps.txt` states the property for the newest Unicode version carried.
+  // A character's value never changes once it is assigned, so the host is held to the file for
+  // every code point the host assigns. The file is the reference library's, so this skips
+  // without it.
+  const file = fileURLToPath(
+    new URL(
+      '../../../../.references/ltr8-unicode-identifier-java/src/tables/resources/io/ltr8/unicode/identifier/ucd/18.0.0/DerivedNormalizationProps.txt',
+      import.meta.url,
+    ),
+  );
+  it.skipIf(!existsSync(file))(
+    "is the Unicode data file's NFKC_CF for every code point the host assigns",
     () => {
-      const disagreements: number[] = [];
-      for (let cp = 0; cp <= 0x10ffff; cp++) {
-        if (cp >= 0xd800 && cp <= 0xdfff) continue;
-        const text = String.fromCodePoint(cp);
-        if (applyNormalization('NFKC', text) !== text.normalize('NFKC')) disagreements.push(cp);
+      const stated = new Map<number, string>();
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        const [range, property, value] = line
+          .replace(/#.*/, '')
+          .split(';')
+          .map((field) => field.trim());
+        if (property !== 'NFKC_CF' || range === undefined) continue;
+        const [low, high] = range.split('..').map((hex) => parseInt(hex, 16));
+        const mapped = (value ?? '')
+          .split(/\s+/)
+          .filter((hex) => hex !== '')
+          .map((hex) => String.fromCodePoint(parseInt(hex, 16)))
+          .join('');
+        for (let cp = low ?? 0; cp <= (high ?? low ?? 0); cp++) stated.set(cp, mapped);
       }
-      expect(disagreements).toEqual([]);
+      expect(stated.size).toBeGreaterThan(10000);
+
+      const unassigned = hostProperty('Cn');
+      const disagreements: string[] = [];
+      for (let cp = 0; cp <= 0x10ffff; cp++) {
+        if ((cp >= 0xd800 && cp <= 0xdfff) || unassigned(cp)) continue;
+        if (nfkcCasefoldOf(cp) !== stated.get(cp)) disagreements.push(cp.toString(16));
+      }
+      expect(disagreements.slice(0, 10)).toEqual([]);
     },
   );
 });

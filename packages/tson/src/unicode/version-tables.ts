@@ -3,88 +3,17 @@
  * version carried: `Identifier_Status=Allowed` (UTS #39 §3.1) and the confusables map (UTS #39
  * §4), with the code points each version newly assigns, which tell a host's version.
  *
- * GENERATED FILE — do not edit by hand. Regenerate with `npm run gen:unicode-versions`, which
- * reads the Unicode data files and gives the same output on every host.
+ * GENERATED FILE — do not edit by hand. Regenerate with `npm run gen:identifier`, which reads
+ * the Unicode data files and gives the same output on every host.
  */
+
+import { ranges, removeSources, setEntries } from './encoded.js';
 
 /** The Unicode versions carried, oldest first. */
 export const UNICODE_VERSIONS = ['16.0', '17.0', '18.0'] as const;
 
 /** A Unicode version carried. */
 export type UnicodeVersion = (typeof UNICODE_VERSIONS)[number];
-
-const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-/**
- * The varints `encoded` holds. Base64 is decoded here rather than by `atob` or `Buffer`,
- * neither of which every host this runs on declares.
- */
-function varints(encoded: string): number[] {
-  const lookup = new Int16Array(128).fill(-1);
-  for (let i = 0; i < BASE64_ALPHABET.length; i++) lookup[BASE64_ALPHABET.charCodeAt(i)] = i;
-
-  const values: number[] = [];
-  let value = 0;
-  let shift = 0;
-  let bits = 0;
-  let held = 0;
-  for (let i = 0; i < encoded.length; i++) {
-    const sextet = lookup[encoded.charCodeAt(i)] ?? -1;
-    if (sextet < 0) break; // padding, which ends the text
-    bits = (bits << 6) | sextet;
-    held += 6;
-    if (held < 8) continue;
-    held -= 8;
-    const byte = (bits >> held) & 0xff;
-    bits &= (1 << held) - 1;
-    value |= (byte & 0x7f) << shift;
-    if (byte < 0x80) {
-      values.push(value);
-      value = 0;
-      shift = 0;
-    } else {
-      shift += 7;
-    }
-  }
-  return values;
-}
-
-/** The ranges `encoded` holds, as pairs: the first and last code point of each, in order. */
-function ranges(encoded: string): Uint32Array {
-  const values = varints(encoded);
-  const pairs = new Uint32Array(values.length);
-  let next = 0;
-  for (let i = 0; i + 1 < values.length; i += 2) {
-    const low = next + (values[i] ?? 0);
-    const high = low + (values[i + 1] ?? 0);
-    pairs[i] = low;
-    pairs[i + 1] = high;
-    next = high + 1;
-  }
-  return pairs;
-}
-
-/** Sets in `map` the entries `encoded` holds. */
-function setEntries(map: Map<number, string>, encoded: string): void {
-  const values = varints(encoded);
-  let source = 0;
-  for (let i = 0; i < values.length;) {
-    source += values[i++] ?? 0;
-    const count = values[i++] ?? 0;
-    let replacement = '';
-    for (let k = 0; k < count; k++) replacement += String.fromCodePoint(values[i++] ?? 0);
-    map.set(source, replacement);
-  }
-}
-
-/** Removes from `map` the sources `encoded` holds. */
-function removeSources(map: Map<number, string>, encoded: string): void {
-  let source = 0;
-  for (const gap of varints(encoded)) {
-    source += gap;
-    map.delete(source);
-  }
-}
 
 const ALLOWED: Record<UnicodeVersion, string> = {
   '16.0':

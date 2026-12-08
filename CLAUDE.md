@@ -32,8 +32,9 @@ port is written against:
   `main` turned this repo's CI red on an upstream commit with no change here.
 - `.references/ltr8-unicode-identifier-java` — the Unicode identifier library the reference is
   built on, **pinned** to its 1.0.0 release. Its `src/tables/resources/.../ucd/<version>/` holds
-  the Unicode data files `scripts/gen-unicode-version-tables.mjs` reads: `IdentifierStatus.txt`,
-  `confusables.txt` and `DerivedGeneralCategory.txt` for each Unicode version carried.
+  the Unicode data files `scripts/gen-identifier-tables.mjs` reads: `IdentifierStatus.txt`,
+  `confusables.txt` and `DerivedGeneralCategory.txt` for each Unicode version carried, and for the
+  newest the files of the joining properties and `DerivedNormalizationProps.txt`.
 
 The first two are required before the conformance project will run. A SessionStart hook fetches them
 automatically in cloud sessions; run the script yourself locally.
@@ -92,11 +93,9 @@ weight:
   Keep it that way.
 - Only `src/pattern` may import `@ltr8/iregex`, which a `no-restricted-imports` rule holds rather
   than a zone, the library being a package. It is the TypeScript counterpart of the reference's
-  `ltr8-iregex`, with no dependency and no Unicode data of its own: its `\p{..}` is judged by a
-  source of general categories its caller passes, and by the host where none is passed.
-  `src/pattern` is the one place that passes it, binding the library to
-  `unicode/general-category.ts`, and is what `./regex` publishes. A pattern read through any other
-  door would mean what the host's Unicode version says, which is why there is no other door.
+  `ltr8-iregex`, with no dependency and no Unicode data of its own: its `\p{..}` is judged by the
+  host's General_Category, as every other property here is. `src/pattern` is the one door to it,
+  naming the dependency once, and is what `./regex` publishes.
 - `src/json` (the Part 3 JSON encoding, published under `./json`) may not import `lexer`, `stream`,
   `reader`, `compiler`, `tree`, `write` or `facade` — the TypeScript form of the reference's own
   `tson-json` module carrying no dependency on `tson-compiler`. It may import `core`, `io`,
@@ -105,8 +104,8 @@ weight:
   JSON-side bug can never come from the text reader and cannot introduce one there. `IDIOM-DEBT.md`
   §9 records where this costs a second copy of the read-plan shape and what would unify it.
 - `src/unicode` imports nothing outside itself. It is the reference's `ltr8-unicode` module, which
-  has no project dependency: Unicode Character Database properties and the algorithms over them,
-  liftable into a package of its own. It declares the types its functions take (`Normalization`,
+  has no project dependency: the identifier rules of UAX #31, UAX #15 and UTS #39 over the host's
+  character data and the few tables no host answers, liftable into a package of its own. It declares the types its functions take (`Normalization`,
   `IdentifierBase`, `IdentifierProfileDeclaration`), and `schema/meta` keeps the same two unions as
   local stand-ins, since neither may import the other; `schema-bindings.test.ts` fails the
   typecheck if they differ. The policy types (`IdentifierPolicy`, `TokenPolicy`, `ProcessorPolicy`)
@@ -159,53 +158,64 @@ This port is the spec's second implementation, and the first in a language witho
 types. Where the prose resolves ambiguously, or where TypeScript forces a different reading, say so
 in conversation rather than silently picking.
 
-- Identifier characters use real `XID_Start`/`XID_Continue` tables, and the reference agrees.
-  Approximating them with a host predicate like `Character.isUnicodeIdentifier*` is the trap: it
-  admits every _identifier-ignorable_ character, so U+00AD, U+2060, U+FEFF and the non-whitespace
-  ISO controls all reach an unquoted token. Note that ZWNJ and ZWJ are _not_ in
+- Identifier characters are the real `XID_Start`/`XID_Continue` properties, and the reference
+  agrees. Approximating them with a host predicate like `Character.isUnicodeIdentifier*` is the
+  trap: it admits every _identifier-ignorable_ character, so U+00AD, U+2060, U+FEFF and the
+  non-whitespace ISO controls all reach an unquoted token. Note that ZWNJ and ZWJ are _not_ in
   that list any more: §7.1 admits both into the token profile, because they are `XID_Continue`, and
   what makes that safe is the identifier grammar's contextual rule at naming positions (§7.7 rule
   2), not a subtraction from the profile.
 
-  **The tables are checked in and authoritative; the host is not consulted for these
-  properties.** NFC and NFD are the exceptions, and deliberate ones: `unicode/nfc.ts` and
-  `unicode/normalization.ts` call `String.prototype.normalize`, which is ECMA-262 rather than
-  `Intl` and so needs no data of its
-  own to ship. That is safe where shipping a table would not be, because Unicode's own
-  normalization stability policy freezes it: a character's canonical decomposition never changes
-  once encoded, and no new canonically-decomposable characters are added — so for every character
-  the checked-in `XID` tables admit, every host answers the NFC and NFD questions identically (NFD
-  is canonical decomposition, covered by the same policy; `skeleton.ts` uses it too).
-  NFC and NFD are the _only_ normalization forms the host answers: `NFKC` and `NFKC_CASEFOLD` (the
-  `normalization` facet's compatibility forms, which decide which spellings of a name are one
-  value) read a checked-in compatibility-decomposition table and `NFKC_Casefold` table, and
-  `ASCII_CASEFOLD` maps A–Z alone. Never call `toLowerCase` or `Intl` for a fold. The tables
-  themselves are
-  generated by `scripts/gen-unicode-tables.mjs` into `src/unicode/xid.ts` (identifiers) and
-  `src/unicode/general-category.ts` (general categories, for a pattern's `\p{..}`), and by
-  `scripts/gen-normalization-tables.mjs` into `src/unicode/normalization-tables.ts`, and — for the
-  `hostname` and `host` atoms and the identity rules of §2.2.1 — by `scripts/gen-idna-tables.mjs`
-  into `src/net/idna-tables.ts` (RFC 5892's IDNA2008 derived property) and
-  `scripts/gen-bidi-tables.mjs` into `src/net/bidi-tables.ts` (the `Bidi_Class` values RFC
-  5893's rule reads). Two tables are a Unicode version's and not the host's, because UTS #39 changes
-  them for characters that already existed: `Identifier_Status` and the confusables map are
-  generated by `scripts/gen-unicode-version-tables.mjs` into `src/unicode/version-tables.ts`, once
-  for each of Unicode 16.0, 17.0 and 18.0, from the data files of
-  `.references/ltr8-unicode-identifier-java`. `unicode/version.ts` reads them through a `Unicode`
-  object of one version, and `core/unicode.ts` is the one place this processor chooses which:
-  16.0, the version of every other table. `check:unicode` regenerates that file on every host and
-  requires a no-op diff, the data files being the same everywhere. ECMAScript has no property escape for `Bidi_Class`, so the Bidi generator
-  reads the `@unicode/unicode-16.0.0` UCD package instead of the host; that package is installed
-  with `npm install --no-save` for the run and is never a dependency of the repository. All five
-  record the `UNICODE_VERSION` they were derived from, and `npm run check:unicode` requires the five
-  to agree on one version. This matters more than it looks: pinning a Node major
-  does **not** pin the character data. GitHub's Node 24 runners carry Unicode 17.0 while other
-  Node 24 builds carry 16.0, which changes `XID_Start` from 684 ranges to 691 — i.e. it changes
-  which documents are well-formed. `npm run check:unicode` therefore regenerates the four
-  host-derivable tables (the Bidi table is recorded-only) and requires a no-op diff only when the
-  host's version matches theirs, and reports rather than fails when it does not. Regenerating
-  on a host with a different Unicode version is a **behavioural change** and belongs in its own
-  commit.
+  **A processor answers as its host's Unicode version, and says which.** Every implementation
+  runs on a host that carries one version of the Unicode Character Database, and two hosts on
+  different versions are a fact of a distributed system that no table checked in here can undo. So
+  every property the host can answer is asked of the host and carried nowhere: `XID_Start`,
+  `XID_Continue`, `General_Category`, `Script`, `Default_Ignorable_Code_Point` through the
+  property escapes of a regular expression (`unicode/host.ts`), and the four normalization forms
+  through `String.prototype.normalize`, both ECMA-262 rather than `Intl`. `NFKC_Casefold` is
+  derived from the host's normalization and case mappings (`unicode/normalization.ts`), and
+  `ASCII_CASEFOLD` maps A–Z alone. A refusal the host's data decided names the version that judged
+  and says when that version does not assign the character (`unicode/version.ts`,
+  `hostJudgement`), which is what tells a reader to change the host. Do not check in a table of a
+  property the host answers, and do not ask `Intl`.
+
+  A table is carried only for what no host answers, and all of them are generated by
+  `scripts/gen-identifier-tables.mjs` from the Unicode data files of
+  `.references/ltr8-unicode-identifier-java`, the same on every host:
+  - `src/unicode/version-tables.ts` — `Identifier_Status` and the confusables map, which UTS #39
+    changes for characters that already existed, so once for each of Unicode 16.0, 17.0 and 18.0,
+    with the code points each version newly assigns. `unicode/version.ts` reads them through a
+    `Unicode` object of one version: `unicodeRuntime()` is the host's, told by which versions'
+    newly assigned code points the host assigns; `unicodeOf` forces one, and changes these two
+    tables and nothing else. `core/unicode.ts` is the one place this processor chooses, and it
+    chooses the host's.
+  - `src/unicode/joining-tables.ts` — `Joining_Type`, `Canonical_Combining_Class` and
+    `Indic_Syllabic_Category`, at the newest version carried. A later version states them for the
+    characters it adds and leaves the ones it had, so one table answers every host.
+
+  `src/unicode/script.ts` lists the script names, since a host says whether a code point is of a
+  script it is asked about and names none; `script.test.ts` fails on a host with a script the
+  list lacks.
+
+  The network tables are another matter and stay of one recorded version: for the `hostname` and
+  `host` atoms and the identity rules of §2.2.1, `scripts/gen-idna-tables.mjs` writes
+  `src/net/idna-tables.ts` (RFC 5892's IDNA2008 derived property) from the host's data, and
+  `scripts/gen-bidi-tables.mjs` writes `src/net/bidi-tables.ts` (the `Bidi_Class` values RFC
+  5893's rule reads) from the `@unicode/unicode-16.0.0` UCD package, ECMAScript having no property
+  escape for `Bidi_Class`; that package is installed with `npm install --no-save` for the run and
+  is never a dependency of the repository. Both record the `UNICODE_VERSION` they were derived
+  from.
+
+  `npm run check:unicode` regenerates the identifier tables on every host and requires a no-op
+  diff. It requires the two network tables to agree on one version, and regenerates
+  `idna-tables.ts` only when the host's version matches theirs, reporting rather than failing
+  when it does not. Regenerating a network table on a host with a different Unicode version is a
+  **behavioural change** and belongs in its own commit.
+
+  Pinning a Node major does **not** pin the character data: Node 24.3.0 carries Unicode 16.0 and
+  GitHub's newest Node 24 a later version, which changes `XID_Start` — i.e. which documents are
+  well-formed. CI therefore runs on both, and a test must hold on any host: one that needs a
+  version's answer asks `unicodeOf` for it and never assumes the host's.
 
 - Every built-in atom is parsed here from scratch, since JS has no host `UUID`, `InetAddress`,
   `LocalDate` or `BigDecimal` to delegate to. `.references/ltr8-io-tson-java/CONFORMANCE.md` records
@@ -244,6 +254,10 @@ in conversation rather than silently picking.
 run of all of them locally is what a green run there means -- and a gate missing from this list is
 one nobody runs until CI says so.
 
+CI runs the list twice, on Node 24.3.0 and on the newest Node 24, which carry different Unicode
+versions. A local run is one host's: a change to what a name or token admits can pass here and fail
+on the other host, and the job that fails says which Unicode version it ran on.
+
 ```bash
 ./scripts/fetch-references.sh   # populate .references/ (required for conformance)
 npm ci                          # ci, never install -- see below
@@ -251,7 +265,7 @@ npm run typecheck               # tsc --build
 npm run lint
 npm run format:check            # prettier --check; `npm run format` writes
 npm run check:lockfile          # every declared peer resolves within the lockfile
-npm run check:unicode           # the tables against the host's own UCD, when the versions match
+npm run check:unicode           # each checked-in table against what it is generated from
 npm test                        # unit
 npm run test:conformance        # the shared vectors
 npm run build                   # tsup, ESM + CJS + dts
@@ -335,7 +349,8 @@ The rules the runner must keep:
 - **Report every skip, and skip only for the four legitimate grounds** — an encoding we do not
   read (`utf-16`, `utf-32`; `invalid-utf8` is not one, it must reach the lexer), a `class2/` vector
   under a Class 1 processor (not this port), anything under `proposed/`, and a `refused` vector
-  naming a UTS #39 data version this build does not carry. Anything else is a failure.
+  naming a UTS #39 data version this processor does not judge by, which is its host's. Anything
+  else is a failure.
 - **Compare every name as written.** No entry is minted (Part 2 §8.2; a type at a slot stays where
   it is written), so nothing carries an implementation-chosen suffix. An expected resolved form
   lists complete entries only, and each key's `@meta.application` and `@meta.completion` are

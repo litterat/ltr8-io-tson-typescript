@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { UNICODE_VERSION, isNd, isXidContinue, isXidStart } from '../src/unicode/xid.js';
+import { isNd, isXidContinue, isXidStart } from '../src/unicode/xid.js';
 import { isNfc } from '../src/unicode/nfc.js';
-
-/**
- * The host's Unicode version, when it can be determined. `process.versions.unicode` is a Node
- * detail and the package itself never reads it — but a test may, and the exhaustive cross-checks
- * below are only meaningful when the host agrees with the generated tables.
- */
-const hostUnicodeVersion: string | undefined = (
-  globalThis as { process?: { versions?: { unicode?: string } } }
-).process?.versions?.unicode;
-
-const hostMatches = hostUnicodeVersion === UNICODE_VERSION;
-const describeIfHostMatches = hostMatches ? describe : describe.skip;
 
 const MAX_CODE_POINT = 0x10ffff;
 
@@ -21,11 +9,7 @@ function isSurrogate(codePoint: number): boolean {
   return codePoint >= 0xd800 && codePoint <= 0xdfff;
 }
 
-describe('generated Unicode tables', () => {
-  it('records the Unicode version the tables were derived from', () => {
-    expect(UNICODE_VERSION).toMatch(/^\d+\.\d+$/);
-  });
-
+describe("the identifier properties, over the host's character data", () => {
   it('accepts ASCII letters as identifier starts and continues', () => {
     for (const ch of 'abzABZ') {
       const cp = ch.codePointAt(0);
@@ -37,7 +21,7 @@ describe('generated Unicode tables', () => {
 
   it('accepts digits as continues but not as starts', () => {
     // This is the distinction that separates XID_Continue from XID_Start. A generator that
-    // applies the start rule to both produces a XID_Continue table with no digits in it, which
+    // applies the start rule to both produces an XID_Continue with no digits in it, which
     // every numeric-suffixed identifier would then be rejected for.
     for (let cp = 0x30; cp <= 0x39; cp++) {
       expect(isXidStart(cp)).toBe(false);
@@ -46,10 +30,8 @@ describe('generated Unicode tables', () => {
     }
   });
 
-  it('treats XID_Start and XID_Continue as distinct tables', () => {
-    // A regression guard with teeth: the two tables were briefly byte-identical because both
-    // were derived with the start rule. Any code point that continues but cannot start proves
-    // they are not the same set.
+  it('treats XID_Start and XID_Continue as distinct properties', () => {
+    // Any code point that continues but cannot start proves they are not the same set.
     expect(isXidContinue(0x30)).toBe(true);
     expect(isXidStart(0x30)).toBe(false);
   });
@@ -127,24 +109,12 @@ describe('generated Unicode tables', () => {
   });
 });
 
-describeIfHostMatches(`exhaustive cross-check against host Unicode ${UNICODE_VERSION}`, () => {
-  // These walk the whole code space and compare the checked-in tables against the host's own
-  // property data. They run only when the host's Unicode version matches the one the tables
-  // were generated from — a mismatch is a real condition (Node 22 and Node 24 ship different
-  // versions), not a failure, and skipping says so rather than producing a false red.
+describe('the identifier properties over every code point', () => {
+  // XID is ID closed under NFKC (UAX #31), which holds on a host of any Unicode version: these
+  // walk the whole code space and hold the properties to that definition.
 
   const idStart = /^\p{ID_Start}$/u;
   const idContinue = /^\p{ID_Continue}$/u;
-  const nd = /^\p{Nd}$/u;
-
-  it('matches the host exactly for Nd', () => {
-    const mismatches: number[] = [];
-    for (let cp = 0; cp <= MAX_CODE_POINT; cp++) {
-      if (isSurrogate(cp)) continue;
-      if (isNd(cp) !== nd.test(String.fromCodePoint(cp))) mismatches.push(cp);
-    }
-    expect(mismatches).toEqual([]);
-  });
 
   it('is a subset of ID_Start, differing only where NFKC closure fails', () => {
     const unexpected: number[] = [];
@@ -152,7 +122,7 @@ describeIfHostMatches(`exhaustive cross-check against host Unicode ${UNICODE_VER
       if (isSurrogate(cp)) continue;
       const ch = String.fromCodePoint(cp);
       if (!isXidStart(cp)) continue;
-      // Everything the table accepts must at minimum be ID_Start.
+      // Everything XID_Start holds must at minimum be ID_Start.
       if (!idStart.test(ch)) unexpected.push(cp);
     }
     expect(unexpected).toEqual([]);
@@ -216,14 +186,10 @@ describeIfHostMatches(`exhaustive cross-check against host Unicode ${UNICODE_VER
   });
 });
 
-describe('NFC is the one property read from the host, and stably so', () => {
-  // `unicode/xid.ts` and `unicode/general-category.ts` ship their own tables precisely because
-  // two hosts on different Unicode versions disagree about them. NFC is different: Unicode's
-  // normalization stability policy freezes a character's canonical decomposition once it is
-  // encoded, and adds no new canonically-decomposable characters — so `String.prototype.normalize`
-  // cannot disagree across versions about anything the checked-in tables admit. These pin the
-  // cases that policy covers, so a host that somehow answered differently would fail here rather
-  // than silently change which documents are well-formed.
+describe('NFC, which hosts of every Unicode version answer alike', () => {
+  // Unicode's normalization stability policy freezes a character's canonical decomposition once
+  // it is encoded, and adds no new canonically-decomposable characters, so
+  // `String.prototype.normalize` cannot disagree across versions about a character both assign.
 
   it('accepts a precomposed character and rejects its decomposed spelling', () => {
     // Written with escapes rather than literal text: the two spellings are indistinguishable on
@@ -240,7 +206,7 @@ describe('NFC is the one property read from the host, and stably so', () => {
     }
   });
 
-  it('agrees with the host across every code point the XID tables admit as a start', () => {
+  it('agrees with the host across every code point that can start an identifier', () => {
     // The claim in full: for the characters this library will actually let into an unquoted token,
     // our answer and the host's are the same. Cheap enough to check exhaustively.
     const disagreements: number[] = [];

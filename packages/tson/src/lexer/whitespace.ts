@@ -3,8 +3,8 @@
  *
  * UAX #31 guarantees `Pattern_White_Space` is immutable — membership never changes between
  * Unicode versions, unlike `XID_Start`/`XID_Continue`/`Nd` in `unicode/xid.ts`, which grow.
- * That is why this is a fixed, hand-written check rather than a generated table: there is
- * nothing for a table to encode that could ever go stale.
+ * That is why this is a fixed, hand-written check that asks no host: every host of every
+ * version would answer the same.
  *
  * §7.2 rule 1 — following UAX #31 requirement R3a-1 — divides the eleven members into three
  * groups with three different treatments, matching the grammar's three productions:

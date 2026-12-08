@@ -83,7 +83,7 @@ export type { LinkedSchema, LinkDeps } from './link/link.js';
 // The identifier policy (names), the script policy (values: the token policy), and the plain
 // functions that derive a relaxed copy. Relaxation is a code decision at the call site; no
 // document, schema or environment variable selects a policy. `scriptNamed`/`scriptName` resolve a
-// script a caller names as text (e.g. `Latin+Cyrillic`) to the {@link ScriptId} this build assigns.
+// script a caller names as text (e.g. `Latin+Cyrillic`) to the {@link ScriptId} the host knows it by.
 export {
   DEFAULT_IDENTIFIER_POLICY,
   DEFAULT_TOKEN_POLICY,
@@ -97,5 +97,5 @@ export {
 } from './core/policy.js';
 export type { IdentifierPolicy, ProcessorPolicy, TokenPolicy } from './core/policy.js';
 export type { RestrictionLevel } from './unicode/restriction-level.js';
-export { scriptNamed, scriptName } from './unicode/uts39.js';
-export type { ScriptId } from './unicode/uts39.js';
+export { scriptNamed, scriptName } from './unicode/script.js';
+export type { ScriptId } from './unicode/script.js';
