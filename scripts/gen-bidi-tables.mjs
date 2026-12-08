@@ -2,7 +2,7 @@
 /**
  * Generates the checked-in Bidi_Class table:
  *
- *   packages/tson/src/unicode/bidi-tables.ts   the eleven Bidi_Class values RFC 5893's Bidi rule
+ *   packages/tson/src/net/bidi-tables.ts   the eleven Bidi_Class values RFC 5893's Bidi rule
  *                                               distinguishes, per code point
  *
  * RFC 5893 §2's six conditions are stated over the Unicode `Bidi_Class` property, and ECMAScript
@@ -36,7 +36,7 @@ const MAX_CODE_POINT = 0x10ffff;
 const UCD_VERSION = '16.0';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/unicode/bidi-tables.ts');
+const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/net/bidi-tables.ts');
 
 /** The classes stored, by short alias and the long name the data package uses; codes are 1-based. */
 const CLASSES = [

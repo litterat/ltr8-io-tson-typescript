@@ -34,7 +34,7 @@ const GENERATED = [
   'packages/tson/src/unicode/xid.ts',
   'packages/tson/src/unicode/general-category.ts',
   'packages/tson/src/unicode/normalization-tables.ts',
-  'packages/tson/src/unicode/idna-tables.ts',
+  'packages/tson/src/net/idna-tables.ts',
 ];
 
 /**
@@ -42,7 +42,7 @@ const GENERATED = [
  * `scripts/gen-bidi-tables.mjs` reads the UCD data package instead. It is held to the same
  * recorded version as the others, and not regenerated here.
  */
-const RECORDED_ONLY = ['packages/tson/src/unicode/bidi-tables.ts'];
+const RECORDED_ONLY = ['packages/tson/src/net/bidi-tables.ts'];
 
 /** The generator that writes each file; three scripts produce the four host-derivable tables. */
 const GENERATORS = [

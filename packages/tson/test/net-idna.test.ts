@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { punycodeDecode, punycodeEncode } from '../src/atom/network/punycode.js';
-import { bidiViolation, hasRightToLeft } from '../src/unicode/bidi.js';
-import { BIDI_UNICODE_VERSION } from '../src/unicode/bidi-tables.js';
+import { bidiViolation, hasRightToLeft } from '../src/net/bidi.js';
+import { BIDI_UNICODE_VERSION } from '../src/net/bidi-tables.js';
 import {
   idnaContextual,
   idnaProperty,
@@ -15,7 +15,7 @@ import {
   isUppercase,
   uLabelProblem,
   type IdnaProperty,
-} from '../src/unicode/idna.js';
+} from '../src/net/idna.js';
 
 /** `مثال`, Arabic for "example". */
 const ARABIC = 'مثال';

@@ -11,7 +11,7 @@
  * being so, which is what lets a content-addressed name rest on it.
  */
 
-import { toNfc } from './nfc.js';
+import { toNfc } from '../unicode/nfc.js';
 import {
   CLASS_COMBINING_MARK,
   CLASS_DECIMAL_DIGIT,
@@ -38,7 +38,7 @@ import {
   SCRIPT_KATAKANA,
   scriptNamed,
   scriptOf,
-} from './uts39.js';
+} from '../unicode/uts39.js';
 
 export { IDNA_UNICODE_VERSION } from './idna-tables.js';
 
