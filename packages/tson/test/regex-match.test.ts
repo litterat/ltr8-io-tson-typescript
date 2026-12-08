@@ -84,6 +84,75 @@ describe('I-Regexp matching (RFC 9485 §3)', () => {
     expect(matches('', 'x')).toBe(false);
   });
 
+  it('matches classes of single characters, categories and escapes', () => {
+    expect(matches('[a_]+', 'a_a')).toBe(true);
+    expect(matches('[a_]', 'b')).toBe(false);
+    expect(matches('[\\p{L}_]+', 'Ab_')).toBe(true);
+    expect(matches('[\\p{L}_]', '1')).toBe(false);
+    expect(matches('[\\]\\-\\\\]+', ']-\\')).toBe(true);
+    expect(matches('[\\]\\-\\\\]', 'a')).toBe(false);
+    expect(matches('[^\\p{Nd}a]', 'b')).toBe(true);
+    expect(matches('[^\\p{Nd}a]', '7')).toBe(false);
+  });
+
+  it('matches empty branches and groups, and nested quantifiers', () => {
+    expect(matches('|', '')).toBe(true);
+    expect(matches('|', 'a')).toBe(false);
+    expect(matches('()', '')).toBe(true);
+    expect(matches('()', 'a')).toBe(false);
+    expect(matches('(a*)*', '')).toBe(true);
+    expect(matches('(a*)*', 'aaa')).toBe(true);
+    expect(matches('(a*)*', 'ab')).toBe(false);
+    expect(matches('(a{0})*', '')).toBe(true);
+    expect(matches('(a{0})*', 'a')).toBe(false);
+    expect(matches('(a|)*', '')).toBe(true);
+    expect(matches('(a|)*', 'aa')).toBe(true);
+    expect(matches('(a|)*', 'b')).toBe(false);
+  });
+
+  it('reads a hyphen first or last in a class as a literal', () => {
+    expect(matches('[--]', '-')).toBe(true);
+    expect(matches('[--]', 'a')).toBe(false);
+    expect(matches('[--]', '--')).toBe(false);
+    expect(matches('[^-]', 'a')).toBe(true);
+    expect(matches('[^-]', '-')).toBe(false);
+    expect(matches('[\\p{L}-]', '-')).toBe(true);
+    expect(matches('[\\p{L}-]', 'x')).toBe(true);
+    expect(matches('[\\p{L}-]', '1')).toBe(false);
+  });
+
+  it('escapes every metacharacter to itself', () => {
+    for (const meta of '()*+-.?[\\]^{|}') {
+      const escaped = `\\${meta}`;
+      expect(matches(escaped, meta), escaped).toBe(true);
+      expect(matches(`[${escaped}]`, meta), escaped).toBe(true);
+      expect(matches(escaped, 'a'), escaped).toBe(false);
+    }
+  });
+
+  it("admits the RFC's character ranges at their edges", () => {
+    // NormalChar and CCchar run to the surrogates and resume after them; each edge is an
+    // ordinary character.
+    const edges = [
+      0x00, 0x27, 0x2c, 0x2f, 0x3e, 0x40, 0x5a, 0x5e, 0x7a, 0x7e, 0xd7ff, 0xe000, 0x10ffff,
+    ];
+    for (const cp of edges) {
+      const c = String.fromCodePoint(cp);
+      expect(matches(c, c), cp.toString(16)).toBe(true);
+      expect(matches(`[a${c}]`, c), cp.toString(16)).toBe(true);
+    }
+    expect(matches('[.]', '.')).toBe(true);
+    expect(matches('[\\P{L}]+', '1 !')).toBe(true);
+    expect(matches('[\\P{L}]', 'a')).toBe(false);
+    expect(matches('[퟿-]', '')).toBe(true);
+  });
+
+  it('decodes the control escapes', () => {
+    expect(matches('a\\nb\\rc\\td', 'a\nb\rc\td')).toBe(true);
+    expect(matches('\\n', 'n')).toBe(false);
+    expect(matches('[\\t\\n]+', '\t\n\t')).toBe(true);
+  });
+
   it('reuses the compiled program across repeated calls to the same Regex', () => {
     const regex = parseRegex('a{2,4}b');
     expect(regex.matches('aaab')).toBe(true);

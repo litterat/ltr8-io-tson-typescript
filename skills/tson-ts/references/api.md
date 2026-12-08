@@ -469,13 +469,20 @@ the loader's job (`Tson.preload` does both).
 ## `@ltr8/tson/regex`
 
 ```ts
-function parseRegex(pattern: string): Regex; // throws TsonRegexSyntaxError
+type GeneralCategorySource = (codePoint: number) => string; // the two-letter alias: 'Lu', 'Nd', ...
+function parseRegex(pattern: string, generalCategory?: GeneralCategorySource): Regex;
 interface Regex {
   readonly pattern: string;
   readonly ast: RegexNode;
   matches(input: string): boolean; // RFC 9485 §3 full-match, linear time, no ReDoS
   isDisjointFrom(other: Regex): boolean; // exact, never "unknown"
 }
+class TsonRegexSyntaxError extends Error {
+  readonly description: string; // the reason alone
+  readonly pattern: string; // exactly as passed
+  readonly position: number; // code points, at the first code point of the construct refused
+}
+function generalCategory(codePoint: number): string; // the checked-in tables, the default source
 function parseIRegex(pattern: string): RegexNode;
 function toCodePoints(text: string): readonly number[];
 ```
@@ -483,7 +490,17 @@ function toCodePoints(text: string): readonly number[];
 A true leaf: it names no TSON type and imports nothing outside itself. Anything outside the
 interoperable subset (`\d`/`\w`/`\s`, class subtraction, captures, back-references, lookaround,
 Unicode blocks, non-greedy quantifiers) is a syntax error, not a silent acceptance.
-`\p{…}`/`\P{…}` resolves against checked-in Unicode tables, never a host regex engine.
+
+Every refusal comes from `parseRegex`, never from `matches`. Besides the grammar it refuses a
+pattern whose automaton would pass 200,000 instructions (`a{200000}`, `(a{1000}){1000}`) and one
+whose groups nest more than 1,000 deep. `message` is safe to log whatever the pattern: at most 64
+code points of it, with control characters, bidirectional controls and lone surrogates shown as
+`\uXXXX`.
+
+`\p{…}`/`\P{…}` is judged by `generalCategory` when one is passed and by checked-in Unicode
+tables otherwise, never by a host regex engine. A source's answer that is not one of the 29
+two-letter categories a scalar value can have makes `matches` throw a `RangeError`. An input
+holding a lone surrogate matches no pattern.
 
 `isDisjointFrom` is **not** [TSON-SCHEMA] §5.4's choice disjointness, which is discrimination-class
 distinctness and forbids proving more; this answers the narrower question for a schema author

@@ -436,6 +436,26 @@ describe('text_type', () => {
     expect(violations.some((v) => v.includes('I-Regexp'))).toBe(true);
   });
 
+  it('coherence: a pattern past the engine’s limits is refused at schema load, never at the first read', () => {
+    // RFC 9485 lets an implementation limit bounded quantifiers. A pattern that loaded and then
+    // threw from the first value read would be a schema whose validity depended on its data.
+    const tooLarge = checkAtomCoherence({
+      kind: 'text_type',
+      normalization: 'NONE',
+      pattern: '(a{1000}){1000}',
+    });
+    expect(tooLarge).toHaveLength(1);
+    expect(tooLarge[0]).toContain('pattern expands to too many states to compile');
+
+    const tooDeep = checkAtomCoherence({
+      kind: 'text_type',
+      normalization: 'NONE',
+      pattern: `${'('.repeat(1001)}a${')'.repeat(1001)}`,
+    });
+    expect(tooDeep).toHaveLength(1);
+    expect(tooDeep[0]).toContain('groups are nested too deeply');
+  });
+
   // ── settable-once `members` narrows by NFC-compared set, not written order (§7.5, §7.4) ─────
 
   it('narrows: members restated in another order is a restatement, not a change -- §7.5 gives set element order no meaning', () => {

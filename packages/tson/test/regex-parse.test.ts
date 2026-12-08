@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TsonRegexSyntaxError } from '../src/regex/errors.js';
+import { parseRegex } from '../src/regex/index.js';
 import type {
   Alternation,
+  AnyChar,
   CategoryEscape,
   CharClass,
   ClassRange,
   Literal,
   Repeat,
+  Sequence,
 } from '../src/regex/parse.js';
 import { parseIRegex } from '../src/regex/parse.js';
 
@@ -14,6 +17,7 @@ import { parseIRegex } from '../src/regex/parse.js';
  * `parseIRegex`: parsing and subset-validating I-Regexp (RFC 9485 §3). Proves the interoperable
  * subset is accepted, that constructs outside it (the whole point of the pin) are rejected, and
  * that a few AST shapes and I-Regexp's own semantic quirks (anchors are literals) come out right.
+ * Where each refusal is reported is `regex-refusal-position.test.ts`'s.
  */
 describe('I-Regexp parsing (RFC 9485 §3)', () => {
   it('accepts every pattern in the interoperable subset', () => {
@@ -90,22 +94,32 @@ describe('I-Regexp parsing (RFC 9485 §3)', () => {
 
   it('treats ^ and $ as ordinary literal characters, never assertions', () => {
     // I-Regexp has no anchors (RFC 9485 §3.1's ABNF admits no anchor production at all).
-    expect(parseIRegex('^')).toEqual({ kind: 'literal', codePoint: 0x5e } satisfies Literal);
-    expect(parseIRegex('$')).toEqual({ kind: 'literal', codePoint: 0x24 } satisfies Literal);
+    expect(parseIRegex('^')).toEqual({
+      kind: 'literal',
+      codePoint: 0x5e,
+      position: 0,
+    } satisfies Literal);
+    expect(parseIRegex('$')).toEqual({
+      kind: 'literal',
+      codePoint: 0x24,
+      position: 0,
+    } satisfies Literal);
   });
 
-  it('builds the expected AST shapes', () => {
+  it('builds the expected AST shapes, each node at the position of its first code point', () => {
     expect(parseIRegex('a{2,4}')).toEqual({
       kind: 'repeat',
-      atom: { kind: 'literal', codePoint: 0x61 },
+      atom: { kind: 'literal', codePoint: 0x61, position: 0 },
       min: 2,
       max: 4,
+      position: 1,
     } satisfies Repeat);
 
     const alt = parseIRegex('ab|cd') as Alternation;
     expect(alt.kind).toBe('alternation');
     expect(alt.alternatives).toHaveLength(2);
-    expect(alt.alternatives[0]).toEqual({ kind: 'sequence', pieces: expect.any(Array) as unknown });
+    expect(alt.bars).toEqual([2]);
+    expect((alt.alternatives[0] as Sequence).kind).toBe('sequence');
 
     const cls = parseIRegex('[^a-z0]') as CharClass;
     expect(cls.kind).toBe('char-class');
@@ -115,45 +129,44 @@ describe('I-Regexp parsing (RFC 9485 §3)', () => {
       low: 0x61,
       high: 0x7a,
     } satisfies ClassRange);
-    expect(cls.members[1]).toEqual({ kind: 'literal', codePoint: 0x30 } satisfies Literal);
+    expect(cls.members[1]).toEqual({
+      kind: 'literal',
+      codePoint: 0x30,
+      position: 5,
+    } satisfies Literal);
 
-    const cat = parseIRegex('\\P{Nd}') as CategoryEscape;
-    expect(cat.kind).toBe('category-escape');
-    expect(cat.category).toBe('Nd');
-    expect(cat.complement).toBe(true);
-
-    expect(parseIRegex('.')).toEqual({ kind: 'any-char' });
+    expect((parseIRegex('x\\P{Nd}') as Sequence).pieces[1]).toEqual({
+      kind: 'category-escape',
+      category: 'Nd',
+      complement: true,
+      position: 1,
+    } satisfies CategoryEscape);
+    expect(parseIRegex('.')).toEqual({ kind: 'any-char', position: 0 } satisfies AnyChar);
+    expect(parseIRegex('\\n')).toEqual({
+      kind: 'literal',
+      codePoint: 0x0a,
+      position: 0,
+    } satisfies Literal);
+    expect(parseIRegex('[\\]\\-\\\\]')).toEqual({
+      kind: 'char-class',
+      negated: false,
+      members: [
+        { kind: 'literal', codePoint: 0x5d, position: 1 },
+        { kind: 'literal', codePoint: 0x2d, position: 3 },
+        { kind: 'literal', codePoint: 0x5c, position: 5 },
+      ],
+      position: 0,
+    } satisfies CharClass);
   });
 
-  it('reports the code-point position of a syntax error', () => {
-    let caught: TsonRegexSyntaxError | undefined;
-    try {
-      parseIRegex('ab\\d');
-    } catch (e) {
-      caught = e as TsonRegexSyntaxError;
-    }
-    expect(caught).toBeInstanceOf(TsonRegexSyntaxError);
-    expect(caught?.position).toBe(3); // the 'd' after the backslash
-    expect(caught?.pattern).toBe('ab\\d');
-    expect(caught?.message).not.toBe('');
+  it('keeps the pattern as it was passed', () => {
+    expect(parseRegex('[A-Z]{3}-[0-9]{4}').pattern).toBe('[A-Z]{3}-[0-9]{4}');
   });
 
-  it('reports a position in code points, not UTF-16 units, past a supplementary-plane character', () => {
-    // '😀' is one code point (U+1F600) but two UTF-16 units; the invalid escape starts right
-    // after it, so a UTF-16-addressed parser would misreport the position as 3, not 2.
-    let caught: TsonRegexSyntaxError | undefined;
-    try {
-      parseIRegex('😀\\d');
-    } catch (e) {
-      caught = e as TsonRegexSyntaxError;
-    }
-    expect(caught?.position).toBe(2);
-  });
-
-  it('rejects an unrecognised \\p{...} category name at the position past the closing brace', () => {
-    // categories.ts's isCategoryName gate: exactly the 36 RFC 9485 IsCategory names, checked at
-    // parse time so a bad category is a syntax error, not a silently-empty match set.
+  it('refuses a category name outside the 36 RFC 9485 admits', () => {
+    // Checked at parse time, so a bad category is a syntax error, not a silently-empty match set.
     expect(() => parseIRegex('\\p{Cs}')).toThrow(TsonRegexSyntaxError); // Cs (surrogate) is excluded
+    expect(() => parseIRegex('\\p{LC}')).toThrow(TsonRegexSyntaxError); // nor is Cased_Letter admitted
     expect(() => parseIRegex('\\p{Greek}')).toThrow(TsonRegexSyntaxError);
   });
 });

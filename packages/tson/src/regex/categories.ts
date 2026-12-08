@@ -348,3 +348,86 @@ export function isInCategory(name: string, codePoint: number): boolean {
   }
   return false;
 }
+
+/** The two-letter general categories, in the order {@link CategoryRuns.leaves} numbers them. */
+const LEAF_NAMES: readonly string[] = [
+  'Lu',
+  'Ll',
+  'Lt',
+  'Lm',
+  'Lo',
+  'Mn',
+  'Mc',
+  'Me',
+  'Nd',
+  'Nl',
+  'No',
+  'Pc',
+  'Pd',
+  'Ps',
+  'Pe',
+  'Pi',
+  'Pf',
+  'Po',
+  'Zs',
+  'Zl',
+  'Zp',
+  'Sm',
+  'Sc',
+  'Sk',
+  'So',
+  'Cc',
+  'Cf',
+  'Cn',
+  'Co',
+];
+
+/** Every table's ranges as one list sorted by start, each with the index of its category. */
+interface CategoryRuns {
+  readonly starts: Uint32Array;
+  readonly ends: Uint32Array;
+  readonly leaves: Uint8Array;
+}
+
+let categoryRuns: CategoryRuns | undefined;
+
+function buildCategoryRuns(): CategoryRuns {
+  const runs: { start: number; end: number; leaf: number }[] = [];
+  LEAF_NAMES.forEach((name, leaf) => {
+    const table = LEAF_TABLES[name];
+    if (table === undefined) return;
+    for (let i = 0; i + 1 < table.length; i += 2) {
+      runs.push({ start: table[i] ?? 0, end: table[i + 1] ?? 0, leaf });
+    }
+  });
+  runs.sort((a, b) => a.start - b.start);
+  return {
+    starts: Uint32Array.from(runs, (run) => run.start),
+    ends: Uint32Array.from(runs, (run) => run.end),
+    leaves: Uint8Array.from(runs, (run) => run.leaf),
+  };
+}
+
+/**
+ * The General_Category of `codePoint` as its two-letter alias: one of the 29 the tables hold,
+ * or `Cs` for a surrogate, which is in none of them, and for a number that is no code point.
+ *
+ * One binary search over every table's ranges merged, which are built on the first call. This is
+ * the source of general categories `parseRegex` judges `\p{...}` by when a caller passes none.
+ */
+export function generalCategory(codePoint: number): string {
+  const runs = (categoryRuns ??= buildCategoryRuns());
+  let low = 0;
+  let high = runs.starts.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (codePoint < (runs.starts[mid] ?? 0)) {
+      high = mid - 1;
+    } else if (codePoint > (runs.ends[mid] ?? 0)) {
+      low = mid + 1;
+    } else {
+      return LEAF_NAMES[runs.leaves[mid] ?? 0] ?? 'Cs';
+    }
+  }
+  return 'Cs';
+}
