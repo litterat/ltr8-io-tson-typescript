@@ -14,24 +14,8 @@
  * conforming implementation judging by a different Unicode release, for a code point reassigned
  * between the two.
  */
-export * from '../regex/errors.js';
-export type {
-  Alternation,
-  AnyChar,
-  CategoryEscape,
-  CharClass,
-  ClassMember,
-  ClassRange,
-  GeneralCategorySource,
-  Group,
-  Literal,
-  Regex,
-  RegexCategory,
-  RegexNode,
-  Repeat,
-  Sequence,
-} from '../regex/index.js';
-export { parseIRegex, toCodePoints } from '../regex/index.js';
+export { TsonRegexSyntaxError } from '../regex/index.js';
+export type { GeneralCategorySource, Regex } from '../regex/index.js';
 export {
   GENERAL_CATEGORY_UNICODE_VERSION as UNICODE_VERSION,
   generalCategory,

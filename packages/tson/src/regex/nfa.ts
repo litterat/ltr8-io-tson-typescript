@@ -17,10 +17,6 @@ import type { GeneralCategorySource } from './regexCategory.js';
  *
  * Nothing here recurses over the pattern: sizing, finding the crossing and building each walk the
  * tree on a stack of their own, so compiling takes the same call stack however the pattern nests.
- *
- * Distinct from `disjoint.ts`'s symbolic construction: same Thompson construction, different
- * transition labels (an opaque test here, an interval set there), chosen for a different
- * downstream operation.
  */
 export interface NfaProgram {
   /** One opcode an instruction: {@link CONSUME}, {@link SPLIT}, {@link JUMP} or {@link MATCH}. */

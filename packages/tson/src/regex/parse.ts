@@ -4,8 +4,8 @@ import { type RegexCategory, isRegexCategory } from './regexCategory.js';
 /**
  * The abstract syntax tree of a parsed I-Regexp pattern (RFC 9485), mirroring the RFC's own
  * grammar productions. Produced by {@link parseIRegex}; nodes are pure, immutable values with no
- * matching behaviour of their own — `nfa.ts` compiles them and `pike.ts` runs the result,
- * `disjoint.ts` decides emptiness over a product of them.
+ * matching behaviour of their own — `nfa.ts` compiles them and `pike.ts` runs the result. The
+ * tree is the engine's own and is published nowhere.
  *
  * I-Regexp has no anchors (`^`/`$` are ordinary literal characters, never assertions), no
  * capture, and no back-references — so there is no anchor, capture-group, or back-reference
@@ -107,7 +107,7 @@ const CATEGORY_NAME_SHOWN = 16;
  * lone surrogate as itself. I-Regexp is code-point addressed throughout (RFC 9485 §3), so a
  * supplementary-plane character — an emoji, for instance — is always a single atom, never two.
  */
-export function toCodePoints(text: string): readonly number[] {
+function toCodePoints(text: string): readonly number[] {
   const points: number[] = [];
   for (const character of text) {
     const codePoint = character.codePointAt(0);

@@ -473,9 +473,7 @@ type GeneralCategorySource = (codePoint: number) => string; // the two-letter al
 function parseRegex(pattern: string, generalCategory?: GeneralCategorySource): Regex;
 interface Regex {
   readonly pattern: string;
-  readonly ast: RegexNode;
   matches(input: string): boolean; // RFC 9485 §3 full-match, linear time, no ReDoS
-  isDisjointFrom(other: Regex): boolean; // exact, never "unknown"
 }
 class TsonRegexSyntaxError extends Error {
   readonly description: string; // the reason alone
@@ -484,8 +482,6 @@ class TsonRegexSyntaxError extends Error {
 }
 function generalCategory(codePoint: number): string; // the checked-in tables, the default source
 const UNICODE_VERSION: string; // the Unicode version of those tables
-function parseIRegex(pattern: string): RegexNode;
-function toCodePoints(text: string): readonly number[];
 ```
 
 It names no TSON type: the engine, and the General_Category tables it is read with. Anything outside the
@@ -503,9 +499,8 @@ tables otherwise, never by a host regex engine. A source's answer that is not on
 two-letter categories a scalar value can have makes `matches` throw a `RangeError`. An input
 holding a lone surrogate matches no pattern.
 
-`isDisjointFrom` is **not** [TSON-SCHEMA] §5.4's choice disjointness, which is discrimination-class
-distinctness and forbids proving more; this answers the narrower question for a schema author
-reasoning about their own patterns.
+That is the whole surface: the syntax tree and the automaton are not published, and there is no
+test of whether two patterns share a string.
 
 ---
 

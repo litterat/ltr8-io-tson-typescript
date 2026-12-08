@@ -12,7 +12,8 @@
  * capture/back-references, lookaround, Unicode blocks, non-greedy quantifiers — as a
  * {@link TsonRegexSyntaxError}, no separate rejection pass needed, and compiles it (`nfa.ts`).
  * The resulting {@link Regex} matches in time linear in the input (`pike.ts` — no backtracking,
- * so no ReDoS) and decides disjointness against another pattern exactly (`disjoint.ts`).
+ * so no ReDoS). What is published is the pattern, the match and the refusal: the syntax tree and
+ * the automaton are the engine's own.
  *
  * **A pattern is bounded where it is parsed, never where it is matched.** A bounded quantifier
  * repeats its atom when compiled, so `a{0,1000000}` or the nested `(a{1000}){1000}` would compile
@@ -30,41 +31,23 @@
  * category test can disagree with another conforming implementation judging by a different
  * Unicode release, for a code point reassigned between the two versions.
  */
-export * from './errors.js';
-export type {
-  Alternation,
-  AnyChar,
-  CategoryEscape,
-  CharClass,
-  ClassMember,
-  ClassRange,
-  Group,
-  Literal,
-  RegexNode,
-  Repeat,
-  Sequence,
-} from './parse.js';
-export { parseIRegex, toCodePoints } from './parse.js';
-export type { GeneralCategorySource, RegexCategory } from './regexCategory.js';
+export { TsonRegexSyntaxError } from './errors.js';
+export type { GeneralCategorySource } from './regexCategory.js';
 
-import { isDisjoint } from './disjoint.js';
 import { hostGeneralCategory } from './hostCategories.js';
 import { compileNfa } from './nfa.js';
-import { type RegexNode, parseIRegex } from './parse.js';
+import { parseIRegex } from './parse.js';
 import { matcherOf } from './pike.js';
 import type { GeneralCategorySource } from './regexCategory.js';
 
 /**
- * A parsed I-Regexp pattern (RFC 9485), ready to match input and to test disjointness against
- * another pattern. Returned by {@link parseRegex}; there is no other way to construct one, so
- * `ast`/`pattern` are always in sync with what actually parsed. It holds nothing a match changes,
- * so one may be matched from within another's match.
+ * A parsed I-Regexp pattern (RFC 9485), ready to match input. Returned by {@link parseRegex};
+ * there is no other way to construct one, so `pattern` is always what actually parsed. It holds
+ * nothing a match changes, so one may be matched from within another's match.
  */
 export interface Regex {
   /** The source pattern text this was parsed from. */
   readonly pattern: string;
-  /** The parsed syntax tree. */
-  readonly ast: RegexNode;
   /**
    * Whether `input` matches this pattern in its entirety (RFC 9485 §3's full-match semantics): the
    * pattern is never searched for within the input. RFC 9485 matches sequences of Unicode scalar
@@ -75,26 +58,12 @@ export interface Regex {
    *   two-letter general categories a scalar value can have.
    */
   matches(input: string): boolean;
-  /**
-   * Whether this pattern and `other` are **disjoint** — no string matches both. Exact (regular
-   * languages have decidable intersection emptiness), so this is a definitive yes/no, never
-   * "unknown". Both patterns are judged by the source of general categories this one was parsed
-   * with, whatever source `other` was.
-   *
-   * **Not a [TSON-SCHEMA] §5.4 choice-disjointness derivation** — that rule is discrimination-
-   * class distinctness and forbids proving more ("value-set separation such as disjoint numeric
-   * bounds or disjoint patterns does not make a choice disjoint"), so two `regex`-constrained
-   * choice variants are both string-class and keep their tags however separated their languages
-   * are. This answers the narrower question, for a schema author reasoning about their own
-   * patterns.
-   */
-  isDisjointFrom(other: Regex): boolean;
 }
 
 /**
  * Parses `pattern` as I-Regexp (RFC 9485 §3) and compiles it, returning a {@link Regex} ready to
- * match and to test disjointness. Every refusal a pattern can meet is met here: a `Regex` that
- * was returned matches without throwing a {@link TsonRegexSyntaxError}.
+ * match. Every refusal a pattern can meet is met here: a `Regex` that was returned matches
+ * without throwing a {@link TsonRegexSyntaxError}.
  *
  * `generalCategory` judges `\p{..}` and `\P{..}`; the host's own Unicode data does where it is
  * absent. It lets a caller judge by the Unicode version it means.
@@ -106,14 +75,6 @@ export function parseRegex(
   pattern: string,
   generalCategory: GeneralCategorySource = hostGeneralCategory,
 ): Regex {
-  const ast = parseIRegex(pattern);
-  const matches = matcherOf(compileNfa(ast, pattern, generalCategory));
-  return {
-    pattern,
-    ast,
-    matches,
-    isDisjointFrom(other: Regex): boolean {
-      return isDisjoint(ast, other.ast, generalCategory);
-    },
-  };
+  const matches = matcherOf(compileNfa(parseIRegex(pattern), pattern, generalCategory));
+  return { pattern, matches };
 }
