@@ -837,6 +837,12 @@ record for 'base', found an array`) names the terminal regardless of how many al
       levels, over the host's character data and the tables no host answers, for Unicode 16.0,
       17.0 and 18.0. This repository asks the host one property itself, `Nd`, for the
       unquoted-token profile
+- [x] UUIDs are a library in `src/uuid/` — RFC 9562's one text form and the 16 octets read and
+      written, the order of the octets, the variant, the version and the time of a version 1, 6
+      or 7, with a refusal that states its reason and index. It imports nothing, has one door,
+      and `!uuid` is read and written through it
+- [ ] `src/uuid/` moves to `@ltr8/uuid` (`ltr8-uuid-typescript`), which makes a third runtime
+      dependency and changes the constraint that allows two
 - [x] IDNA2008 and Bidi tables — RFC 5892's derived property and `Bidi_Class`, generated into
       `src/net/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
       one recorded Unicode version by `check:unicode`

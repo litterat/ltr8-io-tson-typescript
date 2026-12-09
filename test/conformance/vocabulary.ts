@@ -59,7 +59,7 @@ import { createIpv4Parser } from '../../packages/tson/src/atom/network/ipv4.js';
 import { createIpv6Parser } from '../../packages/tson/src/atom/network/ipv6.js';
 import { createMacParser, formatMac } from '../../packages/tson/src/atom/network/mac.js';
 import { createUriParser } from '../../packages/tson/src/atom/network/uri.js';
-import { createUuidParser, formatUuid } from '../../packages/tson/src/atom/network/uuid.js';
+import { createUuidParser } from '../../packages/tson/src/atom/network/uuid.js';
 import type { ExpectedVocabularyValue } from './sidecar.js';
 
 type VocabularyReader = (token: AtomToken) => ExpectedVocabularyValue;
@@ -246,7 +246,7 @@ function buildReaders(): Readonly<Record<string, VocabularyReader>> {
     uri_reference: (token) => uriReference.write(uriReference.read(token)),
     iri: (token) => iri.write(iri.read(token)),
     iri_reference: (token) => iriReference.write(iriReference.read(token)),
-    uuid: (token) => formatUuid(uuid.read(token).bytes),
+    uuid: (token) => uuid.write(uuid.read(token)),
     mac: (token) => formatMac(mac.read(token).octets),
     email: (token) => email.write(email.read(token)),
     hostname: (token) => hostname.write(hostname.read(token)),

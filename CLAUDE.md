@@ -74,7 +74,7 @@ text and are ordinary sync functions. Above `TypeReader`, the facades drive with
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Five zones and one import rule carry real design
+fires, the fix is the import, not the rule. Six zones and one import rule carry real design
 weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
@@ -113,6 +113,16 @@ weight:
 - `src/net` may import only itself and the identifier library. It holds IDNA2008's code-point
   rules and RFC 5893's Bidi rule with the tables they read, which the reference keeps in
   `ltr8-net`: a protocol over Unicode properties, and no part of the identifier library.
+- `src/uuid` imports nothing outside itself, no library included, and nothing outside it imports
+  a file of it but `uuid/index.ts`. It is the TypeScript port of the `ltr8-uuid` project, whose
+  hub (`ltr8-io/ltr8-uuid`) states what every port answers: a UUID of RFC 9562 read from its one
+  text form and from its 16 octets, written back, ordered, and asked its variant, its version
+  and the time a version 1, 6 or 7 carries. None is made. `index.ts` is its whole surface, an
+  explicit list, and a `no-restricted-imports` pattern holds the one door; nothing in the
+  directory cites TSON or its spec. A `Uuid` there is the lower-case text, a string under a type
+  of its own; the host value of `!uuid` is TSON's (`value/types.ts`, 16 bytes), and
+  `atom/network/uuid.ts` is where the two meet. The directory moves to `@ltr8/uuid`
+  (`ltr8-uuid-typescript`), so what is written in it keeps that repository's rules.
 
 ## Conventions
 
