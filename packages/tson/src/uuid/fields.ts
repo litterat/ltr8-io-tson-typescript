@@ -55,15 +55,17 @@ export function uuidVariant(uuid: Uuid): UuidVariant {
 }
 
 /**
- * The version field, as it is: the 4 bits that are the first digit of the third group of the
- * text, 0 to 15. It is a version, saying how the UUID was made, only where the variant is
- * `RFC_9562`: 1 and 6 count time from 1582, 7 counts time from 1970, 3 and 5 are made from a
- * name by hashing, 4 is random, 8 is for a layout of the maker's own, 2 is kept for DCE
- * security, and 0 and 9 to 15 are not defined. In the other variants the same 4 bits are part of
- * a layout RFC 9562 does not define, and mean whatever that layout says.
+ * The version, which says how the UUID was made, answered only where the variant is `RFC_9562`
+ * and `undefined` in every other, the all-zero and the all-one UUIDs among them: there the same
+ * 4 bits are part of a layout RFC 9562 does not define, and are no version.
+ *
+ * Within the variant it is the version field as it is, 0 to 15: the first digit of the third
+ * group of the text. 1 and 6 count time from 1582, 7 counts time from 1970, 3 and 5 are made
+ * from a name by hashing, 4 is random, 8 is for a layout of the maker's own, 2 is kept for DCE
+ * security, and 0 and 9 to 15 are answered though RFC 9562 gives them no meaning.
  */
-export function uuidVersion(uuid: Uuid): number {
-  return digitAt(uuid, VERSION);
+export function uuidVersion(uuid: Uuid): number | undefined {
+  return uuidVariant(uuid) === 'RFC_9562' ? digitAt(uuid, VERSION) : undefined;
 }
 
 /**
@@ -84,9 +86,6 @@ export function uuidVersion(uuid: Uuid): number {
  * not lay out, and for every other variant.
  */
 export function uuidTimestamp(uuid: Uuid): UuidTimestamp | undefined {
-  if (uuidVariant(uuid) !== 'RFC_9562') {
-    return undefined;
-  }
   const first = uuid.slice(0, 8);
   const second = uuid.slice(9, 13);
   const third = uuid.slice(15, 18);
@@ -97,6 +96,7 @@ export function uuidTimestamp(uuid: Uuid): UuidTimestamp | undefined {
       return gregorian(first + second + third);
     case 7:
       return instant(BigInt(`0x${first}${second}`) * NANOSECONDS_PER_MILLISECOND);
+    // No version, in a variant RFC 9562 does not define, and every version that holds no time.
     default:
       return undefined;
   }

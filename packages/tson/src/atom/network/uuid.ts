@@ -10,7 +10,8 @@
  *
  * **`version` is the version field, whatever the variant** ([TSON-SCHEMA] §5.5: "a UUID whose RFC
  * 9562 version field equals it"). The four bits are compared as they are, so a UUID of a variant
- * RFC 9562 does not define, in which they are no version, is admitted where they equal it.
+ * RFC 9562 does not define, in which they are no version and the library answers none, is
+ * admitted where they equal it. The field is read here, from the seventh octet.
  *
  * **The host value is {@link Uuid}'s 16 bytes**, so every 128-bit value round-trips, and the text
  * written is always lower case, whichever case was read.
@@ -23,7 +24,6 @@ import {
   uuidFromBytes,
   UuidSyntaxError,
   uuidToBytes,
-  uuidVersion,
   type Uuid as UuidText,
 } from '../../uuid/index.js';
 import type { Uuid } from '../../value/types.js';
@@ -42,6 +42,11 @@ function fault(refusal: UuidSyntaxError): string {
     case 'LENGTH':
       return 'it is not 36 characters long';
   }
+}
+
+/** The high four bits of the seventh octet: the first digit of the third group of the text. */
+function versionField(bytes: Uint8Array): number {
+  return (bytes[6] ?? 0) >> 4;
 }
 
 function parse(typeRef: string, text: string): UuidText {
@@ -67,9 +72,9 @@ function parse(typeRef: string, text: string): UuidText {
 export function createUuidParser(typeRef: string, constraints: UuidType): AtomType<Uuid> {
   function read(token: AtomToken): Uuid {
     const text = token.text;
-    const uuid = parse(typeRef, text);
+    const bytes = uuidToBytes(parse(typeRef, text));
     if (constraints.version !== undefined) {
-      const version = uuidVersion(uuid);
+      const version = versionField(bytes);
       if (BigInt(version) !== constraints.version) {
         throw new TsonAtomValidationError(
           typeRef,
@@ -78,7 +83,7 @@ export function createUuidParser(typeRef: string, constraints: UuidType): AtomTy
         );
       }
     }
-    return { bytes: uuidToBytes(uuid) };
+    return { bytes };
   }
 
   function write(value: Uuid): string {

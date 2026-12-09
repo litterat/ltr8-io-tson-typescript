@@ -9,10 +9,10 @@ import {
 } from '../../src/uuid/index.js';
 
 /**
- * `uuidVersion` is the version field as it is, every one of its 16 values, and `uuidVariant` is
- * read from the top bits of the ninth octet, every one of the 16 values of its first hexadecimal
- * digit; neither field is read from bits of the other or of anything around it. `NIL_UUID` and
- * `MAX_UUID` are the RFC's.
+ * `uuidVersion` is the version field as it is, every one of its 16 values, in the variant RFC 9562
+ * defines and `undefined` in every other, and `uuidVariant` is read from the top bits of the ninth
+ * octet, every one of the 16 values of its first hexadecimal digit; neither is read from any bit
+ * around its own. `NIL_UUID` and `MAX_UUID` are the RFC's.
  */
 const NIBBLES = Array.from({ length: 16 }, (_, nibble) => nibble);
 
@@ -42,21 +42,36 @@ describe('the fields of a UUID', () => {
     ).toBe(version);
   });
 
-  it.each(NIBBLES)('the version %i is read whatever every other bit', (version) => {
+  it.each(NIBBLES)('the version %i is read whatever every other bit of the variant', (version) => {
     expect(
-      uuidVersion(parseUuid(`ffffffff-ffff-${version.toString(16)}fff-ffff-ffffffffffff`)),
+      uuidVersion(parseUuid(`ffffffff-ffff-${version.toString(16)}fff-bfff-ffffffffffff`)),
     ).toBe(version);
   });
 
   it.each(NIBBLES)('the version is read from upper-case text, %i among them', (version) => {
-    const text = `00000000-0000-${version.toString(16).toUpperCase()}000-8000-000000000000`;
+    const text = `00000000-0000-${version.toString(16).toUpperCase()}000-B000-000000000000`;
     expect(uuidVersion(parseUuid(text))).toBe(version);
   });
 
-  it.each(NIBBLES)('the version is answered where the variant digit is %i', (nibble) => {
+  it.each(VARIANTS)(
+    'a fourth group starting %s, of the variant %s, has a version only in the variant of the RFC',
+    (digit, variant) => {
+      expect(uuidVersion(parseUuid(`00000000-0000-7000-${digit}000-000000000000`))).toBe(
+        variant === 'RFC_9562' ? 7 : undefined,
+      );
+    },
+  );
+
+  it.each(NIBBLES)('no value %i of the version field is a version in another variant', (field) => {
     expect(
-      uuidVersion(parseUuid(`00000000-0000-7000-${nibble.toString(16)}000-000000000000`)),
-    ).toBe(7);
+      ['0', '7', 'c', 'd', 'e', 'f'].map((digit) =>
+        uuidVersion(parseUuid(`01234567-89ab-${field.toString(16)}def-${digit}123-456789abcdef`)),
+      ),
+    ).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('nil and max have no version', () => {
+    expect([uuidVersion(NIL_UUID), uuidVersion(MAX_UUID)]).toEqual([undefined, undefined]);
   });
 
   it.each(VARIANTS)('the variant of a fourth group starting %s is %s', (digit, variant) => {
