@@ -1,13 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the checked-in Unicode tables, each against what it is generated from.
- *
- * Two kinds of table are checked in, and each is checked its own way.
- *
- * The identifier tables (`unicode/version-tables.ts`, `unicode/joining-tables.ts`) hold what no
- * host answers, and are generated from the Unicode data files of `.references/`. The files are
- * the same everywhere, so the tables are regenerated on every host and must come out as
- * committed.
+ * Checks the checked-in Unicode tables against what they are generated from.
  *
  * The network tables (`net/idna-tables.ts`, `net/bidi-tables.ts`) are of one Unicode version,
  * which they record. `idna-tables.ts` is derived from the host's own character data, so a host
@@ -19,13 +12,15 @@
  *   the host merely cannot verify it. GitHub's Node 24 runners carry Unicode 17.0 while other
  *   Node 24 builds carry 16.0, so `node-version: 24` pins the runtime but not the character data.
  *
- * Either way the two network tables must agree with each other about which version they describe.
+ * Either way the two tables must agree with each other about which version they describe.
+ *
+ * The tables of the identifier rules are `@ltr8/unicode-identifier`'s, and are checked there.
  *
  * Exits non-zero only on a real problem.
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -64,39 +59,6 @@ if (distinct.length !== 1) {
   for (const v of versions) console.error(`  ${v.file}  ${v.version}`);
   console.error('\nRegenerate them together with `npm run gen:idna` and `npm run gen:bidi`.');
   process.exit(1);
-}
-
-/** Generated from the Unicode data files of `.references/`, alike on every host. */
-const FROM_DATA_FILES = {
-  files: [
-    'packages/tson/src/unicode/version-tables.ts',
-    'packages/tson/src/unicode/joining-tables.ts',
-  ],
-  generator: 'scripts/gen-identifier-tables.mjs',
-  reads: '.references/ltr8-unicode-identifier-java',
-};
-
-if (existsSync(join(REPO_ROOT, FROM_DATA_FILES.reads))) {
-  const committed = FROM_DATA_FILES.files.map((f) => readFileSync(join(REPO_ROOT, f), 'utf8'));
-  execFileSync('node', [join(REPO_ROOT, FROM_DATA_FILES.generator)], {
-    cwd: REPO_ROOT,
-    stdio: 'ignore',
-  });
-  const changed = FROM_DATA_FILES.files.filter(
-    (f, i) => readFileSync(join(REPO_ROOT, f), 'utf8') !== committed[i],
-  );
-  if (changed.length > 0) {
-    console.error(`These are not what ${FROM_DATA_FILES.generator} writes:`);
-    for (const f of changed) console.error(`  ${f}`);
-    console.error('The regenerated files are now on disk. Review the diff and commit them.');
-    process.exit(1);
-  }
-  console.log('The identifier tables are what the Unicode data files give.\n');
-} else {
-  console.log(
-    `${FROM_DATA_FILES.reads} is absent, so the identifier tables are not checked ` +
-      '(./scripts/fetch-references.sh fetches it).\n',
-  );
 }
 
 const tableVersion = distinct[0];

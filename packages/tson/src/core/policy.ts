@@ -5,7 +5,7 @@ import {
   type RestrictionLevel,
   type ScriptCombination,
   type ScriptId,
-} from '../unicode/index.js';
+} from '@ltr8/unicode-identifier';
 import { profileSeparates } from './identifier.js';
 import {
   DEFAULT_RESTRICTION_LEVEL,
@@ -84,7 +84,7 @@ export interface IdentifierPolicy extends ScriptRule {
   readonly perSegment: boolean;
   /**
    * Mechanism 1: no two names in one scope may share a UTS #39 `skeleton()`
-   * (`unicode/skeleton.ts`'s `firstConfusableCollision`). A relation over the scope, not a property
+   * (`@ltr8/unicode-identifier`'s `Unicode.firstCollision`). A relation over the scope, not a property
    * of one name -- it never fires on a lone name, `id_пользователя` included.
    */
   readonly skeletonDistinctness: boolean;
@@ -237,7 +237,7 @@ const HYPHEN = 0x2d;
  *
  * **Checks every character, not only ones that are already `XID_Continue`.** A TSON text name
  * reaching this function was already proven `XID_Start`/`XID_Continue`-shaped by the lexer before
- * hygiene ever runs (`unicode/identifier-profile.ts`'s `isIdentifierText`), so for that caller the
+ * hygiene ever runs (`core/identifier.ts`'s `isIdentifierText`), so for that caller the
  * two conditions coincide. **A JSON member name is not so constrained** ([TSON-JSON] §9.4 reaches
  * "every member name... that matches no declared field") -- it is an arbitrary JSON string, and a
  * character like U+0020 SPACE is outside the identifier profile entirely rather than merely
@@ -268,8 +268,8 @@ const HYPHEN = 0x2d;
 function firstDisallowedIdentifierStatusCharacter(name: string): string | undefined {
   for (const character of name) {
     const codePoint = character.codePointAt(0);
-    // `character` iterates `name` code point by code point (see `unicode/skeleton.ts`'s own
-    // identical note), so this is always defined; kept total rather than asserted.
+    // `character` iterates `name` code point by code point, so this is always defined; kept
+    // total rather than asserted.
     if (codePoint === undefined) continue;
     if (codePoint === ZWNJ || codePoint === ZWJ || codePoint === HYPHEN) continue;
     if (!unicode().isIdentifierAllowed(codePoint)) {
@@ -468,4 +468,12 @@ export function judgeName(
     });
   }
   return violations;
+}
+
+/**
+ * The name `scriptNamed` accepts back for `id`, for a report to state a permitted combination: a
+ * script is identified by the long name the Unicode Character Database gives it.
+ */
+export function scriptName(id: ScriptId): string {
+  return id;
 }

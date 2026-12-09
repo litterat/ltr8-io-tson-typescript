@@ -41,7 +41,7 @@
 import { TsonAtomValidationError } from '../../core/errors.js';
 import type { TextType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { nfc, normalize } from '../../unicode/index.js';
+import { nfc, normalize } from '@ltr8/unicode-identifier';
 import { describeToken } from '../describeToken.js';
 import { parseRegex } from '../../pattern/index.js';
 

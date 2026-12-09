@@ -36,7 +36,7 @@ import type { RecordField } from '../../schema/meta/bodies.js';
 import { typeNameOf } from '../../schema/meta/bodies.js';
 import { subtypesOf, type Namespace, type Top } from '../../schema/meta/typedef.js';
 import { admitting, selfNames } from '../../link/aliasChain.js';
-import { nfc } from '../../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { lookingAhead, type JsonReadContext } from '../readContext.js';
 import type { JsonEvent } from '../stream.js';
 import { contentOf, describeEvent, enumFormOf, fieldValueParser, type AtomForm } from './atoms.js';

@@ -1,4 +1,8 @@
-import { type RestrictionLevel, type ScriptCombination, type Unicode } from '../unicode/index.js';
+import {
+  type RestrictionLevel,
+  type ScriptCombination,
+  type Unicode,
+} from '@ltr8/unicode-identifier';
 
 /**
  * [TSON-DATA] §8.2 mechanism 3: a UTS #39 §5.2 restriction level applied over a **unit** of a

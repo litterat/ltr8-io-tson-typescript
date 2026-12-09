@@ -23,7 +23,7 @@
 import { createIdentifierParser } from '../atom/text/identifier.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../core/errors.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import { type IdentifierProfile, identifierProfileOf, normalize } from '../unicode/index.js';
+import { type IdentifierProfile, identifierProfileOf, normalize } from '@ltr8/unicode-identifier';
 import { isIdentifierText, NAME_PROFILE } from '../core/identifier.js';
 import type { FieldNameType } from './fieldNames.js';
 

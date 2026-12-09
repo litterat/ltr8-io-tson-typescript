@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { jsonCodes, load, textCodes } from './schema-read-helpers.js';
-import { nfkcCasefold } from '../src/unicode/index.js';
+import { nfkcCasefold } from '@ltr8/unicode-identifier';
 
 describe('NFKC_CASEFOLD never goes below the NFC floor (Unicode D147; change log §8.2 item 8)', () => {
   const COMPOSED = '\u00C1\u0345';

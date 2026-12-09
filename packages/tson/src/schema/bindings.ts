@@ -42,7 +42,7 @@ import {
   variant,
 } from '../bind/combinators.js';
 import { registry } from '../bind/registry.js';
-import { normalize } from '../unicode/index.js';
+import { normalize } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
 import type { FieldSlot } from '../bind/binding.js';
 import type {

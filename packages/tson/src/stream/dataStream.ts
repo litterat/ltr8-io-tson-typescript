@@ -64,7 +64,7 @@ import { isQualifiedName } from '../atom/referenceGrammar.js';
 import type { ByteInput, Task } from '../io/bytes.js';
 import { createLexer, currentToken, type Lexer } from '../lexer/lexer.js';
 import { adjacentTo, type Token, type TokenType } from '../lexer/token.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
 import { isSchemaTag, type DocumentStart, type EventSource, type TsonEvent } from './event.js';
 

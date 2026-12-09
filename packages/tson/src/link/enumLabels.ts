@@ -29,7 +29,7 @@ import { TsonAtomParseError, TsonAtomValidationError } from '../core/errors.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
 import type { EnumBody } from '../schema/meta/bodies.js';
 import type { Top } from '../schema/meta/typedef.js';
-import { type IdentifierProfile, identifierProfileOf, nfc } from '../unicode/index.js';
+import { type IdentifierProfile, identifierProfileOf, nfc } from '@ltr8/unicode-identifier';
 import { nameTypeFormRefusal } from './nameType.js';
 import { terminal } from './aliasChain.js';
 

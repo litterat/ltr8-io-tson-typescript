@@ -31,10 +31,10 @@ const tson = createTson({
 });
 ```
 
-Script combinations are `ScriptId` numbers, not names — `scriptNamed('Latin')` resolves the UCD
-`Script` property's long-form name to one, so `permittedScripts: [[scriptNamed('Latin')!,
-scriptNamed('Cyrillic')!]]` admits that combination in addition to whatever the level already
-allows. `IdentifierPolicy`, `TokenPolicy` and `ProcessorPolicy` are exported types, with
+A script combination is a list of `ScriptId`s, each the UCD `Script` property's long-form name —
+`scriptNamed('Latin')` is that name where the host knows a script by it, and `undefined` for a
+name it does not — so `permittedScripts: [[scriptNamed('Latin')!, scriptNamed('Cyrillic')!]]`
+admits that combination in addition to whatever the level already allows. `IdentifierPolicy`, `TokenPolicy` and `ProcessorPolicy` are exported types, with
 `DEFAULT_IDENTIFIER_POLICY`, `NO_IDENTIFIER_POLICY`, `perSegment`, `permitting`,
 `withRestrictionLevel`, `withSkeletonDistinctness` and `tokenPolicyAt` to derive a relaxed copy, and
 `withIdentifierPolicy(config, …)`/`withTokenPolicy(config, …)` to set one on a `Config`.

@@ -214,7 +214,7 @@ describe('checkNameHygiene: the field names of one record', () => {
   });
 
   it('an outright duplicate field name is not reported as confusable -- the two are different defects', () => {
-    // Mechanism 1 never fires on an identical repeated name (`unicode/skeleton.ts`'s own rule);
+    // Mechanism 1 never fires on an identical repeated name (a string is not confusable with itself);
     // an outright duplicate is a different rule's concern, not this module's, and this scope
     // must stay silent about it rather than misreport it as a confusable pair.
     // The fields point at a separate entry, not at `rec` itself: a required self-reference is

@@ -9,7 +9,7 @@ import {
   type ScriptCombination,
   scriptNamed,
   unicodeOf,
-} from '../src/unicode/index.js';
+} from '@ltr8/unicode-identifier';
 
 // Judged by Unicode 16.0's rules whatever the host: 18.0 makes Latin with Han one writing system.
 const UNICODE = unicodeOf('16.0');

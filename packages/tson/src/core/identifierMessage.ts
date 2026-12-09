@@ -1,4 +1,4 @@
-import { type Violation } from '../unicode/index.js';
+import { type Violation } from '@ltr8/unicode-identifier';
 
 /**
  * The message of an identifier violation as a diagnostic states it: the character's place

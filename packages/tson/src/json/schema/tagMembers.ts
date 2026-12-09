@@ -45,7 +45,7 @@
  * otherwise mirrors structurally.
  */
 import type { Task } from '../../io/bytes.js';
-import { nfc } from '../../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { lookingAhead, type JsonReadContext } from '../readContext.js';
 import type { JsonEvent } from '../stream.js';
 import { skipNextValue } from './eventSkip.js';

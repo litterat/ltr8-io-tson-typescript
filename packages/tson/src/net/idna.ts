@@ -11,7 +11,7 @@
  * being so, which is what lets a content-addressed name rest on it.
  */
 
-import { isVirama, joiningType, nfc, scriptOf } from '../unicode/index.js';
+import { isVirama, joiningType, nfc, scriptOf } from '@ltr8/unicode-identifier';
 import {
   CLASS_COMBINING_MARK,
   CLASS_DECIMAL_DIGIT,

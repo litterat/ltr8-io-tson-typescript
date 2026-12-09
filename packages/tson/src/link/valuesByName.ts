@@ -44,7 +44,7 @@ import { TYPE_NAME_GRAMMAR } from '../atom/reference.js';
 import { parseReference } from '../atom/referenceGrammar.js';
 import type { AtomType } from '../atom/contract.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import { normalize } from '../unicode/index.js';
+import { normalize } from '@ltr8/unicode-identifier';
 import { DEFAULT_NAME_TYPE } from '../schema/meta/kernel.js';
 import type { EntryFacts, MetaValue, NameSlot, Top, TypeRef } from '../schema/meta/typedef.js';
 import {

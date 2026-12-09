@@ -1,4 +1,4 @@
-import { type Normalization } from '../unicode/index.js';
+import { type Normalization } from '@ltr8/unicode-identifier';
 
 /**
  * How a refusal names a token: `'written'`, and where the type's form changed it, the value it was

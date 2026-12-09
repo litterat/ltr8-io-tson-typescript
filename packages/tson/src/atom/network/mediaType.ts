@@ -24,7 +24,7 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { asciiCasefold } from '../../unicode/index.js';
+import { asciiCasefold } from '@ltr8/unicode-identifier';
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
 

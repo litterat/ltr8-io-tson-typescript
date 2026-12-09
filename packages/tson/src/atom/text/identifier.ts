@@ -11,7 +11,7 @@
  * which the readers report as a resolver error -- so a refinement's `pattern` or `members` is only
  * ever asked of a well-formed name.
  *
- * **What is here is only the atom.** `unicode/identifier-profile.ts` owns the profile, beside the
+ * **What is here is only the atom.** `@ltr8/unicode-identifier` owns the profile, beside the
  * tables it reads, because it is not a parser: it answers *is this a legal name* over text a caller
  * already holds, and each caller decides what a failure becomes. The rule that a name the profile
  * refuses is a *parse* failure is this position's answer. Name hygiene (§8.2) is not here either:
@@ -21,7 +21,7 @@
 import { TsonAtomParseError } from '../../core/errors.js';
 import type { IdentifierType } from '../../schema/meta/atoms-text.js';
 import { identifierMessage } from '../../core/identifierMessage.js';
-import { identifierProfileOf, identifierViolation, normalize } from '../../unicode/index.js';
+import { identifierProfileOf, identifierViolation, normalize } from '@ltr8/unicode-identifier';
 import { describeToken } from '../describeToken.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { createTextFacets } from './text.js';

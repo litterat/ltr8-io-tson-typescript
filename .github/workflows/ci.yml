@@ -56,9 +56,8 @@ jobs:
         run: npm run check:lockfile
 
       - name: Unicode tables
-        # The identifier tables are regenerated from the Unicode data files and must come out as
-        # committed, on every host. The network tables are of one Unicode version, which a host
-        # can verify only when it carries that version.
+        # The network tables are of one Unicode version, which a host can verify only when it
+        # carries that version.
         run: npm run check:unicode
 
       - name: Test

@@ -1,4 +1,5 @@
 import {
+  identifierProfile,
   type IdentifierProfile,
   isNfc,
   isXidContinue,
@@ -7,7 +8,7 @@ import {
   profileAdds,
   ZWJ,
   ZWNJ,
-} from '../unicode/index.js';
+} from '@ltr8/unicode-identifier';
 
 /**
  * The identifier grammar (§7.7): the profile a name — a field name, type name, annotation name,
@@ -113,15 +114,7 @@ export function isIdentifierText(text: string): boolean {
 }
 
 /** [TSON-DATA] §7.7's profile: `XID_Start`, `XID_Continue ∪ { - }`, NFC. */
-export const NAME_PROFILE: IdentifierProfile = {
-  start: 'XID',
-  continueBase: 'XID',
-  startAdd: [],
-  continueAdd: [HYPHEN_MINUS],
-  medial: [],
-  exclude: [],
-  normalization: 'NFC',
-};
+export const NAME_PROFILE: IdentifierProfile = identifierProfile({ continueAdd: '-' });
 
 /**
  * Whether `codePoint` divides a name under `profile` into the segments a per-segment restriction

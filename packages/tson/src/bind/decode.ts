@@ -38,7 +38,7 @@ import type {
   TokenValue,
 } from '../ast/value.js';
 import { TsonReadError } from '../core/errors.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import type { Diagnostic, DiagnosticCode } from '../core/diagnostic.js';
 import type { Annotations } from '../annotations/index.js';
 import type { AtomBinding, Binding, BindingRef, RecordBinding, VariantMember } from './binding.js';

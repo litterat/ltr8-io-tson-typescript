@@ -13,7 +13,7 @@
  * change it, being the deployment the report is describing.
  *
  * **`@ltr8/tson`'s own `IdentifierPolicy`/`TokenPolicy` types are still not part of any published
- * subpath** (`unicode/index.ts`'s own top note). This module never imports them by name -- it
+ * subpath**. This module never imports them by name -- it
  * derives their shape from the `Config.identifierPolicy`/`Config.tokenPolicy` fields those types
  * back, so whatever `Config` accepts is exactly what is built here, with no second, drifting copy
  * of either type's shape. The six UTS #39 §5.2 level names below are spec vocabulary (cited in
@@ -24,7 +24,7 @@
  * (`core/policy.ts`) carry a `permittedScripts` field, as the reference implementation's
  * `IdentifierPolicy.permitting` and `TokenPolicy.permitting` do, so
  * `--identifier-scripts`/`--token-scripts` are honoured rather than refused. `scriptNamed`/`scriptName` (`@ltr8/tson`'s own top-level
- * export, not `unicode/`'s) are what resolve a script named as text to the `ScriptId` a
+ * export) are what resolve a script named as text to the `ScriptId` a
  * `permittedScripts` combination is built from, and back again for {@link "./policyNode.js"}'s
  * own rendering. **Only the UCD `Script` property's long-form names are accepted** (`Latin`, not
  * `Latn`) -- `scriptNamed`'s own doc explains why the four-letter alias form has no
@@ -45,7 +45,7 @@ export type TokenPolicy = NonNullable<Config['tokenPolicy']>;
 
 /**
  * UTS #39 §5.2's six restriction levels, loosest last -- see `@ltr8/tson`'s own `RestrictionLevel`
- * (`unicode/restriction-level.ts`) for what each admits. Restated here as a runtime list (the type
+ * for what each admits. Restated here as a runtime list (the type
  * alone cannot be iterated) because that module is not part of this package's public surface; see
  * this file's own top note.
  */

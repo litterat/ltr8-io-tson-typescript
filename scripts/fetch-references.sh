@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 #
-# Fetch the three public reference repositories the TypeScript port is written against
+# Fetch the two public reference repositories the TypeScript port is written against
 # into the gitignored .references/ directory.
 #
 #   ltr8-io-tson-java             pinned to JAVA_PIN so the port target cannot move underneath us
 #   ltr8-io-tson-test-suite       pinned to SUITE_PIN, the shared conformance corpus
-#   ltr8-unicode-identifier-java  pinned to IDENTIFIER_PIN, for the Unicode data files it carries
 #
 # Each is pinned to a commit, never a branch. Tracking the suite's main meant any vector added
 # or reshaped upstream turned this repo's CI red with no change here -- and the corpus migration
@@ -26,10 +25,6 @@ SUITE_REPO="https://github.com/litterat/ltr8-io-tson-test-suite"
 # per schema, the merged kernel with nested schema maps, types written in place, parametric
 # records, incomplete entries, dependent fields, and the extern.
 SUITE_PIN="87f4969c6ecc6f34d41b489c1da5c5c572072a2e"
-IDENTIFIER_REPO="https://github.com/ltr8-io/ltr8-unicode-identifier-java"
-# v1.0.0. The Unicode data files it carries for each version, byte for byte as unicode.org serves
-# them, are what scripts/gen-unicode-version-tables.mjs reads.
-IDENTIFIER_PIN="97aa38941dfb0418c31bb6faafe413df1a64e4e5"
 
 if [ "${1:-}" = "--force" ]; then
   echo "==> --force: removing $REF_DIR"
@@ -64,9 +59,8 @@ fetch_pinned() {
   echo "    $dir -> $(git -C "$path" rev-parse --short HEAD)"
 }
 
-fetch_pinned ltr8-io-tson-java            "$JAVA_REPO"       "$JAVA_PIN"
-fetch_pinned ltr8-io-tson-test-suite      "$SUITE_REPO"      "$SUITE_PIN"
-fetch_pinned ltr8-unicode-identifier-java "$IDENTIFIER_REPO" "$IDENTIFIER_PIN"
+fetch_pinned ltr8-io-tson-java       "$JAVA_REPO"  "$JAVA_PIN"
+fetch_pinned ltr8-io-tson-test-suite "$SUITE_REPO" "$SUITE_PIN"
 
 echo
 echo "References ready in .references/"

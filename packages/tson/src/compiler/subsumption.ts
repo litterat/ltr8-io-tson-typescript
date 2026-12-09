@@ -83,7 +83,7 @@ import { directMembers, type Member } from '../link/recordExtension.js';
 import { selfNames, terminal } from '../link/aliasChain.js';
 import { metaFormOfLexer } from './tokenForms.js';
 import type { Normalization } from '../schema/meta/atoms-text.js';
-import { normalize } from '../unicode/index.js';
+import { normalize } from '@ltr8/unicode-identifier';
 
 const PRODUCT_KINDS: ReadonlySet<string> = new Set([
   'record',

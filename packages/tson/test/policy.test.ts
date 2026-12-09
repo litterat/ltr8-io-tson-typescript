@@ -12,11 +12,10 @@ import {
   withRestrictionLevel,
   withSkeletonDistinctness,
 } from '../src/core/policy.js';
-import { scriptNamed } from '../src/unicode/index.js';
+import { scriptNamed } from '@ltr8/unicode-identifier';
 
 // [TSON-DATA] §8.2's name-hygiene policy value type. Mixed-script/confusable examples are built
-// from code points rather than typed literals, matching `unicode/skeleton.test.ts`/
-// `unicode/restriction-level.test.ts`'s own convention -- a literal confusable is unreviewable.
+// from code points rather than typed literals -- a literal confusable is unreviewable.
 
 function cp(...points: number[]): string {
   return String.fromCodePoint(...points);

@@ -26,7 +26,7 @@ import type { ByteInput, Task } from '../io/bytes.js';
 import { createLexer, currentToken, type Lexer } from '../lexer/lexer.js';
 import { adjacentTo, type Token, type TokenType } from '../lexer/token.js';
 import { isIriReference } from '../atom/network/uri.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 
 /** The cursor's whole mutable state, threaded through this module's generator functions. */
 export interface CursorState {

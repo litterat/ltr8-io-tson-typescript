@@ -14,7 +14,7 @@
  * matched by the identifier grammar (§7.7).
  */
 import { TsonAtomParseError } from '../core/errors.js';
-import { nfc } from '../unicode/index.js';
+import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
 
 /** The `expected` fragment every failure of this grammar reports. */

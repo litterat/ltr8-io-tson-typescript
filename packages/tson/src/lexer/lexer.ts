@@ -1,7 +1,7 @@
 import { TsonInternalError, TsonLexError } from '../core/errors.js';
 import { START, position, type Position } from '../core/position.js';
 import { NEED_INPUT, type ByteInput, type Task } from '../io/bytes.js';
-import { hostJudgement } from '../unicode/index.js';
+import { hostJudgement } from '@ltr8/unicode-identifier';
 import { isUnquotedTokenNfc } from './tokenNfc.js';
 import type { Token, TokenForm, TokenType } from './token.js';
 import { isUnquotedTokenContinue, isUnquotedTokenStart } from './tokenProfile.js';
