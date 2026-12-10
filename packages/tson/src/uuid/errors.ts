@@ -1,3 +1,6 @@
+import { uuidVariant, versionField } from './fields.js';
+import type { Uuid } from './uuid.js';
+
 /**
  * What was wrong with a text refused as a UUID:
  *
@@ -15,11 +18,22 @@ export type UuidSyntaxReason = 'LENGTH' | 'SEPARATOR' | 'DIGIT';
 const QUOTED = 40;
 
 /**
- * Thrown by `parseUuid` when the text is not a UUID's 36-character form, and by nothing else.
- * {@link reason} and {@link index} say what was wrong and where, and are the same in every port
- * of this library. The message is for reading and may change: it quotes at most the first 40
- * characters of the text, and shows each one outside printable ASCII, and `"` and `\`, as
- * `\uXXXX`, so that no text can break, forge or reorder a line of a log.
+ * The option of a parser that refused a UUID, in the order a parser judges them:
+ *
+ * - `VARIANT`: the UUID's variant is not one `variants` admits, or `versions` is set and the
+ *   variant is not `RFC_9562`, the only one in which a UUID has a version.
+ * - `VERSION`: the UUID is of the variant `RFC_9562`, and its version is not one `versions`
+ *   admits.
+ */
+export type UuidConstraint = 'VARIANT' | 'VERSION';
+
+/**
+ * Thrown by `parseUuid`, and by the `parse` of a parser made by `uuidParser`, when the text is
+ * not a UUID's 36-character form, and by nothing else. {@link reason} and {@link index} say what
+ * was wrong and where, and are the same in every port of this library. The message is for
+ * reading and may change: it quotes at most the first 40 characters of the text, and shows each
+ * one outside printable ASCII, and `"` and `\`, as `\uXXXX`, so that no text can break, forge or
+ * reorder a line of a log.
  */
 export class UuidSyntaxError extends SyntaxError {
   override readonly name = 'UuidSyntaxError';
@@ -38,6 +52,38 @@ export class UuidSyntaxError extends SyntaxError {
     super(message(reason, index, text));
     this.reason = reason;
     this.index = index;
+  }
+}
+
+/**
+ * Thrown by the `parse` of a parser made by `uuidParser` when the text is a UUID and the
+ * parser's options refuse it: another class than {@link UuidSyntaxError}, so that text not of
+ * the form and a UUID outside the options are told apart. {@link constraint} names the option
+ * and {@link uuid} is the UUID refused. The message is for reading and may change; it holds the
+ * UUID's own text and nothing else of the text given.
+ */
+export class UuidConstraintError extends RangeError {
+  override readonly name = 'UuidConstraintError';
+
+  /** The first option, in the order a parser judges them, that refused the UUID. */
+  readonly constraint: UuidConstraint;
+
+  /** The UUID the text names. */
+  readonly uuid: Uuid;
+
+  constructor(constraint: UuidConstraint, uuid: Uuid) {
+    super(`${uuid} ${found(constraint, uuid)}, which is not admitted`);
+    this.constraint = constraint;
+    this.uuid = uuid;
+  }
+}
+
+function found(constraint: UuidConstraint, uuid: Uuid): string {
+  switch (constraint) {
+    case 'VARIANT':
+      return `is of the variant ${uuidVariant(uuid)}`;
+    case 'VERSION':
+      return `is version ${String(versionField(uuid))}`;
   }
 }
 
