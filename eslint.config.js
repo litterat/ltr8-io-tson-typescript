@@ -113,12 +113,6 @@ export default defineConfig(
                 'internet/ is a library, network text formats, each to its RFC; it may import only itself and the identifier library.',
             },
             {
-              target: './packages/tson/src/net/**',
-              from: './packages/tson/src/!(net)/**',
-              message:
-                'net/ holds IDNA2008 and the Bidi rule over Unicode properties; it may import only itself and the identifier library.',
-            },
-            {
               target: './packages/tson/src/tree/**',
               from: './packages/tson/src/!(tree|core|annotations|value)/**',
               message:

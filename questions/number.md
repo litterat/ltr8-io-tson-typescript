@@ -333,6 +333,4 @@ is an IEEE 754 binary64, the nearest to the value: the answers of `numberFormToN
 - **Why:** a document holding `1e9007199254740993` where no atom reads it now ends the read with
   a `RangeError` and not with a diagnostic.
 - **Needs:** each of those readers to report it (a limit, or the code ruled on above), which is
-  a change outside `src/number`. Also: `CLAUDE.md`'s hard constraint says "No `RegExp` in
-  `src/base/`", and the grammar it speaks of is now in `src/number/`, where the same holds;
-  `CLAUDE.md` was not edited.
+  a change outside `src/number`. `STATUS.md` holds it as open.

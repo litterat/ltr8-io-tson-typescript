@@ -49,9 +49,6 @@ subtype named by RFC 6838's `restricted-name`, with RFC 6839's structured syntax
 
 ## What is not done
 
-- **The schema-load check that a facet's names are RFC 6838 names** is not added to TSON: it
-  belongs in `packages/tson/src/compiler/atomChecks.ts`, a file outside this work's area. See
-  the entry headed "Integration".
 - **Nothing was run on a second Unicode version.** Every gate ran on Node 24.3.0 (Unicode 16.0)
   alone. The library asks the host for no character property (its grammar is ASCII), so no test
   of it can differ by host; this is reasoned, not run.
@@ -343,21 +340,17 @@ refusal)` form; `MediaTypeValue`, `MediaTypeRefusal`, `MediaTypeReader` and
 - **Needs:** the change accepted, or the old matching kept in the atom until the coherence
   check lands.
 
-## Integration: the schema's coherence check does not ask whether a facet's entries are names
+## TSON: a facet entry that is no RFC 6838 name is refused when the schema loads
 
 - **Java:** `tson-schema`'s `MediaTypeType` coherence refuses a `types` or `suffixes` entry that
   is not an RFC 6838 name, with `<facet> holds '<name>', which is not an RFC 6838 name`, by
   `MediaType.isRestrictedName`.
-- **Here:** `mediaTypeCoherence` in `packages/tson/src/compiler/atomChecks.ts` refuses an empty
-  list and a suffix holding `+`, and its comment says the name check is "asked once that grammar
-  is wired in". It is wired in now: `isMediaTypeName` from `src/http/index.js` is the question.
-  The file is outside this work's area and is not edited.
-- **Why:** until it is added, a schema with `types: ['te xt']` or `suffixes: ['.json']` loads
-  here and is refused by the Java, and its values meet the atom's leaving-out of the entry
-  (above) where the Java never reads one.
-- **Needs:** the check added to `atomChecks.ts`, importing `isMediaTypeName` from
-  `http/index.js` (no zone of `eslint.config.js` that was found forbids `compiler/` that
-  import), and a test of the message for each facet.
+- **Here:** the same refusal, in the same words and order, from `mediaTypeCoherence` in
+  `compiler/atomChecks.ts`, which asks `isMediaTypeName` (`atomChecks.test.ts`). Before, a
+  schema with `types: ['te xt']` or `suffixes: ['.json']` loaded.
+- **Why:** the reference refuses it, and they are the rules a parser of those options is refused
+  by, so a coherent body always has a reader.
+- **Needs:** none: recorded as a change.
 
 ## TSON: a refused character is still quoted as written, and a supplementary one is now quoted whole
 

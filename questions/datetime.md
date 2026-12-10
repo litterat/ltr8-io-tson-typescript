@@ -80,8 +80,6 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
   fuzz of a parser's options against those (`ConstraintEquivalenceTest`,
   `SpanConstraintEquivalenceTest`). Each tests the JVM or needs a second implementation.
 - **One host.** The six gates ran on one Node 24. The library reads no Unicode data.
-- **No document outside the library names it.** `CLAUDE.md` and `STATUS.md` are not edited
-  (see "Integration").
 
 ## When the oldest runtime has `Temporal`, do the values become `Temporal`'s?
 
@@ -346,12 +344,3 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
 - **Why:** not in the area, and no compile error forces it.
 - **Needs:** a decision to move them onto the library, which would leave one implementation of
   the calendar.
-
-## Integration: comments and documents name what is gone or do not name what is new
-
-- **Java:** not applicable.
-- **Here:** `packages/tson/src/atom/network/uriGrammar.ts` cites `temporal/rfc3339.ts` in two
-  comments; the file is deleted. `CLAUDE.md` and `STATUS.md` describe `src/uuid` as a library
-  and say nothing of `src/datetime`.
-- **Why:** the files are not in the area.
-- **Needs:** the two comments reworded, and the library described where `src/uuid` is.

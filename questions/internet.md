@@ -310,13 +310,7 @@ constant's name as a string.
 
 ## Integration
 
-- `eslint.config.js` still has a zone whose target is `./packages/tson/src/net/**`. The directory
-  is gone; the zone is dead and can be removed.
-- `CLAUDE.md`: the layering bullet "`src/net` may import only itself and the identifier
-  library" and the two paths `src/net/idna-tables.ts` and `src/net/bidi-tables.ts` are now
-  `src/internet`. `STATUS.md` names `net/idna-tables.ts`, `net/bidi-tables.ts` and `src/net/`
-  at lines 140, 141 and 847.
 - `scripts/gen-idna-tables.mjs`, `scripts/gen-bidi-tables.mjs` and
-  `scripts/check-unicode-tables.mjs` were edited: their output paths are `src/internet/`.
+  `scripts/check-unicode-tables.mjs` write and read `src/internet/`.
 - `test/net-idna.test.ts` is replaced by `test/internet/idna.test.ts`.
 - `atom/network/index.ts` was not edited.

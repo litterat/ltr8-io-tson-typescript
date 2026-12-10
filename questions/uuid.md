@@ -60,11 +60,8 @@ are those of tson-java's copy.
   answered without an exception".
 - **`writeText`, and the 16 octets at an offset** (`ofBytes(octets, offset)`,
   `toBytes(uuid, destination, offset)`). Not ported. See "Are the writers into a buffer wanted".
-- **A `version` outside 0 to 15 is not refused at schema load.** The Java TSON refuses it there;
-  the check belongs to `packages/tson/src/compiler/atomChecks.ts`, which is not this library's
-  file. See the Integration entries.
-- **`CLAUDE.md`, `STATUS.md` and the hub's `docs/surface.md` are not changed.** Each describes
-  the library without a parser. See the Integration entries.
+- **The hub's `docs/surface.md` is not changed.** It describes the library without a parser.
+  See the Integration entry.
 - **Run on one host only**: Node 24.3.0, which carries Unicode 16.0. Nothing in the library reads
   a Unicode property, so no answer depends on the host's version, but the newest Node 24 was not
   run.
@@ -130,19 +127,19 @@ are those of tson-java's copy.
   names, so a caller reading `epochMilliseconds` and `epochNanoseconds` would not change.
 - **Needs:** none now: recorded for the day the oldest runtime admitted has `Temporal`.
 
-## `tryParse` and `isValid` of a value that is no string: nothing, or a `TypeError`?
+## `tryParse` and `isValid` of a value that is no string answer `undefined` and `false`
 
 - **Java:** `Uuids.tryParse(null)`, `Uuids.isValid(null)` and a parser's throw a
   `NullPointerException` naming `text` (`ConfigurableParserTest.aNullOptionIsRefusedWhenGiven`,
   `aRangeOutsideTheTextIsRefusedAtEntryByEveryForm`).
 - **Here:** `tryParseUuid` and `parser.tryParse` answer `undefined`, and `isValidUuid` and
   `parser.isValid` answer `false`, for `undefined`, `null`, a number, an object and an array, and
-  throw nothing. `parseUuid` and `parser.parse` throw a `TypeError`, as before.
-- **Why:** the brief says `tryParse` "throws nothing". A caller without types that asks whether
-  a field of a request is a UUID has a value of any type in hand, and a validator that throws on
-  what it is asked to judge is no validator. The other reading is that the wrong type is a
+  throw nothing. `parseUuid` and `parser.parse` throw a `TypeError`.
+- **Why:** it is the rule the six libraries share: the two forms that exist so that a caller
+  need not catch are total. A caller without types that asks whether a field of a request is a
+  UUID has a value of any type in hand. The other reading is that the wrong type is a
   programming error at every entry.
-- **Needs:** one rule for the six libraries, since each makes this choice.
+- **Needs:** the owner's word that the family's rule stands, against the Java's exception.
 
 ## Which option values are a violation, and which a `TypeError`?
 
@@ -232,35 +229,26 @@ are those of tson-java's copy.
 - **Needs:** none for the port, which now agrees with the reference. The spec's wording is the
   reference's open feedback item, not this repository's.
 
-## Integration: a `version` no UUID can have is a resolver error in the Java TSON and loads here
+## TSON: a `version` no UUID can have is refused when the schema loads
 
 - **Java:** `!uuid ^ { version: 16 }` and `!net.uuid_type { version: 99 }` are refused at schema
   load, "version 16 is outside the family range 0-15" (`UuidVersionCoherenceTest`,
   `SPEC-FEEDBACK.md` #5). `tson-atom`'s `UuidParser` then treats such a version reaching it as a
   broken invariant, an `IllegalStateException`.
-- **Here:** the schema loads, as it did: `compiler/atomChecks.ts` answers no violation for
-  `uuid_type`. So the atom keeps its outcome by a step of its own: the library makes no parser of
-  that version (`uuidOptionViolations` says so), and the instance refuses every UUID as a
-  validation error, `is version 4, expected version 16` for one of the RFC's variant, as before,
-  and the no-version message for one of another variant (`atom-uuid.test.ts`, "a version no UUID
-  can have admits no value").
-- **Why:** the compiler is not this library's file, and throwing from `createUuidParser` would
-  turn a schema that loads today into a `RangeError` out of the compiler.
-- **Needs:** in `packages/tson/src/compiler/atomChecks.ts`, the coherence of `uuid_type` becomes
-  `checkWithin(out, 'version', atom.version, 0n, 15n)` (`atomCoherence.ts`), which gives the
-  Java's message. After that the atom's step is unreachable and can become a thrown invariant.
+- **Here:** the same refusal, in the same words, from `uuid_type`'s coherence in
+  `compiler/atomChecks.ts` (`atomChecks.test.ts`). Before, the schema loaded and every UUID read
+  under it was refused. The atom still refuses every UUID where it is built directly from such a
+  body, by a step of its own, and does not throw.
+- **Why:** the reference refuses it, and a body that admits no value is no type.
+- **Needs:** whether the atom's step becomes a thrown invariant, as the Java's is.
 
-## Integration: the documents that describe the library do not name the parser
+## Integration: the hub's documents do not name the parser
 
 - **Java:** n/a.
-- **Here:** `CLAUDE.md` (Layering, "`src/uuid` imports nothing outside itself") and `STATUS.md`
-  ("UUIDs are a library in `src/uuid/`") list what the library answers without `tryParseUuid`,
-  `isValidUuid`, a parser of some variants or versions, or the timestamp field. The hub's
-  `docs/surface.md` lacks every row marked **new** above, and its README's "What the library
-  answers" lacks the parser.
-- **Why:** none is this library's file.
-- **Needs:** the three updated when the branch is integrated, and the hub's when it rules on the
-  entries above.
+- **Here:** the hub's `docs/surface.md` lacks every row marked **new** above, and its README's
+  "What the library answers" lacks the parser.
+- **Why:** they are the hub's.
+- **Needs:** the hub's ruling on the entries above, and its documents updated with it.
 
 ## TSON: a text that is no UUID is refused with the place, which the Java TSON does not state
 

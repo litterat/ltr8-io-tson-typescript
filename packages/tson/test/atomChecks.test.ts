@@ -1646,10 +1646,12 @@ describe('uuid_type coherence (§7.4)', () => {
 });
 
 describe('media_type_type coherence (§5.5)', () => {
+  const MEDIA_TYPE = { kind: 'media_type_type', spec: 'RFC 6838', allowParameters: true } as const;
+
   it('admits RFC 6838 names in either case', () => {
     expect(
       checkAtomCoherence({
-        kind: 'media_type_type',
+        ...MEDIA_TYPE,
         types: ['text', 'Application'],
         suffixes: ['json'],
       }),
@@ -1657,7 +1659,7 @@ describe('media_type_type coherence (§5.5)', () => {
   });
 
   it('refuses an empty list, which admits no media type', () => {
-    expect(checkAtomCoherence({ kind: 'media_type_type', types: [], suffixes: [] })).toEqual([
+    expect(checkAtomCoherence({ ...MEDIA_TYPE, types: [], suffixes: [] })).toEqual([
       'types is empty, so no media type is admitted',
       'suffixes is empty, so no media type is admitted',
     ]);
@@ -1666,7 +1668,7 @@ describe('media_type_type coherence (§5.5)', () => {
   it('refuses each entry that is no RFC 6838 name, a suffix holding + for being no suffix', () => {
     expect(
       checkAtomCoherence({
-        kind: 'media_type_type',
+        ...MEDIA_TYPE,
         types: ['text', '', 'a/b'],
         suffixes: ['ld+json', '.json', '', 'xml'],
       }),
