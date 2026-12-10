@@ -25,7 +25,7 @@ import {
 } from '../../number/index.js';
 import type { Complex, TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { writeDecimal } from './decimalMath.js';
+import { heldExactly, writeDecimal } from './decimalMath.js';
 
 const ZERO: TsonDecimal = { unscaled: 0n, exponent: 0 };
 
@@ -50,7 +50,7 @@ export function createComplexParser(typeRef: string): AtomType<Complex> {
     const text = token.text;
     const complexForm = DATA_NUMBERS.tryParseComplex(text);
     if (complexForm !== undefined) {
-      return complexFormToComplex(complexForm);
+      return heldExactly(typeRef, text, () => complexFormToComplex(complexForm));
     }
 
     const form = DATA_NUMBERS.tryParse(text);
@@ -64,7 +64,7 @@ export function createComplexParser(typeRef: string): AtomType<Complex> {
     const real =
       form.kind === 'INTEGER'
         ? { unscaled: numberFormToBigInt(form), exponent: 0 }
-        : numberFormToDecimal(form);
+        : heldExactly(typeRef, text, () => numberFormToDecimal(form));
     return { real, imaginary: ZERO };
   }
 

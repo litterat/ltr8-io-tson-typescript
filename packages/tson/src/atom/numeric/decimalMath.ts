@@ -11,6 +11,7 @@
  * answer: a multiple, a count of digits, a count of fraction digits.
  */
 
+import { TsonAtomParseError } from '../../core/errors.js';
 import { compareDecimals, decimalText } from '../../number/index.js';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
@@ -18,6 +19,26 @@ import type { TsonDecimal } from '../../value/types.js';
 /** `schema/meta`'s `Decimal` (`unscaledValue x 10^-scale`) as this package's own {@link TsonDecimal}. */
 export function decimalOf(bound: Decimal): TsonDecimal {
   return { unscaled: bound.unscaledValue, exponent: -bound.scale };
+}
+
+/**
+ * What `read` answers, a token's exact decimal value. The number library refuses, with a
+ * `RangeError`, a decimal whose exponent is past the safe integers, which this processor cannot
+ * hold exactly (§5.6 has the value kept as written, never rounded): the token is then refused as
+ * none `typeRef` reads, a diagnostic and not a fault.
+ */
+export function heldExactly<T>(typeRef: string, text: string, read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw new TsonAtomParseError(
+      typeRef,
+      `'${text}' has an exponent this processor cannot hold exactly`,
+      'an exponent within the safe integers',
+      { cause: error },
+    );
+  }
 }
 
 /** Scales `a` and `b` to their shared minimum exponent, both as exact `bigint`s. */

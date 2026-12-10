@@ -20,6 +20,7 @@ import {
   decimalFractionDigits,
   decimalOf,
   decimalPrecision,
+  heldExactly,
   isDecimalMultiple,
   writeDecimal,
 } from './decimalMath.js';
@@ -48,7 +49,7 @@ export function createDecimalParser(
     const exact: TsonDecimal =
       form.kind === 'INTEGER'
         ? { unscaled: numberFormToBigInt(form), exponent: 0 }
-        : numberFormToDecimal(form);
+        : heldExactly(typeRef, text, () => numberFormToDecimal(form));
     validate(exact, text);
     return exact;
   }
