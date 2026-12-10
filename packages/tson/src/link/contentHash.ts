@@ -23,6 +23,7 @@
  * either way, so neither is `Task<T>`-returning: `Task` exists for a suspension the caller's own
  * byte source resumes, which hashing bytes already fully in hand never needs.
  */
+import { bytesText } from '../bytes/index.js';
 import { TsonContentHashMismatchError, TsonSchemaValidationError } from '../core/errors.js';
 
 const BOM = [0xef, 0xbb, 0xbf];
@@ -92,14 +93,6 @@ export function contentStart(document: Uint8Array): number {
     'the first line has no terminator -- a content-addressed document must follow its !!id line ' +
       'with one ([TSON-DATA] §2.2.1)',
   );
-}
-
-function toHex(bytes: Uint8Array): string {
-  let hex = '';
-  for (const b of bytes) {
-    hex += b.toString(16).padStart(2, '0');
-  }
-  return hex;
 }
 
 /** SHA-256's eight initial hash values, FIPS 180-4 §5.3.3 — the first 32 bits of the fractional parts of the square roots of the first eight primes. */
@@ -226,7 +219,7 @@ function sha256Digest(data: Uint8Array): Uint8Array {
  */
 export function sha256HexSync(document: Uint8Array): string {
   const start = contentStart(document);
-  return toHex(sha256Digest(document.subarray(start)));
+  return bytesText(sha256Digest(document.subarray(start)), 'BASE16');
 }
 
 /**

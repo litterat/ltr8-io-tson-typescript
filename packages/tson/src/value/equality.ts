@@ -46,6 +46,7 @@
  *   disagree on.
  */
 import { compareDecimal } from '../atom/numeric/decimalMath.js';
+import { bytesText } from '../bytes/index.js';
 import {
   compareDateTime,
   daysFromCivil,
@@ -254,12 +255,6 @@ export function deepEqual(a: unknown, b: unknown): boolean {
 // judge the same value-space equality either way, which is the property this module's own top
 // note requires of them.
 
-function bytesIdentityKey(bytes: Uint8Array): string {
-  let hex = '';
-  for (const byte of bytes) hex += byte.toString(16).padStart(2, '0');
-  return hex;
-}
-
 function isRationalValue(
   record: Record<string, unknown>,
 ): record is Record<string, unknown> & Rational {
@@ -331,7 +326,7 @@ export function identityKey(value: unknown): string {
   if (typeof value === 'bigint') return `i:${value.toString()}`;
   if (typeof value === 'number') return `f:${Number.isNaN(value) ? 'nan' : value.toString()}`;
   if (typeof value === 'string') return `s:${nfc(value)}`;
-  if (value instanceof Uint8Array) return `y:${bytesIdentityKey(value)}`;
+  if (value instanceof Uint8Array) return `y:${bytesText(value, 'BASE16')}`;
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, unknown>;
     if (isTsonDecimal(record)) return `n:${decimalIdentityKey(record)}`;
