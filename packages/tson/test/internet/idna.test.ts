@@ -21,8 +21,8 @@ const ARABIC = 'مثال';
 /** Hebrew, shin lamed vav mem. */
 const HEBREW = 'שלום';
 
-const ZWNJ = '‌';
-const ZWJ = '‍';
+const ZWNJ = '\u200C';
+const ZWJ = '\u200D';
 /** Devanagari ka and virama, and ssa. */
 const KA_VIRAMA = 'क्';
 const SSA = 'ष';
