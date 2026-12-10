@@ -168,3 +168,30 @@ describe('hostname: the AtomType (§5.5)', () => {
     expect(atom.write(atom.read({ text: 'Example.COM', form }))).toBe('example.com');
   });
 });
+
+describe('hostname: what a refusal says, which is the library reading the name', () => {
+  it('names the lower-case, composed spelling as the fix, and no other fold', () => {
+    expect(refusal(`BÜCHER.example`)).toBe(
+      `'BÜCHER.example' is not a host name: it has the label 'BÜCHER', which holds the ` +
+        `uppercase U+00DC, and a host name has no uppercase beyond ASCII -- write '${BUECHER}.example'`,
+    );
+    // A fullwidth letter lower-cases to itself, so there is no host name to offer.
+    expect(refusal('ａ.example')).toBe(
+      "'ａ.example' is not a host name: it has the label 'ａ', which holds U+FF41, " +
+        'which IDNA2008 does not permit in a host name (RFC 5892)',
+    );
+  });
+
+  it('judges what a label is before how long it is', () => {
+    expect(refusal(`${'a'.repeat(70)}_.example`)).toContain("holds '_'");
+    expect(refusal(`${'a'.repeat(64)}.example`)).toContain(
+      'which is 64 octets as an A-label, and a label is at most 63',
+    );
+  });
+
+  it('names the Unicode version an unassigned character is judged by', () => {
+    expect(refusal('a͸.example')).toContain(
+      'holds U+0378, which is not assigned in Unicode 16.0, the version a host name is judged by',
+    );
+  });
+});

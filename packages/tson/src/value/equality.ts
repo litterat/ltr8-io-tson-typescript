@@ -19,14 +19,14 @@
  *   decimal -- {@link TsonDecimal}'s `unscaled`/`exponent` pair is compared by exact value
  *   ({@link compareDecimal}, which aligns exponents before comparing), never by matching fields.
  * - **`time` and `datetime` compare as instants ([TSON-DATA] §5.4).** A `!datetime` is the
- *   instant on the UTC timeline -- {@link compareDateTime} already reads that way for ordering
- *   (`atom/temporal/rfc3339.ts`), and a full date absorbs any day-boundary crossing, so equality
+ *   instant on the UTC timeline -- {@link compareDateTimeValues} already reads that way for
+ *   ordering (`atom/temporal/host.ts`), and a full date absorbs any day-boundary crossing, so equality
  *   reuses it unchanged. A bare `!time` is the *time-of-day* in UTC on `[00:00:00, 24:00:00)`,
  *   which **wraps**: with no date to absorb a crossing, `23:30:00-02:00` and `01:30:00Z` are one
  *   value (the RFC 3339 example [TSON-DATA] §5.4 itself gives), so identity reduces the
  *   offset-adjusted instant modulo one day ({@link timeOfDayWrapped}) before comparing.
  *
- *   {@link compareTime} wraps the same way, so ordering, bounds and identity agree on every pair
+ *   A `time`'s bounds wrap the same way, so ordering, bounds and identity agree on every pair
  *   of times-of-day ([TSON-DATA] §5.4: "equality, ordering and bounds compare the instant").
  * - **Annotations are not part of a value's identity** ([TSON-DATA] §2.6: "A key's annotations
  *   and type annotation do not participate in identity at any layer"). Skipped structurally, by
@@ -46,16 +46,8 @@
  *   disagree on.
  */
 import { compareDecimal } from '../atom/numeric/decimalMath.js';
-import {
-  compareDateTime,
-  daysFromCivil,
-  // Referenced only from a TSDoc {@link} tag above, which the unused-vars rule cannot see -- see
-  // `atom/contract.ts`'s own copy of this note.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  compareTime,
-  type ComparableTime,
-  type DateFields,
-} from '../atom/temporal/rfc3339.js';
+import { bytesText } from '../bytes/index.js';
+import { compareDateTimeValues, epochSeconds } from '../atom/temporal/host.js';
 import { nfc } from '@ltr8/unicode-identifier';
 import { declaredOrder, sameMembers } from './orderedness.js';
 import type { Complex, PlainDateTime, PlainTime, Rational, TsonDecimal } from './types.js';
@@ -85,28 +77,12 @@ export function isPlainTime(
   return 'hour' in value && 'minute' in value && 'offset' in value && !('date' in value);
 }
 
-/** {@link PlainTime}'s own `UtcOffset.totalMinutes` field, adapted to {@link ComparableTime}'s `offsetSeconds`. */
-function toComparableTime(value: PlainTime): ComparableTime {
-  return {
-    hour: value.hour,
-    minute: value.minute,
-    second: value.second,
-    nanosecond: value.nanosecond,
-    offsetSeconds: value.offset.totalMinutes * 60,
-  };
-}
-
-/** {@link PlainDateTime.date}, already {@link DateFields}-shaped. */
-function toDateFields(value: PlainDateTime): DateFields {
-  return value.date;
-}
-
 const SECONDS_PER_DAY = 86400;
 
 /**
  * `value`'s offset-adjusted time-of-day, reduced into `[0, 86400)` seconds since UTC midnight --
  * the identity a bare `!time` compares by (this module's own top note), on the same clock
- * {@link compareTime} orders by: a day-boundary crossing wraps, so `23:30:00-02:00` and
+ * a `time`'s bounds order by: a day-boundary crossing wraps, so `23:30:00-02:00` and
  * `01:30:00Z` land on the same slot.
  */
 export function timeOfDayWrapped(value: PlainTime): number {
@@ -116,17 +92,12 @@ export function timeOfDayWrapped(value: PlainTime): number {
 
 /**
  * `value`'s offset-adjusted instant in whole seconds since the epoch of its own calendar (no
- * wrapping -- a full date absorbs a day-boundary crossing, matching {@link compareDateTime}), for
+ * wrapping -- a full date absorbs a day-boundary crossing, matching
+ * {@link compareDateTimeValues}), for
  * a datetime identity key that agrees with equality without running a comparison.
  */
 export function dateTimeInstantSeconds(value: PlainDateTime): number {
-  return (
-    daysFromCivil(value.date.year, value.date.month, value.date.day) * SECONDS_PER_DAY +
-    value.time.hour * 3600 +
-    value.time.minute * 60 +
-    value.time.second -
-    value.time.offset.totalMinutes * 60
-  );
+  return epochSeconds(value);
 }
 
 /**
@@ -186,14 +157,7 @@ export function deepEqual(a: unknown, b: unknown): boolean {
       return compareDecimal(a, b) === 0;
     }
     if (isPlainDateTime(a) && isPlainDateTime(b)) {
-      return (
-        compareDateTime(
-          toDateFields(a),
-          toComparableTime(a.time),
-          toDateFields(b),
-          toComparableTime(b.time),
-        ) === 0
-      );
+      return compareDateTimeValues(a, b) === 0;
     }
     if (isPlainTime(a) && isPlainTime(b)) {
       return timeOfDayWrapped(a) === timeOfDayWrapped(b) && a.nanosecond === b.nanosecond;
@@ -253,12 +217,6 @@ export function deepEqual(a: unknown, b: unknown): boolean {
 // recompute the same reduction on both sides of every comparison anyway -- but the two functions
 // judge the same value-space equality either way, which is the property this module's own top
 // note requires of them.
-
-function bytesIdentityKey(bytes: Uint8Array): string {
-  let hex = '';
-  for (const byte of bytes) hex += byte.toString(16).padStart(2, '0');
-  return hex;
-}
 
 function isRationalValue(
   record: Record<string, unknown>,
@@ -331,7 +289,7 @@ export function identityKey(value: unknown): string {
   if (typeof value === 'bigint') return `i:${value.toString()}`;
   if (typeof value === 'number') return `f:${Number.isNaN(value) ? 'nan' : value.toString()}`;
   if (typeof value === 'string') return `s:${nfc(value)}`;
-  if (value instanceof Uint8Array) return `y:${bytesIdentityKey(value)}`;
+  if (value instanceof Uint8Array) return `y:${bytesText(value, 'BASE16')}`;
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, unknown>;
     if (isTsonDecimal(record)) return `n:${decimalIdentityKey(record)}`;

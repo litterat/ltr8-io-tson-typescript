@@ -1,69 +1,59 @@
 /**
- * Parses and validates against `temporal.time_type` constructor (§5.4's `!time` atom, RFC
- * 3339 `full-time`) -- the port of `atom/TimeParser.java`.
+ * Parses and validates against the `temporal.time_type` constructor (§5.4's `!time` atom, RFC
+ * 3339 `full-time`).
  *
- * No host `Date`/`Temporal` and no JDK `OffsetTime` to delegate to; `rfc3339.ts`'s
- * `readFullTime` is a single hand-written pass covering both the shape check and the
- * range/leap-second/offset-bound checks the Java original splits between its own shape regex
- * and `OffsetTime.parse`'s own validation. See `rfc3339.ts`'s TSDoc for the leap second
- * (`time-second` of 60, refused by §5.4) and the
- * ±18:00 offset bound this inherits from `java.time.ZoneOffset`.
+ * **The text is the datetime library's to judge** (`datetime/index.ts`): `HH:MM:SS`, an optional
+ * fraction of one to nine digits, and a mandatory offset, `Z`, `z` or `±HH:MM`. A leap second,
+ * second 60, is refused as §5.4 requires, and so is a fraction finer than a nanosecond. One step
+ * is this processor's: an offset beyond ±18:00 is no value of `UtcOffset`, so its token is
+ * refused as not a time (`host.ts`).
  *
- * **`fraction_digits` bounds the *value*, never the spelling (§5.5).** `fraction_digits: N` admits a value
- * that is a whole number of 10⁻ᴺ seconds -- tested on the parsed `nanosecond` field, not on how
- * many fractional digits the token happened to write: `12:00:00.500` and a hypothetical
- * `12:00:00.5000` denote the same nanosecond count and are both admitted or both refused
- * together under `fraction_digits: 1`. `fraction_digits: 0` admits only a whole second. `formatFullTime`'s
- * own trailing-zero trimming already writes at most `N` digits for any value that passes this
- * check, so there is nothing further for the writer to do.
+ * **The facets are the library's too**, the options of a library parser built once, judged in
+ * its order: `fraction_digits`, then `min`, `exclusive_min`, `max`, `exclusive_max`.
  *
- * **No `requireTimezone` facet exists** -- RFC 3339 `full-time`, which this atom's `spec` pins,
+ * - **A bound compares the time of day in UTC** on [00:00:00, 24:00:00) (§5.5): the offset is a
+ *   spelling, `10:00:00+01:00` ties with `09:00:00Z`, and the order wraps at midnight.
+ * - **`fraction_digits` bounds the value, never the spelling** (§5.5). `fraction_digits: N`
+ *   admits a value that is a whole number of 10^-N seconds, however many digits the token wrote:
+ *   `12:00:00.500` is admitted under 1. The writer writes the fewest digits that state a value,
+ *   so one that passes is written in at most N.
+ *
+ * **No `requireTimezone` facet exists**: RFC 3339 `full-time`, which this atom's `spec` pins,
  * already makes the offset mandatory, so a facet requiring it would be vacuous and one relaxing
- * it would widen the atom against its own pin (§5.5). `TimeType` carries no such field.
+ * it would widen the atom against its own pin (§5.5).
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import { TsonAtomParseError } from '../../core/errors.js';
+import { timeParser, timeText } from '../../datetime/index.js';
 import type { TimeType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { checkChronologicalBounds } from './bounds.js';
-import { type ComparableTime, compareTime, formatFullTime, readFullTime } from './rfc3339.js';
-
-/** Whether `nanosecond` is a whole number of 10⁻ᴺ seconds -- the `fraction_digits: N` value grid (§5.5), shared by `datetime.ts`'s identical check. */
-function onPrecisionGrid(nanosecond: number, precision: bigint): boolean {
-  const divisor = 10 ** (9 - Number(precision));
-  return nanosecond % divisor === 0;
-}
-
-function toComparable(value: PlainTime): ComparableTime {
-  return {
-    hour: value.hour,
-    minute: value.minute,
-    second: value.second,
-    nanosecond: value.nanosecond,
-    offsetSeconds: value.offset.totalMinutes * 60,
-  };
-}
-
-type TimeBound = NonNullable<TimeType['min']>;
-
-function boundOf(bound: TimeBound | undefined): ComparableTime | undefined {
-  return bound === undefined ? undefined : { ...bound.time, offsetSeconds: bound.offsetSeconds };
-}
-
-function renderBound(bound: ComparableTime): string {
-  return formatFullTime({ ...bound, offsetMinutes: Math.round(bound.offsetSeconds / 60) });
-}
+import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
+import { hostTime, libraryTime, readLibraryTime, writeTime } from './host.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `time_type` instance. `typeRef` names the
  * type for error reporting, e.g. `'time'` for §5.4's unconstrained `time => !time_type {}`.
+ *
+ * `write` throws a `RangeError` for a host value that is no time, a field out of its range or an
+ * offset beyond ±18:00: there is no token to write, and text made from it would not read back.
+ *
+ * @throws TsonInternalError if the facets admit no time, or `fraction_digits` is outside 0 to 9,
+ *   which the coherence check refuses
  */
 export function createTimeParser(typeRef: string, constraints: TimeType): AtomType<PlainTime> {
+  const fractionDigits = constraints.fractionDigits;
+  const parser = coherent(typeRef, () =>
+    timeParser({
+      ...boundsOf(constraints, (bound) => libraryTime(bound.time, bound.offsetSeconds / 60)),
+      ...(fractionDigits === undefined ? {} : { fractionDigits: Number(fractionDigits) }),
+    }),
+  );
+
   function read(token: AtomToken): PlainTime {
     const text = token.text;
-    const fields = readFullTime(text, 0);
-    if (fields === undefined) {
+    const time = readLibraryTime(text);
+    if (time === undefined) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid time -- expected RFC 3339 full-time, ` +
@@ -71,49 +61,15 @@ export function createTimeParser(typeRef: string, constraints: TimeType): AtomTy
         'an RFC 3339 full-time',
       );
     }
-    const value: PlainTime = {
-      hour: fields.hour,
-      minute: fields.minute,
-      second: fields.second,
-      nanosecond: fields.nanosecond,
-      offset: { totalMinutes: fields.offsetMinutes },
-    };
-    if (
-      constraints.fractionDigits !== undefined &&
-      !onPrecisionGrid(value.nanosecond, constraints.fractionDigits)
-    ) {
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' is not a whole number of 10^-${constraints.fractionDigits.toString()} seconds (§5.5)`,
-        `on the fraction-digits-${constraints.fractionDigits.toString()} grid`,
-      );
+    const broken = parser.violation(time);
+    if (broken === 'FRACTION_DIGITS') {
+      throw offGrid(typeRef, text, fractionDigits ?? 0n, ' (§5.5)');
     }
-    checkChronologicalBounds(
-      typeRef,
-      toComparable(value),
-      text,
-      {
-        min: boundOf(constraints.min),
-        exclusiveMin: boundOf(constraints.exclusiveMin),
-        max: boundOf(constraints.max),
-        exclusiveMax: boundOf(constraints.exclusiveMax),
-      },
-      compareTime,
-      renderBound,
-    );
-    return value;
+    if (broken !== undefined) {
+      throw chronologicalBound(typeRef, text, broken, timeText(limitOf(parser.options, broken)));
+    }
+    return hostTime(time);
   }
 
-  /** {@link formatFullTime} already gives RFC 3339's exact `full-time` form. */
-  function write(value: PlainTime): string {
-    return formatFullTime({
-      hour: value.hour,
-      minute: value.minute,
-      second: value.second,
-      nanosecond: value.nanosecond,
-      offsetMinutes: value.offset.totalMinutes,
-    });
-  }
-
-  return { read, write };
+  return { read, write: writeTime };
 }

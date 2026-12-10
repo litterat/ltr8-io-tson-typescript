@@ -4,30 +4,43 @@
  *
  * A UUID is read from its text and from its 16 octets, converted back to each, ordered, and
  * asked what its bits mean: the variant, the version, and for the time-based versions the time
- * it carries. None is made: there is no clock, no randomness and no hashing here.
+ * it carries. A parser made with options admits only some variants or versions. No UUID is
+ * made: there is no clock, no randomness and no hashing here.
  *
  * This is the whole surface, an explicit list.
  */
 
-// The value: from and to its text and its 16 octets, the two the RFC sets aside, and the order.
+// The value: from and to its 16 octets, the two the RFC sets aside, and the order.
+export { MAX_UUID, NIL_UUID, compareUuids, uuidFromBytes, uuidToBytes, type Uuid } from './uuid.js';
+
+// The value from its text, and a parser that admits only some variants or versions.
 export {
-  MAX_UUID,
-  NIL_UUID,
-  compareUuids,
+  isValidUuid,
   parseUuid,
-  uuidFromBytes,
-  uuidToBytes,
-  type Uuid,
-} from './uuid.js';
+  tryParseUuid,
+  uuidOptionViolations,
+  uuidParser,
+  type UuidOption,
+  type UuidOptionViolation,
+  type UuidParser,
+  type UuidParserOptions,
+} from './parser.js';
 
 // What the bits mean.
 export {
+  uuidEpochMilliseconds,
   uuidTimestamp,
+  uuidTimestampField,
   uuidVariant,
   uuidVersion,
   type UuidTimestamp,
   type UuidVariant,
 } from './fields.js';
 
-// Why and where a text was refused.
-export { UuidSyntaxError, type UuidSyntaxReason } from './errors.js';
+// Why and where a text was refused, and which option refused a UUID.
+export {
+  UuidConstraintError,
+  UuidSyntaxError,
+  type UuidConstraint,
+  type UuidSyntaxReason,
+} from './errors.js';

@@ -18,8 +18,8 @@ import { describe, expect, it } from 'vitest';
 import { jsonNumber, jsonObject, jsonArray, jsonString, type JsonValue } from '../src/json/tree.js';
 import { jsonValueToDisplayString, jsonValueToText } from '../src/json/write.js';
 import { parseJson } from '../src/json/index.js';
-import { tryParseNumber } from '../src/base/numberGrammar.js';
-import { toExactDecimal } from '../src/base/numberNarrowing.js';
+import { DATA_NUMBERS } from '../src/base/dataNumbers.js';
+import { numberFormToDecimal } from '../src/number/index.js';
 
 describe('the round trip', () => {
   it('returns every shape as the text it was read from', () => {
@@ -53,12 +53,12 @@ describe('the round trip', () => {
     // The Java case's own second half: read the round-tripped text back and check the *decoded*
     // value still carries its original scale (§5.3: the tree preserves the literal, and the
     // literal is what a decimal decode's scale comes from -- `199.90`'s two decimal digits, not
-    // `199.9`'s canonicalised one). `toExactDecimal`'s own `exponent` is scale's negation.
+    // `199.9`'s canonicalised one). `numberFormToDecimal`'s own `exponent` is scale's negation.
     const roundTripped = jsonValueToText(parseJson('199.90'));
-    const form = tryParseNumber(roundTripped);
+    const form = DATA_NUMBERS.tryParse(roundTripped);
     if (form === undefined) throw new Error('expected a number form');
-    if (form.kind !== 'float') throw new Error(`expected a float form, got '${form.kind}'`);
-    const decimal = toExactDecimal(form);
+    if (form.kind !== 'FLOAT') throw new Error(`expected a float form, got '${form.kind}'`);
+    const decimal = numberFormToDecimal(form);
     expect(decimal.unscaled).toBe(19990n);
     expect(-decimal.exponent).toBe(2); // scale
   });

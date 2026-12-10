@@ -22,8 +22,8 @@
  * `base64`, `base64url`, `base32` and `hex` are not Part 1 vocabulary and are not registered here
  * -- naming one of them as a type-ref is `UNKNOWN_TYPE_REF`, exactly like any other undeclared
  * name (`typeRefCheck.ts`). The other three RFC 4648 alphabets remain live decoders in
- * `atom/numeric/binary.ts`/`base32.ts`/`base64.ts`, reachable by an explicit `encoding` selector,
- * for the schema layer's `bytes_type.encoding` facet to hand to.
+ * `atom/numeric/binary.ts`, reachable by an explicit `encoding` selector, for the schema layer's
+ * `bytes_type.encoding` facet to hand to.
  *
  * **`boolean` is registered, reading a host `boolean` rather than an enum member's text** (§5.5)
  * -- `atom/boolean.ts`'s `createBooleanParser`, matching `BuiltinTypeVocabulary.java`'s own

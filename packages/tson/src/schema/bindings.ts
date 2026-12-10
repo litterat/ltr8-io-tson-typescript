@@ -61,13 +61,13 @@ import type { DataValue } from '../ast/value.js';
 import type { AtomToken } from '../atom/contract.js';
 import type { TokenForm as LexerTokenForm } from '../lexer/token.js';
 import type { PlainDateTime, PlainTime, TsonDecimal } from '../value/types.js';
+import { DATA_NUMBERS } from '../base/dataNumbers.js';
 import {
-  tryParseNumber,
-  tryParseRational,
+  numberFormToBigInt,
+  numberFormToDecimal,
+  rationalFormToRational,
   type NumberForm,
-  type Sign,
-} from '../base/numberGrammar.js';
-import { toExactDecimal, toExactInteger } from '../base/numberNarrowing.js';
+} from '../number/index.js';
 import { resolveBaseType } from '../base/baseTypeResolver.js';
 import { TsonReadError } from '../core/errors.js';
 
@@ -162,8 +162,12 @@ import type {
   MediaTypeType,
 } from './meta/atoms-network.js';
 import type { SourcePosition } from './meta/position.js';
-import { formatIsoDuration, tryParseIsoDuration } from '../atom/temporal/isoDuration.js';
-import { formatIsoPeriod, tryParseIsoPeriod } from '../atom/temporal/isoPeriod.js';
+import {
+  readDurationNanoseconds,
+  readPeriodMonths,
+  writeDurationNanoseconds,
+  writePeriodMonths,
+} from '../atom/temporal/host.js';
 
 // -------------------------------------------------------------------------------------------
 // The missing twelfth combinator
@@ -331,7 +335,7 @@ const countBinding: Binding<bigint> = atom<bigint>('count');
  * (`min: 1`, `min: 0x10`) resolves to §4.3's `number` case with an `integer`/`based-integer`
  * form; an unquoted non-integer bound (`min: 1.0`, `min: 1e3`) resolves to the same case with a
  * `float` form. Every one of `decimalFromWire`/`rationalFromWire` below parses with the same
- * hand-written number grammar (`base/numberGrammar.ts`) every atom parser already shares --
+ * hand-written number grammar (`base/dataNumbers.ts`) every atom parser already shares --
  * `CLAUDE.md`'s "no `RegExp`" rule for the number grammar applies transitively to every reader
  * of it, this module included.
  */
@@ -339,11 +343,11 @@ const countBinding: Binding<bigint> = atom<bigint>('count');
 /** Total over every {@link NumberForm} a bound's own token can resolve to -- `special-value` (`nan`/`infinity`) has no exact decimal or rational expansion, and a `based-integer` is no `number`; both are rejected the same way an unparsable token is. */
 function decimalOfNumberForm(form: NumberForm): Decimal | undefined {
   // `number` admits the integer and float forms and no based integer (§5.6): `0x10` is refused as `!number 0x10` is.
-  if (form.kind === 'integer') {
-    return { unscaledValue: toExactInteger(form), scale: 0 };
+  if (form.kind === 'INTEGER') {
+    return { unscaledValue: numberFormToBigInt(form), scale: 0 };
   }
-  if (form.kind === 'float') {
-    const exact = toExactDecimal(form);
+  if (form.kind === 'FLOAT') {
+    const exact = numberFormToDecimal(form);
     return { unscaledValue: exact.unscaled, scale: -exact.exponent };
   }
   return undefined;
@@ -353,7 +357,7 @@ function decimalOfNumberForm(form: NumberForm): Decimal | undefined {
  * `w` is whatever the atom leaf's own decoder currently hands back for this position -- see this
  * binding's own doc for why that is *not* {@link TsonDecimal} even though the underlying
  * {@link atom} leaf is labelled `'number'`. Accepts a `bigint` (an integer already narrowed one
- * level up), the token's own raw text (parsed here via `tryParseNumber`), or an already-shaped
+ * level up), the token's own raw text (parsed here via `DATA_NUMBERS.tryParse`), or an already-shaped
  * {@link TsonDecimal} (defensively, in case a future decoder starts handing one back) -- total
  * over all three, never silently producing `NaN`.
  */
@@ -366,7 +370,7 @@ function decimalFromWire(w: unknown): Decimal {
     return { unscaledValue: d.unscaled, scale: -d.exponent };
   }
   if (typeof w === 'string') {
-    const form = tryParseNumber(w);
+    const form = DATA_NUMBERS.tryParse(w);
     const decimal = form === undefined ? undefined : decimalOfNumberForm(form);
     if (decimal !== undefined) return decimal;
   }
@@ -421,7 +425,7 @@ const decimalBinding: Binding<Decimal> = bridge<Decimal, unknown>(
 /**
  * `w` counterpart of {@link decimalFromWire} for `rational_type`'s own `value`-typed bounds
  * (`spec/m/meta.tn`). §7.6's `rational` grammar (`a/b`) is an *extended* form outside `number`
- * (`base/numberGrammar.ts`'s own doc), always quoted in practice since `/` is outside the
+ * (`base/dataNumbers.ts`'s own doc), always quoted in practice since `/` is outside the
  * unquoted token profile (§7.1) -- `atom/numeric/rational.ts`'s own note -- so a quoted bound's
  * text is tried against it first; a bare integer bound (`min: 1`) is `number`'s own integer
  * form instead, narrowed to the rational `n/1`.
@@ -434,34 +438,16 @@ function rationalFromWire(w: unknown): Rational {
     return w as Rational;
   }
   if (typeof w === 'string') {
-    const rational = tryParseRational(w);
+    const rational = DATA_NUMBERS.tryParseRational(w);
     if (rational !== undefined) {
-      return {
-        numerator: applyGrammarSign(rational.sign, stripGrammarUnderscores(rational.numerator)),
-        denominator: BigInt(stripGrammarUnderscores(rational.denominator)),
-      };
+      return rationalFormToRational(rational);
     }
-    const form = tryParseNumber(w);
-    if (form?.kind === 'integer' || form?.kind === 'based-integer') {
-      return { numerator: toExactInteger(form), denominator: 1n };
+    const form = DATA_NUMBERS.tryParse(w);
+    if (form?.kind === 'INTEGER' || form?.kind === 'BASED_INTEGER') {
+      return { numerator: numberFormToBigInt(form), denominator: 1n };
     }
   }
   throw notANumericBound('a rational (or an integer)', w);
-}
-
-/** Strips the grammar's digit-separator underscores, without a regex -- `numberNarrowing.ts`'s own private helper, restated here since `rational`'s two halves (`RationalForm.numerator`/`.denominator`) never reach that module. */
-function stripGrammarUnderscores(digits: string): string {
-  let out = '';
-  for (let i = 0; i < digits.length; i += 1) {
-    const ch = digits.charAt(i);
-    if (ch !== '_') out += ch;
-  }
-  return out;
-}
-
-function applyGrammarSign(sign: Sign | undefined, digits: string): bigint {
-  const magnitude = BigInt(digits);
-  return sign === 'minus' ? -magnitude : magnitude;
 }
 
 /** Exact fraction (§5.6's `rational`) -- {@link Rational} here and `value/types.ts`'s own `Rational` share one shape (`numerator`/`denominator`, both `bigint`), so the write direction needs no reshaping; only the read direction is defensive, per {@link rationalFromWire}'s own doc. */
@@ -660,8 +646,8 @@ function annotationArgumentValue(argument: DataValue | undefined): unknown {
     case 'string':
       return base.text;
     case 'number':
-      return base.form.kind === 'integer' || base.form.kind === 'based-integer'
-        ? toExactInteger(base.form)
+      return base.form.kind === 'INTEGER' || base.form.kind === 'BASED_INTEGER'
+        ? numberFormToBigInt(base.form)
         : core.text;
   }
 }
@@ -1876,12 +1862,12 @@ const dateTimeTypeBinding: RecordBinding<DateTimeType> = typed(
  * `duration_type`'s own `min`/`exclusive_min`/`max`/`exclusive_max`/`multiple_of` (§5.5, §9): the
  * a token read under `duration`'s own atom (§5.2, §7.4) -- so the resolved value is `duration`'s own value space, a signed count of nanoseconds
  * (`atoms-temporal.ts`'s own `DurationType` doc), not the raw token. Parses the same way
- * `atom/temporal/isoDuration.ts` does rather than inventing a second reading of the grammar.
+ * `atom/temporal/duration.ts` does rather than inventing a second reading of the grammar.
  */
 function durationBoundFromWire(w: unknown): bigint {
   if (typeof w === 'bigint') return w;
   if (typeof w === 'string') {
-    const nanoseconds = tryParseIsoDuration(w);
+    const nanoseconds = readDurationNanoseconds(w);
     if (nanoseconds !== undefined) return nanoseconds;
   }
   throw notANumericBound('a duration (RFC 3339 Appendix A, §5.5)', w);
@@ -1889,7 +1875,7 @@ function durationBoundFromWire(w: unknown): bigint {
 
 const durationBoundBinding: Binding<bigint> = bridge<bigint, unknown>(
   atom<unknown>('duration'),
-  (nanoseconds) => formatIsoDuration(nanoseconds),
+  (nanoseconds) => writeDurationNanoseconds(nanoseconds),
   durationBoundFromWire,
 );
 
@@ -1948,7 +1934,7 @@ const durationTypeBinding: RecordBinding<DurationType> = typed(
 function periodBoundFromWire(w: unknown): bigint {
   if (typeof w === 'bigint') return w;
   if (typeof w === 'string') {
-    const months = tryParseIsoPeriod(w);
+    const months = readPeriodMonths(w);
     if (months !== undefined) return months;
   }
   throw notANumericBound('a period (RFC 3339 Appendix A, §5.5)', w);
@@ -1956,7 +1942,7 @@ function periodBoundFromWire(w: unknown): bigint {
 
 const periodBoundBinding: Binding<bigint> = bridge<bigint, unknown>(
   atom<unknown>('period'),
-  (months) => formatIsoPeriod(months),
+  (months) => writePeriodMonths(months),
   periodBoundFromWire,
 );
 

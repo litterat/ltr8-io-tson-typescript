@@ -52,7 +52,8 @@ without network access. They are copies: do not edit them, and move the pin and 
   whole document to read part of it.
 - **The number grammar is hand-written, one function per ABNF rule, and must not be a host regex.**
   The reference implementation states this explicitly for the benefit of ports: a grammar expressed
-  as a regex is expressed in a dialect no other language shares. No `RegExp` in `src/base/`.
+  as a regex is expressed in a dialect no other language shares. It is the number library's
+  (`src/number/`): no `RegExp` there, nor in `src/base/`.
 - **The lexer decodes UTF-8 itself and is code-point addressed.** Never index a JS string by UTF-16
   unit to derive a column or an offset. Malformed UTF-8 is an error, never U+FFFD.
 
@@ -67,14 +68,14 @@ This exists so the grammar is written **once**. Do not add a second, async-only 
 code. Do not "simplify" a `Task`-returning signature to a plain return type — that breaks every
 caller above it, and the suspension cannot be reintroduced locally.
 
-Suspension stops at two boundaries. Below the token, `src/base/` and `src/atom/` run on already-lexed
-text and are ordinary sync functions. Above `TypeReader`, the facades drive with `runSync`/`runAsync`.
+Suspension stops at two boundaries. Below the token, `src/base/`, `src/atom/` and the six
+libraries they read through run on already-lexed text and are ordinary sync functions. Above `TypeReader`, the facades drive with `runSync`/`runAsync`.
 
 ## Layering
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Six zones and one import rule carry real design
+fires, the fix is the import, not the rule. Five zones, one import rule and the rule of the six libraries carry real design
 weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
@@ -110,19 +111,34 @@ weight:
   profile in `core/identifier.ts`; §8.2's unit in `core/restrictionUnit.ts`; the unquoted-token
   profile, its NFC rule and the whitespace groups in the lexer (`lexer/tokenProfile.ts`,
   `lexer/tokenNfc.ts`, `lexer/whitespace.ts`).
-- `src/net` may import only itself and the identifier library. It holds IDNA2008's code-point
-  rules and RFC 5893's Bidi rule with the tables they read, which the reference keeps in
-  `ltr8-net`: a protocol over Unicode properties, and no part of the identifier library.
-- `src/uuid` imports nothing outside itself, no library included, and nothing outside it imports
-  a file of it but `uuid/index.ts`. It is the TypeScript port of the `ltr8-uuid` project, whose
-  hub (`ltr8-io/ltr8-uuid`) states what every port answers: a UUID of RFC 9562 read from its one
-  text form and from its 16 octets, written back, ordered, and asked its variant, its version
-  and the time a version 1, 6 or 7 carries. None is made. `index.ts` is its whole surface, an
-  explicit list, and a `no-restricted-imports` pattern holds the one door; nothing in the
-  directory cites TSON or its spec. A `Uuid` there is the lower-case text, a string under a type
-  of its own; the host value of `!uuid` is TSON's (`value/types.ts`, 16 bytes), and
-  `atom/network/uuid.ts` is where the two meet. The directory moves to `@ltr8/uuid`
-  (`ltr8-uuid-typescript`), so what is written in it keeps that repository's rules.
+- `src/bytes`, `src/datetime`, `src/http`, `src/internet`, `src/number` and `src/uuid` are
+  libraries, the TypeScript counterparts of the reference's `ltr8-bytes`, `ltr8-datetime`,
+  `ltr8-http`, `ltr8-internet`, `ltr8-number` and `ltr8-uuid`, written here before each moves to
+  a repository and package of its own (`@ltr8/<name>`). Each imports nothing outside itself, no
+  other library included, but `internet`, which imports the identifier library; and nothing
+  outside one imports a file of it but its `index.ts`, the whole surface as an explicit list. A
+  zone and two `no-restricted-imports` rules hold that. Nothing in a library cites TSON or its
+  spec, and what is written in one keeps the rules of an extracted library's repository
+  (`ltr8-uuid-typescript`'s `CLAUDE.md`): functions over plain data, errors the only classes, no
+  Node built-in and no DOM API.
+
+  The six read as one family. A value is the host's type where the host has one that is exact
+  (`string`, `number`, `bigint`, `Uint8Array`), and otherwise the library's own: frozen plain
+  data, or its canonical text under a branded type, never a class. `parse<X>` returns the value
+  or throws; `tryParse<X>` and `isValid<X>` throw nothing, a non-string included; `<x>Text`
+  writes the canonical text. `<x>Parser(options)` is a frozen parser of some values only, with
+  `violation(value)` and the options as resolved, and `<x>OptionViolations(options)` judges
+  options no parser can be made with. Text not of the form is an `<X>SyntaxError`, a
+  `SyntaxError` with `reason` and `index`; a value the options refuse is an
+  `<X>ConstraintError`, a `RangeError` with `constraint`.
+
+  What is TSON's stays above them, in the atom modules (`src/atom/`): the host values
+  (`value/types.ts`), the facet-to-option translation, the atom errors and their wording, and
+  each answer TSON gives that the library does not, kept as a step of the atom's own. A library
+  index is restated in code points before a diagnostic states it. `src/internet` holds
+  IDNA2008's code-point rules and RFC 5893's Bidi rule with the tables they read.
+  `questions/<name>.md` records, for each library, its surface beside the reference's, what is
+  not done, and each question that waits on the owner or on the hub that will manage its ports.
 
 ## Conventions
 
@@ -200,8 +216,8 @@ in conversation rather than silently picking.
 
   The network tables are another matter and stay of one recorded version: for the `hostname` and
   `host` atoms and the identity rules of §2.2.1, `scripts/gen-idna-tables.mjs` writes
-  `src/net/idna-tables.ts` (RFC 5892's IDNA2008 derived property) from the host's data, and
-  `scripts/gen-bidi-tables.mjs` writes `src/net/bidi-tables.ts` (the `Bidi_Class` values RFC
+  `src/internet/idna-tables.ts` (RFC 5892's IDNA2008 derived property) from the host's data, and
+  `scripts/gen-bidi-tables.mjs` writes `src/internet/bidi-tables.ts` (the `Bidi_Class` values RFC
   5893's rule reads) from the `@unicode/unicode-16.0.0` UCD package, ECMAScript having no property
   escape for `Bidi_Class`; that package is installed with `npm install --no-save` for the run and
   is never a dependency of the repository. Both record the `UNICODE_VERSION` they were derived

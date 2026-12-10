@@ -10,7 +10,7 @@
  */
 import type { DataValue } from '../ast/value.js';
 import { resolveBaseType } from '../base/baseTypeResolver.js';
-import { toExactInteger } from '../base/numberNarrowing.js';
+import { numberFormToBigInt } from '../number/index.js';
 
 /** `argument`'s value as a plain host value, `undefined` where it holds none. */
 export function looseAnnotationValue(argument: DataValue | undefined): unknown {
@@ -24,8 +24,8 @@ export function looseAnnotationValue(argument: DataValue | undefined): unknown {
     case 'string':
       return base.text;
     case 'number':
-      return base.form.kind === 'integer' || base.form.kind === 'based-integer'
-        ? toExactInteger(base.form)
+      return base.form.kind === 'INTEGER' || base.form.kind === 'BASED_INTEGER'
+        ? numberFormToBigInt(base.form)
         : core.text;
   }
 }

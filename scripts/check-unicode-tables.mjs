@@ -2,7 +2,7 @@
 /**
  * Checks the checked-in Unicode tables against what they are generated from.
  *
- * The network tables (`net/idna-tables.ts`, `net/bidi-tables.ts`) are of one Unicode version,
+ * The network tables (`internet/idna-tables.ts`, `internet/bidi-tables.ts`) are of one Unicode version,
  * which they record. `idna-tables.ts` is derived from the host's own character data, so a host
  * can verify it only when it carries that version:
  *
@@ -26,14 +26,14 @@ import { dirname, join } from 'node:path';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-const GENERATED = ['packages/tson/src/net/idna-tables.ts'];
+const GENERATED = ['packages/tson/src/internet/idna-tables.ts'];
 
 /**
  * A table the host cannot regenerate: `Bidi_Class` has no ECMAScript property escape, so
  * `scripts/gen-bidi-tables.mjs` reads the UCD data package instead. It is held to the same
  * recorded version as the other, and not regenerated here.
  */
-const RECORDED_ONLY = ['packages/tson/src/net/bidi-tables.ts'];
+const RECORDED_ONLY = ['packages/tson/src/internet/bidi-tables.ts'];
 
 /** The generator that writes each host-derivable file. */
 const GENERATORS = ['scripts/gen-idna-tables.mjs'];

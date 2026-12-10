@@ -23,11 +23,16 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { narrowDecimal } from '../../base/numberNarrowing.js';
-import { isHexFloat, tryParseNumber } from '../../base/numberGrammar.js';
+import { DATA_NUMBERS } from '../../base/dataNumbers.js';
+import {
+  decimalToNumber,
+  floatText,
+  hexFloatFormToNumber,
+  numberFormToNumber,
+} from '../../number/index.js';
 import type { FloatFormat, FloatType } from '../../schema/meta/atoms-numeric.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { decimalOf, stripUnderscores } from './decimalMath.js';
+import { decimalOf } from './decimalMath.js';
 
 const FLOAT32_MIN_NORMAL = 2 ** -126;
 const FLOAT64_MIN_NORMAL = 2 ** -1022;
@@ -37,112 +42,25 @@ function roundToFormat(value: number, format: FloatFormat): number {
   return format === 'BINARY32' ? Math.fround(value) : value;
 }
 
-/**
- * The exact value `mantissa * 2^exp2` denotes, as the nearest `number` -- built as a decimal
- * scientific-notation string handed to the host's own correctly-rounded parser, exactly the
- * technique `base/numberNarrowing.ts`'s `exactDecimalOfDouble` uses in reverse: `2^-n = 5^n *
- * 10^-n` rewrites a negative binary exponent as an exact power of ten by supplying the missing
- * factors of five, so the only rounding happening anywhere in this function is the single,
- * correctly-rounded string-to-`number` conversion at the end.
- */
-function hexMantissaToNumber(mantissa: bigint, exp2: number): number {
-  if (mantissa === 0n) return 0;
-  if (exp2 >= 0) {
-    return Number(mantissa << BigInt(exp2));
-  }
-  const scaled = mantissa * 5n ** BigInt(-exp2);
-  return Number(`${scaled.toString()}e${String(exp2)}`);
-}
-
-function isHexDigit(ch: string): boolean {
-  return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
-}
-
-/**
- * `hex-float`'s value, once `isHexFloat` has already confirmed the shape (§7.6: `[sign] "0x" (
- * hex-digits ["." hex-digits] / "." hex-digits ) ("p"|"P") [sign] digits`). Re-scans by hand,
- * hand-written like every other production this port's numeric grammar touches (CLAUDE.md), not
- * a second copy of `numberScanner.ts`'s own boolean-only shape check -- that one has nothing to
- * extract (`base/numberGrammar.ts`'s own doc: "a shape check with no structural record").
- */
-function parseHexFloatText(text: string): number {
-  let at = 0;
-  let negative = false;
-  if (text.charAt(at) === '+') {
-    at += 1;
-  } else if (text.charAt(at) === '-') {
-    negative = true;
-    at += 1;
-  }
-  at += 2; // the already-validated "0x"/"0X" prefix -- radixPrefix() is lowercase-only, so exactly "0x".
-
-  let integerDigits = '';
-  while (at < text.length && isHexDigit(text.charAt(at))) {
-    integerDigits += text.charAt(at);
-    at += 1;
-  }
-  let fractionDigits = '';
-  if (text.charAt(at) === '.') {
-    at += 1;
-    while (at < text.length && isHexDigit(text.charAt(at))) {
-      fractionDigits += text.charAt(at);
-      at += 1;
-    }
-  }
-  at += 1; // "p"/"P"
-  let exponentNegative = false;
-  if (text.charAt(at) === '+') {
-    at += 1;
-  } else if (text.charAt(at) === '-') {
-    exponentNegative = true;
-    at += 1;
-  }
-  let exponentDigits = '';
-  while (at < text.length && text.charAt(at) >= '0' && text.charAt(at) <= '9') {
-    exponentDigits += text.charAt(at);
-    at += 1;
-  }
-
-  const mantissaHex = integerDigits + fractionDigits || '0';
-  const mantissa = BigInt(`0x${mantissaHex}`);
-  const binaryExponent = exponentNegative ? -Number(exponentDigits) : Number(exponentDigits);
-  const exp2 = binaryExponent - 4 * fractionDigits.length;
-  const magnitude = hexMantissaToNumber(mantissa, exp2);
-  return negative ? -magnitude : magnitude;
-}
-
-/** §7.6's `special-value` (`.nan`, `[sign] .inf`/`.infinity`) as the `number` it denotes. */
-function specialToNumber(special: {
-  readonly sign?: 'plus' | 'minus';
-  readonly special: 'nan' | 'infinity';
-}): number {
-  if (special.special === 'nan') {
-    return Number.NaN;
-  }
-  return special.sign === 'minus' ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
-}
-
 function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: string): number {
-  const form = tryParseNumber(text);
+  const form = DATA_NUMBERS.tryParse(text);
   if (form !== undefined) {
-    if (form.kind === 'based-integer') {
+    if (form.kind === 'BASED_INTEGER') {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' (a based-integer/hex/octal/binary whole number) is not accepted here -- only integer, float, hex-float, and special-value forms are (§5.6)`,
         'an integer, float, hex-float or special-value form',
       );
     }
-    if (form.kind === 'special-value') {
-      return specialToNumber(form);
-    }
-    // integer or float -- plain decimal text, parsed directly at this atom's own precision
-    // rather than through an exact intermediate (see this module's own TSDoc for why: there is
-    // no representation-equivalence requirement to preserve here, and `BigDecimal`-style routing
-    // would lose the sign of a signed zero).
-    return roundToFormat(Number(stripUnderscores(text)), format);
+    // integer, float or special-value -- read straight to the nearest `number` rather than
+    // through an exact intermediate: there is no representation-equivalence requirement to
+    // preserve here, and an exact decimal has no negative zero, so routing through one would
+    // lose the sign of `-0.0`.
+    return roundToFormat(numberFormToNumber(form), format);
   }
-  if (isHexFloat(text)) {
-    return roundToFormat(parseHexFloatText(text), format);
+  const hexFloat = DATA_NUMBERS.tryParseHexFloat(text);
+  if (hexFloat !== undefined) {
+    return roundToFormat(hexFloatFormToNumber(hexFloat), format);
   }
   throw new TsonAtomParseError(
     typeRef,
@@ -153,38 +71,16 @@ function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: stri
 
 /**
  * §7.6's `special-value` spelling (`.nan`/`+.inf`/`-.inf`) for the non-finite cases, `-0.0`/`0.0`
- * for signed zero (JS's own `(-0).toString()` drops the sign, unlike `Float.toString()`/
- * `Double.toString()`, so zero needs its own case), and `String(value)` otherwise, with a `.0`
- * appended whenever that text would otherwise look like an `integer` production (§7.6) --
- * `String(value)` is already the shortest decimal that reads back to the exact same `number`,
- * which is what a round trip needs, but a token's *form* is information too: an unannotated `12`
- * and `12.0` both narrow back to this same `number` (§5.6), yet only the second re-narrows to the
- * `float` grammar form (§4.3/§4.5) an untyped write of this value must preserve -- exactly the
- * distinction `Double#toString()` preserves by never omitting the point, matching this
- * package's own STATUS.md-tracked writer gap. See this module's own TSDoc for why matching
- * `Float.toString()`'s narrower binary32-shortest text is not attempted here.
+ * for signed zero, and otherwise the shortest decimal that reads back to the exact same `number`,
+ * with a `.0` appended whenever that text would otherwise look like an `integer` production
+ * (§7.6) -- a token's *form* is information too: an unannotated `12` and `12.0` both narrow back
+ * to this same `number` (§5.6), yet only the second re-narrows to the `float` grammar form
+ * (§4.3/§4.5) an untyped write of this value must preserve. It is the number library's
+ * `floatText`. See this module's own TSDoc for why matching `Float.toString()`'s narrower
+ * binary32-shortest text is not attempted here.
  */
 export function writeFloat(value: number): string {
-  if (Number.isNaN(value)) {
-    return '.nan';
-  }
-  if (!Number.isFinite(value)) {
-    return value > 0 ? '+.inf' : '-.inf';
-  }
-  if (value === 0) {
-    return Object.is(value, -0) ? '-0.0' : '0.0';
-  }
-  const text = String(value);
-  return hasFractionOrExponent(text) ? text : `${text}.0`;
-}
-
-/** Whether `text` (a `String(number)` result) already contains a `.` or an `e`/`E` exponent marker. */
-function hasFractionOrExponent(text: string): boolean {
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text.charAt(i);
-    if (c === '.' || c === 'e' || c === 'E') return true;
-  }
-  return false;
+  return floatText(value);
 }
 
 function isSubnormal(value: number, format: FloatFormat): boolean {
@@ -237,7 +133,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
       );
     }
     if (constraints.min !== undefined) {
-      const bound = narrowDecimal(decimalOf(constraints.min), 'number');
+      const bound = decimalToNumber(decimalOf(constraints.min));
       if (value < bound) {
         const b = String(bound);
         throw new TsonAtomValidationError(
@@ -248,7 +144,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
       }
     }
     if (constraints.exclusiveMin !== undefined) {
-      const bound = narrowDecimal(decimalOf(constraints.exclusiveMin), 'number');
+      const bound = decimalToNumber(decimalOf(constraints.exclusiveMin));
       if (value <= bound) {
         const b = String(bound);
         throw new TsonAtomValidationError(
@@ -259,7 +155,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
       }
     }
     if (constraints.max !== undefined) {
-      const bound = narrowDecimal(decimalOf(constraints.max), 'number');
+      const bound = decimalToNumber(decimalOf(constraints.max));
       if (value > bound) {
         const b = String(bound);
         throw new TsonAtomValidationError(
@@ -270,7 +166,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
       }
     }
     if (constraints.exclusiveMax !== undefined) {
-      const bound = narrowDecimal(decimalOf(constraints.exclusiveMax), 'number');
+      const bound = decimalToNumber(decimalOf(constraints.exclusiveMax));
       if (value >= bound) {
         const b = String(bound);
         throw new TsonAtomValidationError(

@@ -247,9 +247,9 @@ export const asDecimal: AsDecimal = (node) => as(node, isTsonDecimal);
  * `Double.toString`) over `new BigDecimal(double)` (which would reproduce the binary value exactly,
  * e.g. `0.1000000000000000055511151231257827021181583404541015625` for `0.1`) — "the decimal a
  * value prints as is the one an author wrote and a writer emits", not an artifact of floating-point
- * storage. `numberNarrowing.ts` (`src/base/`) answers a different question — the *exact bits* a
- * float atom's token denotes — and lives out of reach of this module regardless (`tree/` may not
- * import `base/`).
+ * storage. The number library's `decimalFromNumber` (`src/number/`) answers a different question —
+ * the *exact bits* a float atom's token denotes — and lives out of reach of this module
+ * regardless (`tree/` may not import it).
  */
 function decimalOfNumberPrintedForm(text: string): TsonDecimal {
   const negative = text.startsWith('-');

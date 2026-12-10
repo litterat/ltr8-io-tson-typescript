@@ -1,0 +1,281 @@
+import {
+  UuidConstraintError,
+  UuidSyntaxError,
+  type UuidConstraint,
+  type UuidSyntaxReason,
+} from './errors.js';
+import { uuidVariant, uuidVersion, type UuidVariant } from './fields.js';
+import { minted, type Uuid } from './uuid.js';
+
+/**
+ * The options of a parser. Each is unset until given, and an empty list is the option unset.
+ * The lists are copied when the parser is made, so changing one later changes nothing.
+ */
+export interface UuidParserOptions {
+  /** The variants admitted. Unset, every variant is admitted. */
+  readonly variants?: readonly UuidVariant[];
+  /**
+   * The versions admitted, each a whole number from 0 to 15. Unset, every version is admitted.
+   * Set, only the variant `IETF` is admitted, the only one in which a UUID has a version,
+   * whatever else `variants` holds.
+   */
+  readonly versions?: readonly number[];
+}
+
+/** An option of a parser, as a violation names it. */
+export type UuidOption = 'VARIANTS' | 'VERSIONS';
+
+/**
+ * What is wrong with options no parser can be made with:
+ *
+ * - `OUT_OF_RANGE`: `value`, which the option holds, is not one a UUID can have: a version that
+ *   is not a whole number from 0 to 15.
+ * - `CONFLICT`: the option and the `other` admit no UUID between them: `versions` is set while
+ *   `variants` is set without `IETF`, the only variant in which a UUID has a version.
+ */
+export type UuidOptionViolation =
+  | { readonly option: UuidOption; readonly violation: 'OUT_OF_RANGE'; readonly value: number }
+  | { readonly option: UuidOption; readonly violation: 'CONFLICT'; readonly other: UuidOption };
+
+/**
+ * Reads a UUID as `parseUuid` does and judges it against its options, in the order
+ * `UuidConstraint` lists: the variant, then the version. It is frozen, and each function may be
+ * taken from it and called alone.
+ */
+export interface UuidParser {
+  /**
+   * The UUID the text names, if the options admit it.
+   *
+   * @throws UuidSyntaxError if the text is not a UUID's 36-character form
+   * @throws UuidConstraintError if it is one and an option refuses it
+   * @throws TypeError if `text` is not a string
+   */
+  readonly parse: (text: string) => Uuid;
+  /**
+   * The UUID the text names, or `undefined` where it is not one or an option refuses it. It
+   * throws nothing: a value that is no string is no UUID's text.
+   */
+  readonly tryParse: (text: string) => Uuid | undefined;
+  /** Whether `parse` would return a UUID. It throws nothing. */
+  readonly isValid: (text: string) => boolean;
+  /** The first option the UUID breaks, or `undefined` where every one admits it. */
+  readonly violation: (uuid: Uuid) => UuidConstraint | undefined;
+  /** The options as the parser holds them: each list as given, an unset one empty. Frozen. */
+  readonly options: Readonly<Required<UuidParserOptions>>;
+}
+
+const LENGTH = 36;
+const HYPHEN = 0x2d;
+const VERSIONS = 16;
+
+/** Each variant once: the type refuses a table that lacks one or names another. */
+const VARIANTS: Readonly<Record<UuidVariant, true>> = {
+  NCS_COMPATIBLE: true,
+  IETF: true,
+  MICROSOFT_COMPATIBLE: true,
+  RESERVED_FUTURE: true,
+};
+
+/**
+ * Reads a UUID from its text: exactly 36 characters, groups of 8, 4, 4, 4 and 12 hexadecimal
+ * digits separated by single hyphens. A digit is `0` to `9`, `a` to `f` or `A` to `F`, and the
+ * cases may be mixed. Nothing else is accepted: no braces, no `urn:uuid:` prefix, no form
+ * without hyphens, no space before or after, and no digit of another script.
+ *
+ * @returns the UUID the text names, which is the text in lower case
+ * @throws UuidSyntaxError if the text is not in that form, naming the first character that is
+ *   out of place, or the length where every character up to the 36th is as the form requires
+ * @throws TypeError if `text` is not a string
+ */
+export function parseUuid(text: string): Uuid {
+  if (typeof text !== 'string') {
+    throw new TypeError('text must be a string');
+  }
+  const index = faultIndex(text);
+  if (index !== undefined) {
+    throw new UuidSyntaxError(reasonAt(index, text), index, text);
+  }
+  return minted(text.toLowerCase());
+}
+
+/**
+ * The UUID the text names, or `undefined` where {@link parseUuid} would refuse it. It throws
+ * nothing: a value that is no string is no UUID's text.
+ */
+export function tryParseUuid(text: string): Uuid | undefined {
+  return isValidUuid(text) ? minted(text.toLowerCase()) : undefined;
+}
+
+/** Whether {@link parseUuid} would return a UUID. It throws nothing. */
+export function isValidUuid(text: string): boolean {
+  return typeof text === 'string' && faultIndex(text) === undefined;
+}
+
+/**
+ * The index a refusal of `text` states, and `undefined` where the text is a UUID's: of the
+ * first character out of place, and, where only the length is wrong, of the 37th character
+ * where there are more and the end of the text where there are fewer.
+ */
+function faultIndex(text: string): number | undefined {
+  const end = Math.min(text.length, LENGTH);
+  // Each character is judged before the length, so that the refusal names the same index in
+  // every port, whose strings count a character outside ASCII in units of their own.
+  for (let i = 0; i < end; i++) {
+    const unit = text.charCodeAt(i);
+    if (isSeparatorPlace(i) ? unit !== HYPHEN : !isHexDigit(unit)) {
+      return i;
+    }
+  }
+  return text.length === LENGTH ? undefined : end;
+}
+
+/** The reason for a refusal at `index`: a character within the first 36 is judged before the length. */
+function reasonAt(index: number, text: string): UuidSyntaxReason {
+  if (index === Math.min(text.length, LENGTH)) {
+    return 'LENGTH';
+  }
+  return isSeparatorPlace(index) ? 'SEPARATOR' : 'DIGIT';
+}
+
+function isSeparatorPlace(index: number): boolean {
+  return index === 8 || index === 13 || index === 18 || index === 23;
+}
+
+/** By code unit and not by the host's own conversion, which takes the digits of every script. */
+function isHexDigit(unit: number): boolean {
+  return (
+    (unit >= 0x30 && unit <= 0x39) ||
+    (unit >= 0x61 && unit <= 0x66) ||
+    (unit >= 0x41 && unit <= 0x46)
+  );
+}
+
+/**
+ * Judges options without making a parser: every violation, in this order. First each value of
+ * `versions` that is not a whole number from 0 to 15, in the order given, as `OUT_OF_RANGE` with
+ * that value. Then `versions` set while `variants` is set without `IETF`, as `CONFLICT` with
+ * `VARIANTS`. Options a parser can be made with answer an empty list. The list and each
+ * violation are frozen.
+ *
+ * @throws TypeError if `options` is not an object, an option is not an array, `variants` holds
+ *   a value that is not one of the four variants, or `versions` holds a value that is not a
+ *   number
+ */
+export function uuidOptionViolations(
+  options: UuidParserOptions = {},
+): readonly UuidOptionViolation[] {
+  return violationsOf(resolved(options));
+}
+
+/**
+ * Makes a parser that admits only the variants and versions given. With no option set it admits
+ * every UUID, and its `parse`, `tryParse` and `isValid` answer as {@link parseUuid},
+ * {@link tryParseUuid} and {@link isValidUuid} do.
+ *
+ * A UUID is judged in the order `UuidConstraint` lists. Its variant must be one of `variants`
+ * where that is set, and, where `versions` is set, must be `IETF`; then its version must be
+ * one of `versions`. So `versions` refuses a UUID of any other variant whether or not `variants`
+ * is set, the all-zero and the all-one UUIDs among them.
+ *
+ * @throws RangeError for options no parser can be made with, at the first violation
+ *   {@link uuidOptionViolations} lists
+ * @throws TypeError as {@link uuidOptionViolations} does
+ */
+export function uuidParser(options: UuidParserOptions = {}): UuidParser {
+  const held = resolved(options);
+  const [first] = violationsOf(held);
+  if (first !== undefined) {
+    throw new RangeError(wording(first, held.variants));
+  }
+  const { variants, versions } = held;
+
+  function violation(uuid: Uuid): UuidConstraint | undefined {
+    if (versions.length > 0) {
+      const version = uuidVersion(uuid);
+      if (version === undefined) {
+        return 'VARIANT';
+      }
+      return versions.includes(version) ? undefined : 'VERSION';
+    }
+    return variants.length === 0 || variants.includes(uuidVariant(uuid)) ? undefined : 'VARIANT';
+  }
+
+  function parse(text: string): Uuid {
+    const uuid = parseUuid(text);
+    const broken = violation(uuid);
+    if (broken !== undefined) {
+      throw new UuidConstraintError(broken, uuid);
+    }
+    return uuid;
+  }
+
+  function tryParse(text: string): Uuid | undefined {
+    const uuid = tryParseUuid(text);
+    return uuid !== undefined && violation(uuid) === undefined ? uuid : undefined;
+  }
+
+  function isValid(text: string): boolean {
+    return tryParse(text) !== undefined;
+  }
+
+  return Object.freeze({ parse, tryParse, isValid, violation, options: held });
+}
+
+/** The options as a parser holds them, each list a frozen copy, or a `TypeError`. */
+function resolved(options: UuidParserOptions): Readonly<Required<UuidParserOptions>> {
+  // A caller without types can pass anything: `null` is an object to `typeof`.
+  if (typeof options !== 'object' || (options as unknown) === null) {
+    throw new TypeError('options must be an object');
+  }
+  const variants = copied<UuidVariant>(options.variants, 'variants');
+  if (
+    !variants.every((variant) => typeof variant === 'string' && Object.hasOwn(VARIANTS, variant))
+  ) {
+    throw new TypeError('variants must hold only variants of a UUID');
+  }
+  const versions = copied<number>(options.versions, 'versions');
+  if (!versions.every((version) => typeof version === 'number')) {
+    throw new TypeError('versions must hold only numbers');
+  }
+  return Object.freeze({ variants, versions });
+}
+
+function copied<T>(list: readonly T[] | undefined, option: string): readonly T[] {
+  // Judged as `unknown`, so that the list keeps its element type once it is known to be one.
+  const given: unknown = list;
+  if (given !== undefined && !Array.isArray(given)) {
+    throw new TypeError(`${option} must be an array`);
+  }
+  return Object.freeze([...(list ?? [])]);
+}
+
+function violationsOf(
+  options: Readonly<Required<UuidParserOptions>>,
+): readonly UuidOptionViolation[] {
+  const { variants, versions } = options;
+  const violations: UuidOptionViolation[] = [];
+  for (const value of versions) {
+    if (!(Number.isInteger(value) && value >= 0 && value < VERSIONS)) {
+      violations.push(Object.freeze({ option: 'VERSIONS', violation: 'OUT_OF_RANGE', value }));
+    }
+  }
+  if (versions.length > 0 && variants.length > 0 && !variants.includes('IETF')) {
+    violations.push(
+      Object.freeze({ option: 'VERSIONS', violation: 'CONFLICT', other: 'VARIANTS' }),
+    );
+  }
+  return Object.freeze(violations);
+}
+
+/** Every part is a number or a variant's own name, so the message is safe to log. */
+function wording(violation: UuidOptionViolation, variants: readonly UuidVariant[]): string {
+  switch (violation.violation) {
+    case 'OUT_OF_RANGE':
+      return `versions holds ${String(violation.value)}, outside 0-15, the versions a UUID can have`;
+    case 'CONFLICT':
+      return (
+        `versions is set and variants [${variants.join(', ')}] does not hold IETF, the only ` +
+        'variant in which a UUID has a version, so the parser would admit nothing'
+      );
+  }
+}

@@ -38,6 +38,17 @@ describe('§5.6 !number -- rejected forms (exact, not approximate)', () => {
       TsonAtomParseError,
     );
   });
+
+  // The exponent of a decimal is a safe integer here: one past that is refused, never rounded.
+  it('refuses an exponent this processor cannot hold exactly, and reads the largest it can', () => {
+    const parser = createDecimalParser('number', UNCONSTRAINED);
+    expect(parser.read(token('1e9007199254740991'))).toEqual({
+      unscaled: 1n,
+      exponent: 9007199254740991,
+    });
+    expect(() => parser.read(token('1e9007199254740993'))).toThrow(TsonAtomParseError);
+    expect(() => parser.read(token('1.5e-9007199254740991'))).toThrow(TsonAtomParseError);
+  });
 });
 
 describe('§5.6 !number -- decimal_type constraints', () => {

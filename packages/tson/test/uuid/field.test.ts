@@ -25,10 +25,10 @@ const VARIANTS: readonly (readonly [string, UuidVariant])[] = [
   ['5', 'NCS_COMPATIBLE'],
   ['6', 'NCS_COMPATIBLE'],
   ['7', 'NCS_COMPATIBLE'],
-  ['8', 'RFC_9562'],
-  ['9', 'RFC_9562'],
-  ['a', 'RFC_9562'],
-  ['b', 'RFC_9562'],
+  ['8', 'IETF'],
+  ['9', 'IETF'],
+  ['a', 'IETF'],
+  ['b', 'IETF'],
   ['c', 'MICROSOFT_COMPATIBLE'],
   ['d', 'MICROSOFT_COMPATIBLE'],
   ['e', 'RESERVED_FUTURE'],
@@ -57,7 +57,7 @@ describe('the fields of a UUID', () => {
     'a fourth group starting %s, of the variant %s, has a version only in the variant of the RFC',
     (digit, variant) => {
       expect(uuidVersion(parseUuid(`00000000-0000-7000-${digit}000-000000000000`))).toBe(
-        variant === 'RFC_9562' ? 7 : undefined,
+        variant === 'IETF' ? 7 : undefined,
       );
     },
   );

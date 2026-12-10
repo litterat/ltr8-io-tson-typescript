@@ -12,14 +12,22 @@ describe('the surface of the library', () => {
         'MAX_UUID',
         'NIL_UUID',
         'compareUuids',
-        'parseUuid',
         'uuidFromBytes',
         'uuidToBytes',
+        // The value from its text, and a parser of some variants or versions.
+        'isValidUuid',
+        'parseUuid',
+        'tryParseUuid',
+        'uuidOptionViolations',
+        'uuidParser',
         // What the bits mean.
+        'uuidEpochMilliseconds',
         'uuidTimestamp',
+        'uuidTimestampField',
         'uuidVariant',
         'uuidVersion',
         // A refusal.
+        'UuidConstraintError',
         'UuidSyntaxError',
       ].sort(),
     );

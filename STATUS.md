@@ -137,8 +137,8 @@ CI runs on a host of each.
       brackets, no zone identifier, no IPvFuture; `[::1]` and `::1` one value) and `media_type`
       (RFC 6838 with RFC 9110 parameters under `allow_parameters`; facets `types` and `suffixes`;
       names and `charset` compared without ASCII case, parameters a map). The IDNA2008 derived
-      property and `Bidi_Class` are checked-in tables (`net/idna-tables.ts`,
-      `net/bidi-tables.ts`), never the host's
+      property and `Bidi_Class` are checked-in tables (`internet/idna-tables.ts`,
+      `internet/bidi-tables.ts`), never the host's
 - [x] Binary types — `base64`, `base64url`, `base32`, `hex`
 - [x] Temporal types — `date`, `time`, `datetime`, `duration`
 - [x] Tree model — `Value` nodes, RFC 6901 pointers
@@ -837,14 +837,26 @@ record for 'base', found an array`) names the terminal regardless of how many al
       levels, over the host's character data and the tables no host answers, for Unicode 16.0,
       17.0 and 18.0. This repository asks the host one property itself, `Nd`, for the
       unquoted-token profile
-- [x] UUIDs are a library in `src/uuid/` — RFC 9562's one text form and the 16 octets read and
-      written, the order of the octets, the variant, the version and the time of a version 1, 6
-      or 7, with a refusal that states its reason and index. It imports nothing, has one door,
-      and `!uuid` is read and written through it
-- [ ] `src/uuid/` moves to `@ltr8/uuid` (`ltr8-uuid-typescript`), which makes a third runtime
-      dependency and changes the constraint that allows two
+- [x] Six libraries in `src/`, each with one door and no import outside itself, and every atom of
+      its area read and written through it: `uuid` (RFC 9562), `bytes` (RFC 4648), `datetime`
+      (RFC 3339), `http` (the media type), `internet` (addresses, networks, EUIs, host names,
+      URIs and IRIs, mailboxes, IDNA2008) and `number` (the grammar as options, the forms, the
+      exact values). `questions/<name>.md` holds each one's open questions
+- [ ] The six move to `@ltr8/<name>` packages, which changes the constraint that allows two
+      runtime dependencies
+- [ ] `bytes_type.length` is declared by `meta.tn` and not bound: `schema/bindings.ts` and the
+      coherence and narrowing of `compiler/atomChecks.ts` do not carry it, so an exact length
+      cannot be stated in a schema (`questions/bytes.md`)
+- [ ] The JSON lexer's streaming number scan is its own, not the number library's JSON grammar
+      (`questions/number.md`)
+- [ ] An exact number whose exponent is past the safe integers throws a `RangeError` from three
+      readers outside an atom (`reader/schemaless/tree.ts`, `schema/bindings.ts`,
+      `json/schema/atoms.ts`), where a diagnostic belongs (`questions/number.md`)
+- [ ] The network atoms' `within` and `excluding` run on TSON's own block algebra
+      (`atom/network/cidrParsing.ts`), which the internet library's networks can replace
+      (`questions/internet.md`)
 - [x] IDNA2008 and Bidi tables — RFC 5892's derived property and `Bidi_Class`, generated into
-      `src/net/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
+      `src/internet/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
       one recorded Unicode version by `check:unicode`
 - [x] A name is judged by the host's Unicode version — `core/unicode.ts` is the one decision and
       returns `unicodeRuntime()`; a refusal the host's data decided names the version, and says
