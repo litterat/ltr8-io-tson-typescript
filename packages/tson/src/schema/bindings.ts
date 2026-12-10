@@ -162,8 +162,12 @@ import type {
   MediaTypeType,
 } from './meta/atoms-network.js';
 import type { SourcePosition } from './meta/position.js';
-import { formatIsoDuration, tryParseIsoDuration } from '../atom/temporal/isoDuration.js';
-import { formatIsoPeriod, tryParseIsoPeriod } from '../atom/temporal/isoPeriod.js';
+import {
+  readDurationNanoseconds,
+  readPeriodMonths,
+  writeDurationNanoseconds,
+  writePeriodMonths,
+} from '../atom/temporal/host.js';
 
 // -------------------------------------------------------------------------------------------
 // The missing twelfth combinator
@@ -1858,12 +1862,12 @@ const dateTimeTypeBinding: RecordBinding<DateTimeType> = typed(
  * `duration_type`'s own `min`/`exclusive_min`/`max`/`exclusive_max`/`multiple_of` (§5.5, §9): the
  * a token read under `duration`'s own atom (§5.2, §7.4) -- so the resolved value is `duration`'s own value space, a signed count of nanoseconds
  * (`atoms-temporal.ts`'s own `DurationType` doc), not the raw token. Parses the same way
- * `atom/temporal/isoDuration.ts` does rather than inventing a second reading of the grammar.
+ * `atom/temporal/duration.ts` does rather than inventing a second reading of the grammar.
  */
 function durationBoundFromWire(w: unknown): bigint {
   if (typeof w === 'bigint') return w;
   if (typeof w === 'string') {
-    const nanoseconds = tryParseIsoDuration(w);
+    const nanoseconds = readDurationNanoseconds(w);
     if (nanoseconds !== undefined) return nanoseconds;
   }
   throw notANumericBound('a duration (RFC 3339 Appendix A, §5.5)', w);
@@ -1871,7 +1875,7 @@ function durationBoundFromWire(w: unknown): bigint {
 
 const durationBoundBinding: Binding<bigint> = bridge<bigint, unknown>(
   atom<unknown>('duration'),
-  (nanoseconds) => formatIsoDuration(nanoseconds),
+  (nanoseconds) => writeDurationNanoseconds(nanoseconds),
   durationBoundFromWire,
 );
 
@@ -1930,7 +1934,7 @@ const durationTypeBinding: RecordBinding<DurationType> = typed(
 function periodBoundFromWire(w: unknown): bigint {
   if (typeof w === 'bigint') return w;
   if (typeof w === 'string') {
-    const months = tryParseIsoPeriod(w);
+    const months = readPeriodMonths(w);
     if (months !== undefined) return months;
   }
   throw notANumericBound('a period (RFC 3339 Appendix A, §5.5)', w);
@@ -1938,7 +1942,7 @@ function periodBoundFromWire(w: unknown): bigint {
 
 const periodBoundBinding: Binding<bigint> = bridge<bigint, unknown>(
   atom<unknown>('period'),
-  (months) => formatIsoPeriod(months),
+  (months) => writePeriodMonths(months),
   periodBoundFromWire,
 );
 

@@ -65,7 +65,7 @@ import { DATA_NUMBERS } from '../base/dataNumbers.js';
 import { deepEqual } from '../value/equality.js';
 import { numberFormToBigInt } from '../number/index.js';
 import { resolveBaseType, type BaseToken } from '../base/baseTypeResolver.js';
-import { readFullDate, readFullTime } from '../atom/temporal/rfc3339.js';
+import { readDate, readDateTime, readTime } from '../atom/temporal/host.js';
 import { referenceOfWire } from './referenceAtoms.js';
 import {
   arrayBodyBinding,
@@ -120,7 +120,7 @@ const COUNT_MAX = (1n << 63n) - 1n;
  * alike), so §5.2's rule governs each the same way: the token is read under the atom the position
  * stands for, once that atom is in scope, and the result is stored. `base/`'s own number grammar
  * does the real parsing for the numeric
- * `value` case (§4, §7.6); `atom/temporal/rfc3339.ts`'s hand-written grammar does it for
+ * `value` case (§4, §7.6); `atom/temporal/host.ts`'s reading does it for
  * `date`/`time`/`datetime`, the same parser every document-level `!date`/`!time`/`!datetime`
  * token goes through -- no regex, per `CLAUDE.md`'s own rule.
  */
@@ -173,55 +173,31 @@ export const metaAtomDecoder: AtomDecoder = (binding, wire) => {
     // directly as `CalendarDate` -- no bridge, since the two shapes already agree field for
     // field.
     case 'date': {
-      const parsed = readFullDate(wire.text, 0);
-      if (parsed?.next !== wire.text.length) {
+      const date = readDate(wire.text);
+      if (date === undefined) {
         throw readError(`expected an RFC 3339 full-date, found '${wire.text}'`);
       }
-      return parsed.value;
+      return date;
     }
 
     // `time_type.min`/`.max` (`offsetTimeBinding`) bridge this shape into `OffsetTime`; the
     // decoder's own job stops at the RFC 3339 `full-time` grammar.
     case 'time': {
-      const parsed = readFullTime(wire.text, 0);
-      if (parsed === undefined) {
+      const time = readTime(wire.text);
+      if (time === undefined) {
         throw readError(`expected an RFC 3339 full-time, found '${wire.text}'`);
       }
-      return {
-        hour: parsed.hour,
-        minute: parsed.minute,
-        second: parsed.second,
-        nanosecond: parsed.nanosecond,
-        offset: { totalMinutes: parsed.offsetMinutes },
-      };
+      return time;
     }
 
-    // `datetime_type.min`/`.max` (`offsetDateTimeBinding`) -- `full-date "T" full-time`, the
-    // same two-primitive composition `atom/temporal/datetime.ts` itself uses.
+    // `datetime_type.min`/`.max` (`offsetDateTimeBinding`) -- `full-date "T" full-time`, as
+    // `atom/temporal/datetime.ts` itself reads it.
     case 'datetime': {
-      const text = wire.text;
-      const datePart = readFullDate(text, 0);
-      if (datePart === undefined) {
-        throw readError(`expected an RFC 3339 date-time, found '${text}'`);
+      const dateTime = readDateTime(wire.text);
+      if (dateTime === undefined) {
+        throw readError(`expected an RFC 3339 date-time, found '${wire.text}'`);
       }
-      const separator = text.charCodeAt(datePart.next);
-      if (separator !== 0x54 /* 'T' */ && separator !== 0x74 /* 't' */) {
-        throw readError(`expected an RFC 3339 date-time, found '${text}'`);
-      }
-      const timePart = readFullTime(text, datePart.next + 1);
-      if (timePart === undefined) {
-        throw readError(`expected an RFC 3339 date-time, found '${text}'`);
-      }
-      return {
-        date: datePart.value,
-        time: {
-          hour: timePart.hour,
-          minute: timePart.minute,
-          second: timePart.second,
-          nanosecond: timePart.nanosecond,
-          offset: { totalMinutes: timePart.offsetMinutes },
-        },
-      };
+      return dateTime;
     }
 
     // The remaining meta-kernel/meta atoms are all closed enumerations (`scope_kind`,

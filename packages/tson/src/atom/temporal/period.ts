@@ -1,24 +1,36 @@
 /**
- * Parses and validates against meta's `period_type` constructor (§5.4's `!period` atom) -- the
- * port of `atom/PeriodParser.java`.
+ * Parses and validates against meta's `period_type` constructor (§5.4's `!period` atom): a
+ * calendar span, as a signed whole number of months.
  *
- * Grammar recognition lives in `isoPeriod.ts` (`tryParseIsoPeriod`/`formatIsoPeriod`); this
- * module is the `AtomType` wiring plus the bound/step check against the parsed value.
+ * **The text is the datetime library's to judge** (`datetime/index.ts`): an optional `-`, `P`,
+ * and a `Y` component, an `M` component, or both in that order, with no D, W or T part and no
+ * fraction.
  *
- * **`min`/`exclusive_min`/`max`/`exclusive_max`/`multiple_of` are enforced against the *value* —
- * the signed month count, never the written form** ([TSON-SCHEMA] §5.5, §5.7): `period_type`'s
- * bounds and step are read under `period`'s own atom at schema load
- * (`schema/metaReader.ts`/`schema/bindings.ts`'s own `periodBoundBinding`), so `PeriodType`'s
- * fields (`schema/meta/atoms-temporal.ts`) already hold the resolved `bigint` this module
- * compares against directly. `multiple_of` tests the magnitude with the sign ignored (§5.7). No
- * `fraction_digits` facet: a month count has no fractional part to bound.
+ * **The value space is every whole number of months** (§5.4 states no range), wider than the
+ * signed 32-bit count the library holds a period to. So the months are a `bigint`, a token past
+ * the library's range is summed by this processor (`host.ts`), and the facets are judged here,
+ * on the months and never the written form (§5.5, §5.7), in the order `min`, `exclusive_min`,
+ * `max`, `exclusive_max`, then `multiple_of`, which tests the magnitude with the sign ignored.
+ * The body's bounds and step are read under `period`'s own atom at schema load, so `PeriodType`
+ * holds the months this module compares against. No `fraction_digits` facet: a month count has
+ * no fraction to bound.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import { TsonAtomParseError } from '../../core/errors.js';
 import type { PeriodType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonPeriod } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { formatIsoPeriod, tryParseIsoPeriod } from './isoPeriod.js';
+import { offStep, spanBound, type Bound } from './facets.js';
+import { readPeriodMonths, writePeriodMonths } from './host.js';
+
+/** The first bound `months` breaks, lower before upper, or undefined where each admits it. */
+function brokenBound(months: bigint, constraints: PeriodType): Bound | undefined {
+  const { min, exclusiveMin, max, exclusiveMax } = constraints;
+  if (min !== undefined && months < min) return 'MIN';
+  if (exclusiveMin !== undefined && months <= exclusiveMin) return 'EXCLUSIVE_MIN';
+  if (max !== undefined && months > max) return 'MAX';
+  return exclusiveMax !== undefined && months >= exclusiveMax ? 'EXCLUSIVE_MAX' : undefined;
+}
 
 /**
  * Builds the `AtomType` for one fully-parameterised `period_type` instance -- `period` (§5.4).
@@ -31,56 +43,29 @@ export function createPeriodParser(
   constraints: PeriodType = { kind: 'period_type' },
 ): AtomType<TsonPeriod> {
   function validate(months: bigint, text: string): void {
-    const { min, exclusiveMin, max, exclusiveMax, multipleOf } = constraints;
-    if (min !== undefined && months < min) {
-      const bound = formatIsoPeriod(min);
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' is less than the minimum ${bound}`,
-        `>= ${bound}`,
-      );
+    const broken = brokenBound(months, constraints);
+    if (broken !== undefined) {
+      const limit = {
+        MIN: constraints.min,
+        EXCLUSIVE_MIN: constraints.exclusiveMin,
+        MAX: constraints.max,
+        EXCLUSIVE_MAX: constraints.exclusiveMax,
+      }[broken];
+      throw spanBound(typeRef, text, broken, writePeriodMonths(limit ?? 0n));
     }
-    if (exclusiveMin !== undefined && months <= exclusiveMin) {
-      const bound = formatIsoPeriod(exclusiveMin);
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' must be strictly greater than ${bound}`,
-        `> ${bound}`,
-      );
-    }
-    if (max !== undefined && months > max) {
-      const bound = formatIsoPeriod(max);
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' is greater than the maximum ${bound}`,
-        `<= ${bound}`,
-      );
-    }
-    if (exclusiveMax !== undefined && months >= exclusiveMax) {
-      const bound = formatIsoPeriod(exclusiveMax);
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' must be strictly less than ${bound}`,
-        `< ${bound}`,
-      );
-    }
+    const { multipleOf } = constraints;
     if (multipleOf !== undefined) {
       const magnitude = months < 0n ? -months : months;
       const step = multipleOf < 0n ? -multipleOf : multipleOf;
       if (magnitude % step !== 0n) {
-        const of = formatIsoPeriod(multipleOf);
-        throw new TsonAtomValidationError(
-          typeRef,
-          `'${text}' is not a multiple of ${of}`,
-          `a multiple of ${of}`,
-        );
+        throw offStep(typeRef, text, writePeriodMonths(multipleOf));
       }
     }
   }
 
   function read(token: AtomToken): TsonPeriod {
     const text = token.text;
-    const months = tryParseIsoPeriod(text);
+    const months = readPeriodMonths(text);
     if (months === undefined) {
       throw new TsonAtomParseError(
         typeRef,
@@ -94,7 +79,7 @@ export function createPeriodParser(
   }
 
   function write(value: TsonPeriod): string {
-    return formatIsoPeriod(value.months);
+    return writePeriodMonths(value.months);
   }
 
   return { read, write };

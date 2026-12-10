@@ -1,52 +1,54 @@
 /**
- * Parses and validates against `temporal.date_type` constructor (§5.4's `!date` atom, RFC
- * 3339 `full-date`) -- the port of `atom/DateParser.java`.
+ * Parses and validates against the `temporal.date_type` constructor (§5.4's `!date` atom, RFC
+ * 3339 `full-date`).
  *
- * **No host `Date`, and no JDK to lean on.** The Java original validates the token's shape with
- * a regex before delegating to `LocalDate.parse` for the calendar-validity check (leap years,
- * day-of-month ranges); this port has no such delegate; `rfc3339.ts`'s `readFullDate` does both
- * in one hand-written pass -- shape and calendar validity together, since JS has nothing to
- * split the work with. A non-leap 29th of February therefore fails inside `readFullDate` itself
- * and reads back the same way the Java's `DateTimeParseException` does: a {@link
- * TsonAtomParseError}, not a validation error -- the token never denotes a real
- * calendar date at all, so this isn't a value falling outside a declared bound.
+ * **The text is the datetime library's to judge** (`datetime/index.ts`): four digits of year, two
+ * of month and two of day, the day within its month, and nothing else, so no sign and no fifth
+ * digit of year. A token that names no calendar date, a 29th of February in a year that is not a
+ * leap year among them, is a {@link TsonAtomParseError}: it is not a value outside a bound, it is
+ * no date.
  *
- * See `CONFORMANCE.md` and `rfc3339.ts`'s own TSDoc for why `!date` rejects ISO 8601's
- * "extended year" form (leading sign, more than four digits) that `LocalDate.parse` alone would
- * accept.
+ * **The bounds are the library's too.** The body's `min`, `exclusive_min`, `max` and
+ * `exclusive_max` are the options of a library parser built once, which judges a date read in
+ * that order by the calendar (§5.5, §5.7).
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
+import { dateParser, dateText } from '../../datetime/index.js';
 import type { DateType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainDate } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { checkChronologicalBounds } from './bounds.js';
-import { compareDate, formatFullDate, readFullDate } from './rfc3339.js';
+import { boundsOf, chronologicalBound, coherent, limitOf } from './facets.js';
+import { readDate, writeDate } from './host.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `date_type` instance. `typeRef` names the
  * type for error reporting, e.g. `'date'` for §5.4's unconstrained `date => !date_type {}`.
+ *
+ * `write` throws a `RangeError` for a host value that is no date, a year past 9999 or a day its
+ * month does not have: there is no token to write, and text made from it would not read back.
+ *
+ * @throws TsonInternalError if the bounds admit no date, which the coherence check refuses
  */
 export function createDateParser(typeRef: string, constraints: DateType): AtomType<PlainDate> {
+  const parser = coherent(typeRef, () => dateParser(boundsOf(constraints, (bound) => bound)));
+
   function read(token: AtomToken): PlainDate {
     const text = token.text;
-    const parsed = readFullDate(text, 0);
-    if (parsed?.next !== text.length) {
+    const value = readDate(text);
+    if (value === undefined) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid date -- expected RFC 3339 full-date, YYYY-MM-DD (§5.4)`,
         'an RFC 3339 full-date',
       );
     }
-    const value = parsed.value;
-    checkChronologicalBounds(typeRef, value, text, constraints, compareDate, formatFullDate);
+    const broken = parser.violation(value);
+    if (broken !== undefined) {
+      throw chronologicalBound(typeRef, text, broken, dateText(limitOf(parser.options, broken)));
+    }
     return value;
   }
 
-  /** {@link formatFullDate} already gives RFC 3339's exact `full-date` form. */
-  function write(value: PlainDate): string {
-    return formatFullDate(value);
-  }
-
-  return { read, write };
+  return { read, write: writeDate };
 }

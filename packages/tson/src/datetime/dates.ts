@@ -1,0 +1,170 @@
+import { scanDate } from './dateTimeGrammar.js';
+import { DateConstraintError, type DateConstraint } from './errors.js';
+import {
+  boundConflicts,
+  boundsOutOfRange,
+  brokenBound,
+  limitOf,
+  refusal,
+  requireNone,
+  requireOptions,
+  requireText,
+  resolvedBounds,
+  type Kind,
+  type OptionViolation,
+  type Refusal,
+} from './options.js';
+import { writeDate } from './text.js';
+import { dateFault, dateOrder, required, type PlainDate } from './values.js';
+
+/**
+ * The options of a date parser, each unset where it is absent. A bound is a date, and the bounds
+ * compare by the calendar.
+ */
+export interface DateOptions {
+  /** The earliest date admitted. */
+  readonly min?: PlainDate;
+  /** The date every date admitted is after. */
+  readonly exclusiveMin?: PlainDate;
+  /** The latest date admitted. */
+  readonly max?: PlainDate;
+  /** The date every date admitted is before. */
+  readonly exclusiveMax?: PlainDate;
+}
+
+/**
+ * Reads a date as `parseDate` does and judges it against its options: its lower bound, `min` or
+ * `exclusiveMin`, and then its upper, `max` or `exclusiveMax`. Frozen, and its functions are
+ * called with or without it as `this`.
+ */
+export interface DateParser {
+  /**
+   * The date `text` names, if the options admit it.
+   *
+   * @throws DateTimeSyntaxError if the text is not a date
+   * @throws DateConstraintError if it is one and an option refuses it
+   * @throws TypeError if `text` is not a string
+   */
+  readonly parse: (text: string) => PlainDate;
+  /** The date `text` names, or undefined where it is not one or an option refuses it. */
+  readonly tryParse: (text: string) => PlainDate | undefined;
+  /** Whether `parse` would return a date. */
+  readonly isValid: (text: string) => boolean;
+  /**
+   * The first option `date` breaks, or undefined where every one admits it.
+   *
+   * @throws TypeError if `date` is not a date by its types
+   * @throws RangeError if a field of it is out of its range
+   */
+  readonly violation: (date: PlainDate) => DateConstraint | undefined;
+  /** The options set, and no other; each bound is a frozen copy of the one given. */
+  readonly options: DateOptions;
+}
+
+const DATE: Kind<PlainDate> = {
+  fault: dateFault,
+  order: dateOrder,
+  text: writeDate,
+  copy: (date) => Object.freeze({ year: date.year, month: date.month, day: date.day }),
+};
+
+/**
+ * Reads a date from its text, RFC 3339's `full-date`: `YYYY-MM-DD`, exactly four digits of year
+ * and two each of month and day, `0` to `9` only, separated by single hyphens, the day within
+ * its month in the proleptic Gregorian calendar. Nothing else is accepted: no sign or fifth
+ * digit of year, no short field, no space before or after. Every year from `0000` to `9999` is
+ * one, `0000` a leap year.
+ *
+ * @returns the date the text names, frozen
+ * @throws DateTimeSyntaxError if the text is not of the form, or names a day its month does not
+ *   have
+ * @throws TypeError if `text` is not a string
+ */
+export function parseDate(text: string): PlainDate {
+  return scanDate(requireText(text), true);
+}
+
+/**
+ * The date `text` names, or undefined where `parseDate` would refuse it. It throws nothing:
+ * what is not a string names no date.
+ */
+export function tryParseDate(text: string): PlainDate | undefined {
+  return typeof text === 'string' ? scanDate(text, false) : undefined;
+}
+
+/** Whether `parseDate` would return a date. It throws nothing. */
+export function isValidDate(text: string): boolean {
+  return tryParseDate(text) !== undefined;
+}
+
+/**
+ * The date as RFC 3339's `full-date`, `YYYY-MM-DD`, which `parseDate` reads to the same date.
+ *
+ * @throws TypeError if `date` is not a date by its types
+ * @throws RangeError if a field of it is out of its range, a year past 9999 among them, which
+ *   the form's four digits do not write
+ */
+export function dateText(date: PlainDate): string {
+  required(date, 'date', dateFault);
+  return writeDate(date);
+}
+
+function refusals(options: DateOptions): Refusal<DateConstraint>[] {
+  requireOptions(options);
+  return [...boundsOutOfRange(options, DATE), ...boundConflicts(options, DATE)];
+}
+
+/**
+ * Every option of `options` that no date parser can be built with, none where one can: first
+ * each bound that is not a date, in the order `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`;
+ * then the bounds that conflict, both forms of the lower side, both of the upper, then a range
+ * left empty.
+ *
+ * @throws TypeError if `options` is not an object, or a bound is not a date by its types
+ */
+export function dateOptionViolations(
+  options: DateOptions,
+): readonly OptionViolation<DateConstraint>[] {
+  return refusals(options).map((refused) => refused.violation);
+}
+
+/**
+ * Makes a parser that admits only the dates within the bounds given. With no option set it
+ * admits every date, as `parseDate` does.
+ *
+ * @throws RangeError at the first of the violations `dateOptionViolations` answers
+ * @throws TypeError if `options` is not an object, or a bound is not a date by its types
+ */
+export function dateParser(options: DateOptions = {}): DateParser {
+  requireNone(refusals(options));
+  const bounds = resolvedBounds(options, DATE);
+  const resolved: DateOptions = Object.freeze(bounds);
+  const judge = (date: PlainDate): DateConstraint | undefined =>
+    brokenBound(date, bounds, dateOrder);
+  const tryParse = (text: string): PlainDate | undefined => {
+    const date = tryParseDate(text);
+    return date === undefined || judge(date) !== undefined ? undefined : date;
+  };
+  return Object.freeze({
+    parse: (text: string): PlainDate => {
+      const date = parseDate(text);
+      const broken = judge(date);
+      if (broken !== undefined) {
+        const limit = limitOf(bounds, broken);
+        throw new DateConstraintError(
+          broken,
+          date,
+          refusal(broken, writeDate(date), limit === undefined ? '' : writeDate(limit)),
+        );
+      }
+      return date;
+    },
+    tryParse,
+    isValid: (text: string): boolean => tryParse(text) !== undefined,
+    violation: (date: PlainDate): DateConstraint | undefined => {
+      required(date, 'date', dateFault);
+      return judge(date);
+    },
+    options: resolved,
+  });
+}
