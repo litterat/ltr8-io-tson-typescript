@@ -59,12 +59,14 @@ describe('a text that is no media type', () => {
 
   const notStrings: readonly unknown[] = [undefined, null, 12345, {}, ['text/html']];
 
-  it.each(notStrings)('%j, which is no string, is a TypeError in every form', (value) => {
-    const text = value as string;
-    expect(() => parseMediaType(text)).toThrow(new TypeError('text must be a string'));
-    expect(() => tryParseMediaType(text)).toThrow(new TypeError('text must be a string'));
-    expect(() => isValidMediaType(text)).toThrow(new TypeError('text must be a string'));
-  });
+  it.each(notStrings)(
+    '%j, which is no string, is a TypeError to parse and no media type',
+    (value) => {
+      const text = value as string;
+      expect(() => parseMediaType(text)).toThrow(new TypeError('text must be a string'));
+      expect([tryParseMediaType(text), isValidMediaType(text)]).toEqual([undefined, false]);
+    },
+  );
 });
 
 describe('the order the rules are judged in', () => {

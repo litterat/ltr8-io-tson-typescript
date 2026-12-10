@@ -45,7 +45,7 @@ subtype named by RFC 6838's `restricted-name`, with RFC 6839's structured syntax
 | Which option, and the media type it read | `constraint()` → `Constraint`, `mediaType()` | `error.constraint` → `MediaTypeConstraint`, `error.mediaType` |
 | The three constraints                    | `PARAMETERS`, `TYPE`, `SUFFIX`               | the same three, as strings                                    |
 | Options no parser can be made with       | `IllegalArgumentException` from `build()`    | `RangeError` from `mediaTypeParser`, the first violation's    |
-| An argument of the wrong type            | `NullPointerException` for `null`            | `TypeError`                                                   |
+| An argument of the wrong type            | `NullPointerException` for `null`            | `TypeError` from `parse`; `undefined`, `false` from the rest  |
 
 ## What is not done
 
@@ -245,16 +245,16 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
 - **Needs:** none for this port. For the Java: whether its `detail()` and message should be made
   safe the same way, since they are what the Java TSON prints.
 
-## `tryParse` and `isValid` throw a `TypeError` for an argument that is no string
+## `tryParse` and `isValid` of an argument that is no string answer `undefined` and `false`
 
 - **Java:** `MediaType.tryParse(null)` and `isValid(null)` throw `NullPointerException`.
-- **Here:** `tryParseMediaType`, `isValidMediaType` and a parser's two throw
-  `TypeError('text must be a string')`, as `parse` does, and throw nothing else.
-- **Why:** the brief says both that `tryParse<X>` "throws nothing" and that "an argument of the
-  wrong JavaScript type is a `TypeError`". A wrong type is the caller's defect, not a text that
-  is not a media type, and answering `undefined` or `false` for it would hide the defect behind
-  the answer for bad input.
-- **Needs:** a ruling for the family, so that the six libraries answer alike.
+- **Here:** `tryParseMediaType`, `isValidMediaType` and a parser's two throw nothing and answer
+  `undefined` and `false`. `parseMediaType` and a parser's `parse` throw
+  `TypeError('text must be a string')`.
+- **Why:** it is the rule the six libraries share: the two forms that exist so that a caller
+  need not catch are total. The cost is that a wrong type, which is the caller's defect, reads
+  as text that is not a media type.
+- **Needs:** the owner's word that the family's rule stands, against the Java's exception.
 
 ## What a violation of the options is, as data
 

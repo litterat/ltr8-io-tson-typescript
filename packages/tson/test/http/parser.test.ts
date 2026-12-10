@@ -174,13 +174,12 @@ describe('the forms of a parser that do not throw', () => {
     expect(admitted).toBeLessThan(all.length);
   });
 
-  it('refuse a text that is no string with a TypeError, as parse does', () => {
+  it('refuse a text that is no string: parse with a TypeError, the others by their answer', () => {
     const notStrings: readonly unknown[] = [undefined, null, 1, {}];
     for (const value of notStrings) {
       const text = value as string;
       expect(() => ALL.parse(text)).toThrow(new TypeError('text must be a string'));
-      expect(() => ALL.tryParse(text)).toThrow(new TypeError('text must be a string'));
-      expect(() => ALL.isValid(text)).toThrow(new TypeError('text must be a string'));
+      expect([ALL.tryParse(text), ALL.isValid(text)]).toEqual([undefined, false]);
     }
   });
 });

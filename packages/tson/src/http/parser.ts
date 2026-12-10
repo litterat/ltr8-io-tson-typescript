@@ -76,16 +76,11 @@ export interface MediaTypeParser {
 
   /**
    * The media type the text spells, or `undefined` where it is not one or an option refuses it.
-   *
-   * @throws TypeError if `text` is not a string, and nothing else
+   * It throws nothing: a `text` that is not a string is `undefined`.
    */
   readonly tryParse: (text: string) => MediaType | undefined;
 
-  /**
-   * Whether `parse` would return a media type.
-   *
-   * @throws TypeError if `text` is not a string, and nothing else
-   */
+  /** Whether `parse` would return a media type. It throws nothing: what is not a string is not one. */
   readonly isValid: (text: string) => boolean;
 
   /**
@@ -160,7 +155,10 @@ export function mediaTypeParser(options: MediaTypeParserOptions = {}): MediaType
   }
 
   function tryParse(text: string): MediaType | undefined {
-    const scanned = scanMediaType(string(text));
+    if (typeof text !== 'string') {
+      return undefined;
+    }
+    const scanned = scanMediaType(text);
     return isRefusal(scanned) || violation(scanned) !== undefined ? undefined : scanned;
   }
 
@@ -288,18 +286,15 @@ export function parseMediaType(text: string): MediaType {
 
 /**
  * The media type the text spells, as {@link parseMediaType} reads it, or `undefined` where it
- * is not one.
- *
- * @throws TypeError if `text` is not a string, and nothing else
+ * is not one. It throws nothing: a `text` that is not a string is `undefined`.
  */
 export function tryParseMediaType(text: string): MediaType | undefined {
   return ANY.tryParse(text);
 }
 
 /**
- * Whether the text is a media type, as {@link parseMediaType} reads it.
- *
- * @throws TypeError if `text` is not a string, and nothing else
+ * Whether the text is a media type, as {@link parseMediaType} reads it. It throws nothing: what
+ * is not a string is not one.
  */
 export function isValidMediaType(text: string): boolean {
   return ANY.isValid(text);
