@@ -1,0 +1,208 @@
+import { scanTime } from './dateTimeGrammar.js';
+import { TimeConstraintError, type TimeConstraint } from './errors.js';
+import {
+  boundConflicts,
+  boundsOutOfRange,
+  brokenBound,
+  fractionDigitsOutOfRange,
+  fractionStep,
+  limitOf,
+  refusal,
+  requireNone,
+  requireOptions,
+  requireText,
+  resolvedBounds,
+  type Kind,
+  type OptionViolation,
+  type Refusal,
+} from './options.js';
+import { writeTime } from './text.js';
+import { nanoOfSecond, required, timeFault, timeOrder, type OffsetTime } from './values.js';
+
+/**
+ * The options of a time parser, each unset where it is absent. A bound is a time, and the bounds
+ * compare the time of day in UTC, as `compareTimes` does.
+ */
+export interface TimeOptions {
+  /** The earliest time of day in UTC admitted. */
+  readonly min?: OffsetTime;
+  /** The time of day in UTC every time admitted is after. */
+  readonly exclusiveMin?: OffsetTime;
+  /** The latest time of day in UTC admitted. */
+  readonly max?: OffsetTime;
+  /** The time of day in UTC every time admitted is before. */
+  readonly exclusiveMax?: OffsetTime;
+  /**
+   * Admits only a time that is a whole number of 10^-N seconds, N an integer from 0 to 9. It
+   * constrains the value and not a spelling: `12:00:00.500` is admitted under 1, being the
+   * half-second.
+   */
+  readonly fractionDigits?: number;
+}
+
+/**
+ * Reads a time as `parseTime` does and judges it against its options: `fractionDigits`, then its
+ * lower bound, `min` or `exclusiveMin`, then its upper, `max` or `exclusiveMax`. Frozen, and its
+ * functions are called with or without it as `this`.
+ */
+export interface TimeParser {
+  /**
+   * The time `text` names, if the options admit it.
+   *
+   * @throws DateTimeSyntaxError if the text is not a time
+   * @throws TimeConstraintError if it is one and an option refuses it
+   * @throws TypeError if `text` is not a string
+   */
+  readonly parse: (text: string) => OffsetTime;
+  /** The time `text` names, or undefined where it is not one or an option refuses it. */
+  readonly tryParse: (text: string) => OffsetTime | undefined;
+  /** Whether `parse` would return a time. */
+  readonly isValid: (text: string) => boolean;
+  /**
+   * The first option `time` breaks, or undefined where every one admits it.
+   *
+   * @throws TypeError if `time` is not a time by its types
+   * @throws RangeError if a field of it is out of its range
+   */
+  readonly violation: (time: OffsetTime) => TimeConstraint | undefined;
+  /** The options set, and no other; each bound is a frozen copy of the one given. */
+  readonly options: TimeOptions;
+}
+
+const TIME: Kind<OffsetTime> = {
+  fault: timeFault,
+  order: timeOrder,
+  text: writeTime,
+  copy: (time) =>
+    Object.freeze({
+      hour: time.hour,
+      minute: time.minute,
+      second: time.second,
+      millisecond: time.millisecond,
+      microsecond: time.microsecond,
+      nanosecond: time.nanosecond,
+      offsetMinutes: time.offsetMinutes,
+    }),
+};
+
+/**
+ * Reads a time from its text, RFC 3339's `full-time`: `HH:MM:SS`, an optional fraction of a
+ * second of one to nine digits after a `.`, and an offset, `Z` or `z` for UTC, or `+HH:MM` or
+ * `-HH:MM`, its hour `00` to `23` and its minute `00` to `59`. The offset is required, and is
+ * kept as it is written; `-00:00`, which RFC 3339 section 4.3 keeps for a time whose local
+ * offset is unknown, reads as `+00:00`.
+ *
+ * Two of the times RFC 3339 admits are refused, each with a reason of its own so that the
+ * refusal is never mistaken for one of the form: a leap second, second `60`, which is no time of
+ * day on 00:00:00 to 24:00:00 and no instant the host's counts of time name; and a fraction of
+ * more than nine digits, finer than a nanosecond, whatever the digits are, which is refused and
+ * not rounded.
+ *
+ * @returns the time the text names, frozen, in the offset it is written in
+ * @throws DateTimeSyntaxError if the text is not of the form, or a field is out of its range
+ * @throws TypeError if `text` is not a string
+ */
+export function parseTime(text: string): OffsetTime {
+  return scanTime(requireText(text), true);
+}
+
+/**
+ * The time `text` names, or undefined where `parseTime` would refuse it. It throws nothing:
+ * what is not a string names no time.
+ */
+export function tryParseTime(text: string): OffsetTime | undefined {
+  return typeof text === 'string' ? scanTime(text, false) : undefined;
+}
+
+/** Whether `parseTime` would return a time. It throws nothing. */
+export function isValidTime(text: string): boolean {
+  return tryParseTime(text) !== undefined;
+}
+
+/**
+ * The time as RFC 3339's `full-time`, which `parseTime` reads to the same time: the seconds
+ * always written, a fraction in the fewest digits that state it (`12:00:00.5`, never
+ * `12:00:00.500`) and none for a whole second, and an offset of zero written `Z`.
+ *
+ * @throws TypeError if `time` is not a time by its types
+ * @throws RangeError if a field of it is out of its range
+ */
+export function timeText(time: OffsetTime): string {
+  required(time, 'time', timeFault);
+  return writeTime(time);
+}
+
+function refusals(options: TimeOptions): Refusal<TimeConstraint>[] {
+  requireOptions(options);
+  return [
+    ...boundsOutOfRange(options, TIME),
+    ...boundConflicts(options, TIME),
+    ...fractionDigitsOutOfRange(options.fractionDigits),
+  ];
+}
+
+/**
+ * Every option of `options` that no time parser can be built with, none where one can: first
+ * each bound that is not a time, in the order `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`;
+ * then the bounds that conflict, both forms of the lower side, both of the upper, then a range
+ * left empty in the order of the time of day in UTC; then `FRACTION_DIGITS` out of its range.
+ *
+ * @throws TypeError if `options` is not an object, a bound is not a time by its types, or
+ *   `fractionDigits` is not a number
+ */
+export function timeOptionViolations(
+  options: TimeOptions,
+): readonly OptionViolation<TimeConstraint>[] {
+  return refusals(options).map((refused) => refused.violation);
+}
+
+/**
+ * Makes a parser that admits only the times within the bounds and on the fraction grid given.
+ * With no option set it admits every time, as `parseTime` does.
+ *
+ * @throws RangeError at the first of the violations `timeOptionViolations` answers
+ * @throws TypeError if `options` is not an object, a bound is not a time by its types, or
+ *   `fractionDigits` is not a number
+ */
+export function timeParser(options: TimeOptions = {}): TimeParser {
+  requireNone(refusals(options));
+  const bounds = resolvedBounds(options, TIME);
+  const fractionDigits = options.fractionDigits;
+  const step = fractionStep(fractionDigits);
+  const resolved: TimeOptions = Object.freeze({
+    ...bounds,
+    ...(fractionDigits === undefined ? {} : { fractionDigits }),
+  });
+  const judge = (time: OffsetTime): TimeConstraint | undefined =>
+    nanoOfSecond(time) % step !== 0 ? 'FRACTION_DIGITS' : brokenBound(time, bounds, timeOrder);
+  const tryParse = (text: string): OffsetTime | undefined => {
+    const time = tryParseTime(text);
+    return time === undefined || judge(time) !== undefined ? undefined : time;
+  };
+  return Object.freeze({
+    parse: (text: string): OffsetTime => {
+      const time = parseTime(text);
+      const broken = judge(time);
+      if (broken !== undefined) {
+        const limit = broken === 'FRACTION_DIGITS' ? undefined : limitOf(bounds, broken);
+        throw new TimeConstraintError(
+          broken,
+          time,
+          refusal(
+            broken,
+            writeTime(time),
+            limit === undefined ? String(fractionDigits) : writeTime(limit),
+          ),
+        );
+      }
+      return time;
+    },
+    tryParse,
+    isValid: (text: string): boolean => tryParse(text) !== undefined,
+    violation: (time: OffsetTime): TimeConstraint | undefined => {
+      required(time, 'time', timeFault);
+      return judge(time);
+    },
+    options: resolved,
+  });
+}
