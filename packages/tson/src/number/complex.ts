@@ -1,6 +1,6 @@
 import type { Decimal } from './decimal.js';
 import type { ComplexForm, NumberSign } from './forms.js';
-import { scanNumber, type Switches } from './scanner.js';
+import { MATCH, number, numberForm, refusal, type Switches } from './scanner.js';
 import { numberFormToBigInt, numberFormToDecimal } from './values.js';
 
 /**
@@ -35,8 +35,11 @@ function part(sign: NumberSign | undefined, magnitude: string): Decimal {
     throw new TypeError('the magnitude of a form must be a string');
   }
   // A magnitude is an unsigned integer or float, so the rule that reads those takes it apart.
-  const form = scanNumber(magnitude, MAGNITUDE);
-  if (form === undefined || form.sign !== undefined) {
+  if (refusal(number(magnitude, 0, MAGNITUDE), magnitude) !== MATCH) {
+    throw new RangeError(NOT_A_MAGNITUDE);
+  }
+  const form = numberForm(magnitude, MAGNITUDE);
+  if (form.sign !== undefined) {
     throw new RangeError(NOT_A_MAGNITUDE);
   }
   let unscaled: bigint;

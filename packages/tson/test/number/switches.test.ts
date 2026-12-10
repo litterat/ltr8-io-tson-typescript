@@ -157,15 +157,24 @@ describe('the switches of a grammar', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('answer isHexFloat as tryParseHexFloat reads', () => {
+  it('answer each is as its tryParse reads', () => {
     const random = seeded(7);
     const grammars = MASKS.map(grammarOf);
+    const wrong: string[] = [];
     for (let i = 0; i < 5_000; i++) {
       const text = fuzz(random);
       for (const grammar of grammars) {
-        expect(grammar.isHexFloat(text)).toBe(grammar.tryParseHexFloat(text) !== undefined);
+        if (
+          grammar.isValid(text) !== (grammar.tryParse(text) !== undefined) ||
+          grammar.isHexFloat(text) !== (grammar.tryParseHexFloat(text) !== undefined) ||
+          grammar.isRational(text) !== (grammar.tryParseRational(text) !== undefined) ||
+          grammar.isComplex(text) !== (grammar.tryParseComplex(text) !== undefined)
+        ) {
+          wrong.push(text);
+        }
       }
     }
+    expect(wrong).toEqual([]);
   });
 });
 
@@ -209,9 +218,18 @@ describe('numberGrammar', () => {
   });
 
   it('has entry points that read apart from it', () => {
-    const { tryParse, isHexFloat, tryParseHexFloat, tryParseRational, tryParseComplex } =
-      numberGrammar({ allowPlusSign: true });
+    const {
+      parse,
+      tryParse,
+      isValid,
+      isHexFloat,
+      tryParseHexFloat,
+      tryParseRational,
+      tryParseComplex,
+    } = numberGrammar({ allowPlusSign: true });
+    expect(parse('+1')).toStrictEqual({ kind: 'INTEGER', sign: 'PLUS', digits: '1' });
     expect(tryParse('+1')).toStrictEqual({ kind: 'INTEGER', sign: 'PLUS', digits: '1' });
+    expect(isValid('+1')).toBe(true);
     expect(isHexFloat('+0x1p0')).toBe(true);
     expect(tryParseHexFloat('+0x1p0')).toBeDefined();
     expect(tryParseRational('+1/2')).toBeDefined();

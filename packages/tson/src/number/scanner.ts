@@ -1,33 +1,37 @@
 import type {
-  BasedIntegerForm,
   ComplexForm,
   ExponentPart,
-  FloatForm,
   HexFloatForm,
   NumberForm,
+  NumberRadix,
   NumberSign,
   RationalForm,
 } from './forms.js';
 
 /**
- * The scanner: one function per rule of the grammar, each reading at a cursor and moving it past
- * what it read.
+ * The scanner every entry point reads through: one function per rule of the grammar, each
+ * reading the text from a position and answering the position after its rule, or `~i` where no
+ * text of the rule continues with what stands at `i`, the end of the text included.
  *
  * It is written by hand because a grammar stated as a regular expression is stated in a dialect
  * no other language shares, and a port copies the dialect with the grammar. Each function reads
  * as its rule and ports as one.
  *
- * The cursor backtracks only where a part of the grammar can begin and then fail: an exponent, a
- * radix prefix, a fraction inside a complex number's magnitude, and a complex number's two-part
- * form. Everywhere else the unit at the cursor decides, since a run of digits is taken whole and
- * nothing that may follow one is a digit.
+ * Each rule commits on the character that opens an optional part (a point, an exponent's `e`, a
+ * radix prefix, a separator, the middle sign of a complex number) and does not go back past it.
+ * Every entry point reads the whole text, and none of those characters can follow a complete
+ * rule, so a text that would need going back is refused either way; committing is what makes
+ * the index of a refusal the first character no text of the rule continues with, so that every
+ * character before it is as the grammar requires.
  *
- * A switch that is off removes its alternative and nothing else: its opening character is then
- * one no rule starts with, the same backtracking leaves the same cursor, and so a text two
- * grammars both read is read to one form.
+ * A switch that is off removes its alternative and nothing else: its character is then one no
+ * rule continues with, so a text two grammars both read is read to one form.
  *
  * The text is addressed by UTF-16 unit. Every character the grammar admits is ASCII, so a unit
- * of any other character, a surrogate among them, is a unit no rule matches.
+ * of any other character, a surrogate among them, is one no rule continues with, and an index
+ * of a refusal counts the same in units, in code points and in UTF-8 octets.
+ *
+ * The `*Form` functions decompose a text a rule has read in full, by the same rules.
  */
 
 /** The five switches of a grammar, each decided. */
@@ -39,13 +43,10 @@ export interface Switches {
   readonly allowSpecialValues: boolean;
 }
 
-interface Cursor {
-  readonly text: string;
-  readonly switches: Switches;
-  at: number;
-}
-
 type Radix = 2 | 8 | 10 | 16;
+
+/** What {@link refusal} answers where the rule read the whole text. */
+export const MATCH = -1;
 
 const PLUS = 0x2b;
 const MINUS = 0x2d;
@@ -55,48 +56,34 @@ const ZERO = 0x30;
 const ONE = 0x31;
 const NINE = 0x39;
 const SEPARATOR = 0x5f;
+const UPPER_E = 0x45;
+const UPPER_P = 0x50;
+const LOWER_E = 0x65;
+const LOWER_I = 0x69;
+const LOWER_J = 0x6a;
+const LOWER_N = 0x6e;
+const LOWER_P = 0x70;
 
-// -- The cursor -------------------------------------------------------------------------------
-
-function atEnd(cursor: Cursor): boolean {
-  return cursor.at >= cursor.text.length;
-}
-
-/** The unit at the cursor, or -1 at the end, which is no character's. */
-function peek(cursor: Cursor): number {
-  return cursor.at < cursor.text.length ? cursor.text.charCodeAt(cursor.at) : -1;
-}
-
-/** Moves past `unit` if it is the one at the cursor. */
-function take(cursor: Cursor, unit: number): boolean {
-  if (peek(cursor) === unit) {
-    cursor.at += 1;
-    return true;
+/** The index the result of a rule refuses `text` at, or {@link MATCH} where it read all of it. */
+export function refusal(result: number, text: string): number {
+  if (result < 0) {
+    return ~result;
   }
-  return false;
+  return result === text.length ? MATCH : result;
 }
 
-/** Moves past `word` if the cursor is on it. */
-function takeWord(cursor: Cursor, word: string): boolean {
-  if (cursor.text.startsWith(word, cursor.at)) {
-    cursor.at += word.length;
-    return true;
-  }
-  return false;
-}
+// -- Characters -------------------------------------------------------------------------------
 
-// -- Digits -----------------------------------------------------------------------------------
-
-/** `DIGIT`, `HEXDIG`, `ODIGIT` and `BDIGIT`, by radix. */
-function isDigit(unit: number, radix: Radix): boolean {
+/** `DIGIT`, `HEXDIG`, `ODIGIT` and `BDIGIT`, by radix. The end of a text is the unit `NaN`. */
+export function isDigit(unit: number, radix: Radix): boolean {
   switch (radix) {
     case 10:
       return unit >= ZERO && unit <= NINE;
     case 16:
       return (
         (unit >= ZERO && unit <= NINE) ||
-        (unit >= 0x41 && unit <= 0x46) ||
-        (unit >= 0x61 && unit <= 0x66)
+        (unit >= 0x61 && unit <= 0x66) ||
+        (unit >= 0x41 && unit <= 0x46)
       );
     case 8:
       return unit >= ZERO && unit <= 0x37;
@@ -105,426 +92,313 @@ function isDigit(unit: number, radix: Radix): boolean {
   }
 }
 
-/**
- * `digits = DIGIT *( [sep] DIGIT )`, and `hex-digits`, `octal-digits` and `binary-digits`, by
- * radix. A separator stands between two digits, so it is taken only with the digit that follows
- * it. `undefined`, the cursor where it was, when the cursor is not on a digit.
- */
-function digits(cursor: Cursor, radix: Radix): string | undefined {
-  const { text } = cursor;
-  const start = cursor.at;
-  if (!isDigit(peek(cursor), radix)) {
-    return undefined;
-  }
-  cursor.at += 1;
-  while (cursor.at < text.length) {
-    const unit = text.charCodeAt(cursor.at);
-    if (isDigit(unit, radix)) {
-      cursor.at += 1;
-    } else if (
-      unit === SEPARATOR &&
-      cursor.switches.allowSeparators &&
-      cursor.at + 1 < text.length &&
-      isDigit(text.charCodeAt(cursor.at + 1), radix)
-    ) {
-      cursor.at += 2;
-    } else {
-      break;
+/** Whether `unit` stands at `at`: never at the end, where `charCodeAt` answers `NaN`. */
+function is(t: string, at: number, unit: number): boolean {
+  return t.charCodeAt(at) === unit;
+}
+
+/** `word` at `at`, or `~i` at its first character not there. */
+function word(t: string, at: number, expected: string): number {
+  for (let k = 0; k < expected.length; k++) {
+    if (!is(t, at + k, expected.charCodeAt(k))) {
+      return ~(at + k);
     }
   }
-  return text.slice(start, cursor.at);
+  return at + expected.length;
 }
 
-/** `decimal-natural = "0" / ( nonzero-digit *( [sep] DIGIT ) )`: no leading zero. */
-function decimalNatural(cursor: Cursor): string | undefined {
-  if (take(cursor, ZERO)) {
-    return '0';
+// -- Digits and signs -------------------------------------------------------------------------
+
+/** `digits = digit *( [sep] digit )` in `radix`: a separator is a promise of the digit after it. */
+function digits(t: string, at: number, radix: Radix, g: Switches): number {
+  if (!isDigit(t.charCodeAt(at), radix)) {
+    return ~at;
   }
-  return denominator(cursor);
+  at += 1;
+  for (;;) {
+    const unit = t.charCodeAt(at);
+    if (isDigit(unit, radix)) {
+      at += 1;
+    } else if (unit === SEPARATOR && g.allowSeparators) {
+      if (!isDigit(t.charCodeAt(at + 1), radix)) {
+        return ~(at + 1);
+      }
+      at += 2;
+    } else {
+      return at;
+    }
+  }
 }
 
-/** `denominator = nonzero-digit *( [sep] DIGIT )`: a natural that is not `0` and has no leading zero. */
-function denominator(cursor: Cursor): string | undefined {
-  const unit = peek(cursor);
-  if (unit < ONE || unit > NINE) {
-    return undefined;
+/** `decimal-natural = "0" / nonzero-digit *( [sep] DIGIT )`: nothing continues a leading `0`. */
+function decimalNatural(t: string, at: number, g: Switches): number {
+  if (is(t, at, ZERO)) {
+    return at + 1;
   }
-  return digits(cursor, 10);
+  return denominator(t, at, g);
 }
 
-// -- Signs and exponents ----------------------------------------------------------------------
-
-/** `lead-sign`: the sign a number opens with, which is `+` only where the grammar allows it. */
-function leadSign(cursor: Cursor): NumberSign | undefined {
-  if (cursor.switches.allowPlusSign && take(cursor, PLUS)) {
-    return 'PLUS';
+/** `denominator = nonzero-digit *( [sep] DIGIT )`. */
+function denominator(t: string, at: number, g: Switches): number {
+  const unit = t.charCodeAt(at);
+  if (!(unit >= ONE && unit <= NINE)) {
+    return ~at;
   }
-  if (take(cursor, MINUS)) {
-    return 'MINUS';
-  }
-  return undefined;
+  return digits(t, at, 10, g);
 }
 
-/** `sign = "+" / "-"`: an exponent's, and the one between a complex number's parts. */
-function sign(cursor: Cursor): NumberSign | undefined {
-  if (take(cursor, PLUS)) {
-    return 'PLUS';
-  }
-  if (take(cursor, MINUS)) {
-    return 'MINUS';
-  }
-  return undefined;
+/** `lead-sign`: past a `-`, or a `+` where the grammar allows it. */
+function leadSign(t: string, at: number, g: Switches): number {
+  return is(t, at, MINUS) || (g.allowPlusSign && is(t, at, PLUS)) ? at + 1 : at;
 }
 
-function exponentPart(partSign: NumberSign | undefined, partDigits: string): ExponentPart {
-  return Object.freeze(
-    partSign === undefined ? { digits: partDigits } : { sign: partSign, digits: partDigits },
-  );
+/** `sign = "+" / "-"`: an exponent's, and the one between the parts of a complex number. */
+function sign(t: string, at: number): number {
+  return is(t, at, PLUS) || is(t, at, MINUS) ? at + 1 : at;
 }
 
-/**
- * `exponent = ( "e" / "E" ) [sign] digits`. Where what follows the letter is no exponent the
- * cursor is put back before the letter: `3e` is the integer `3` and a letter after it, which the
- * whole-text rule then refuses, and `4ei` is no complex number.
- */
-function exponent(cursor: Cursor): ExponentPart | undefined {
-  return exponentAfter(cursor, 0x65, 0x45);
-}
-
-/** `hex-exponent = ( "p" / "P" ) [sign] digits`. */
-function hexExponent(cursor: Cursor): ExponentPart | undefined {
-  return exponentAfter(cursor, 0x70, 0x50);
-}
-
-function exponentAfter(cursor: Cursor, lower: number, upper: number): ExponentPart | undefined {
-  const mark = cursor.at;
-  if (!take(cursor, lower) && !take(cursor, upper)) {
-    return undefined;
+/** `[exponent]`, `exponent = ( "e" / "E" ) [sign] digits`. */
+function optionalExponent(t: string, at: number, g: Switches): number {
+  if (!is(t, at, LOWER_E) && !is(t, at, UPPER_E)) {
+    return at;
   }
-  const exponentSign = sign(cursor);
-  const exponentDigits = digits(cursor, 10);
-  if (exponentDigits === undefined) {
-    cursor.at = mark;
-    return undefined;
+  return digits(t, sign(t, at + 1), 10, g);
+}
+
+/** The radix a `0x`, `0o` or `0b` at `at` names, or 0. The letters are lower case only. */
+export function radixPrefix(t: string, at: number): 0 | 2 | 8 | 16 {
+  if (!is(t, at, ZERO)) {
+    return 0;
   }
-  return exponentPart(exponentSign, exponentDigits);
+  switch (t.charCodeAt(at + 1)) {
+    case 0x78:
+      return 16;
+    case 0x6f:
+      return 8;
+    case 0x62:
+      return 2;
+    default:
+      return 0;
+  }
 }
 
 // -- number = special-value / based-integer / float / integer ---------------------------------
 
-function floatForm(
-  floatSign: NumberSign | undefined,
-  integerPart: string | undefined,
-  fractionDigits: string | undefined,
-  exponentOf: ExponentPart | undefined,
-): FloatForm {
-  const form: {
-    kind: 'FLOAT';
-    sign?: NumberSign;
-    integerPart?: string;
-    fractionDigits?: string;
-    exponent?: ExponentPart;
-  } = { kind: 'FLOAT' };
-  if (floatSign !== undefined) form.sign = floatSign;
-  if (integerPart !== undefined) form.integerPart = integerPart;
-  if (fractionDigits !== undefined) form.fractionDigits = fractionDigits;
-  if (exponentOf !== undefined) form.exponent = exponentOf;
-  return Object.freeze(form);
+/**
+ * `number`. Its four alternatives are told apart by the character after the sign: a point opens
+ * a special value or a float with no integer part, a radix prefix a based integer, and a decimal
+ * digit an integer or a float.
+ */
+export function number(t: string, at: number, g: Switches): number {
+  const s = leadSign(t, at, g);
+  if (is(t, s, POINT)) {
+    return pointLeading(t, s, g, s > at);
+  }
+  if (g.allowRadixPrefixes) {
+    const radix = radixPrefix(t, s);
+    if (radix !== 0) {
+      return digits(t, s + 2, radix, g);
+    }
+  }
+  let i = decimalNatural(t, s, g);
+  if (i >= 0 && is(t, i, POINT)) {
+    i = digits(t, i + 1, 10, g);
+  }
+  return i < 0 ? i : optionalExponent(t, i, g);
 }
 
 /**
- * One `number`. The four alternatives differ at the unit after the sign, so one is chosen and
- * none is tried in turn: a point opens a special value or a float with no integer part, a radix
- * prefix a based integer, and a decimal digit an integer or a float by what follows it.
+ * What a leading point opens: `.nan`, `.inf`, `.infinity`, or `"." digits [ exponent ]`. `.nan`
+ * is never signed: `special-value = [lead-sign] infinity / ".nan"`.
  */
-function number(cursor: Cursor): NumberForm | undefined {
-  const leading = leadSign(cursor);
-
-  if (peek(cursor) === POINT) {
-    return pointLeading(cursor, leading);
+function pointLeading(t: string, at: number, g: Switches, signed: boolean): number {
+  if (!g.allowLeadingPoint && !g.allowSpecialValues) {
+    return ~at;
   }
-  const based = basedInteger(cursor, leading);
-  if (based !== undefined) {
-    return based;
+  let i = at + 1;
+  if (g.allowSpecialValues && is(t, i, LOWER_I)) {
+    i = word(t, i, 'inf');
+    return i >= 0 && is(t, i, LOWER_I) ? word(t, i, 'inity') : i;
   }
-
-  const integerPart = decimalNatural(cursor);
-  if (integerPart === undefined) {
-    return undefined;
+  if (g.allowSpecialValues && !signed && is(t, i, LOWER_N)) {
+    return word(t, i, 'nan');
   }
-  if (take(cursor, POINT)) {
-    const fraction = digits(cursor, 10);
-    if (fraction === undefined) {
-      return undefined;
-    }
-    return floatForm(leading, integerPart, fraction, exponent(cursor));
+  if (!g.allowLeadingPoint) {
+    return ~i;
   }
-  const exponentOf = exponent(cursor);
-  if (exponentOf !== undefined) {
-    return floatForm(leading, integerPart, undefined, exponentOf);
-  }
-  return Object.freeze(
-    leading === undefined
-      ? { kind: 'INTEGER', digits: integerPart }
-      : { kind: 'INTEGER', sign: leading, digits: integerPart },
-  );
-}
-
-/**
- * What a point can open: `special-value = [lead-sign] infinity / ".nan"`, or the float
- * `"." digits [ exponent ]`. `.infinity` is tried before `.inf`, which it begins with. `.nan`
- * is read only where no sign came before it: in the rule the sign belongs to the infinity.
- */
-function pointLeading(cursor: Cursor, leading: NumberSign | undefined): NumberForm | undefined {
-  if (cursor.switches.allowSpecialValues) {
-    if (leading === undefined && takeWord(cursor, '.nan')) {
-      return Object.freeze({ kind: 'SPECIAL_VALUE', special: 'NAN' });
-    }
-    if (takeWord(cursor, '.infinity') || takeWord(cursor, '.inf')) {
-      return Object.freeze(
-        leading === undefined
-          ? { kind: 'SPECIAL_VALUE', special: 'INFINITY' }
-          : { kind: 'SPECIAL_VALUE', sign: leading, special: 'INFINITY' },
-      );
-    }
-  }
-  if (!cursor.switches.allowLeadingPoint || !take(cursor, POINT)) {
-    return undefined;
-  }
-  const fraction = digits(cursor, 10);
-  if (fraction === undefined) {
-    return undefined;
-  }
-  return floatForm(leading, undefined, fraction, exponent(cursor));
-}
-
-/**
- * `based-integer = [lead-sign] ( "0x" hex-digits / "0o" octal-digits / "0b" binary-digits )`.
- * A prefix whose digits do not follow is put back, so that the decimal alternative sees the `0`
- * it begins with: `0o9` is then the integer `0` and more after it, and no number.
- */
-function basedInteger(
-  cursor: Cursor,
-  leading: NumberSign | undefined,
-): BasedIntegerForm | undefined {
-  if (!cursor.switches.allowRadixPrefixes) {
-    return undefined;
-  }
-  const mark = cursor.at;
-  const radix = radixPrefix(cursor);
-  if (radix === 0) {
-    return undefined;
-  }
-  const radixDigits = digits(cursor, radix);
-  if (radixDigits === undefined) {
-    cursor.at = mark;
-    return undefined;
-  }
-  const named = radix === 16 ? 'HEX' : radix === 8 ? 'OCTAL' : 'BINARY';
-  return Object.freeze(
-    leading === undefined
-      ? { kind: 'BASED_INTEGER', radix: named, digits: radixDigits }
-      : { kind: 'BASED_INTEGER', sign: leading, radix: named, digits: radixDigits },
-  );
-}
-
-/** The radix of the prefix at the cursor, moved past, or 0 where there is none. Lower case only. */
-function radixPrefix(cursor: Cursor): 0 | 2 | 8 | 16 {
-  if (takeWord(cursor, '0x')) {
-    return 16;
-  }
-  if (takeWord(cursor, '0o')) {
-    return 8;
-  }
-  if (takeWord(cursor, '0b')) {
-    return 2;
-  }
-  return 0;
+  i = digits(t, i, 10, g);
+  return i < 0 ? i : optionalExponent(t, i, g);
 }
 
 // -- The forms read only through their own entry points ---------------------------------------
 
 /**
- * `hex-float = [lead-sign] "0x" hex-digits [ "." hex-digits ] hex-exponent
- *            / [lead-sign] "0x" "." hex-digits hex-exponent`.
+ * `hex-float`. Its `0x` and its leading point are the form's own, and no switch governs either.
  */
-function hexFloat(cursor: Cursor): HexFloatForm | undefined {
-  const leading = leadSign(cursor);
-  if (radixPrefix(cursor) !== 16) {
-    return undefined;
+export function hexFloat(t: string, at: number, g: Switches): number {
+  let i = word(t, leadSign(t, at, g), '0x');
+  if (i < 0) {
+    return i;
   }
-  let integerDigits: string | undefined;
-  let fractionDigits: string | undefined;
-  if (take(cursor, POINT)) {
-    fractionDigits = digits(cursor, 16);
-    if (fractionDigits === undefined) {
-      return undefined;
-    }
+  if (is(t, i, POINT)) {
+    i = digits(t, i + 1, 16, g);
   } else {
-    integerDigits = digits(cursor, 16);
-    if (integerDigits === undefined) {
-      return undefined;
-    }
-    if (take(cursor, POINT)) {
-      fractionDigits = digits(cursor, 16);
-      if (fractionDigits === undefined) {
-        return undefined;
-      }
+    i = digits(t, i, 16, g);
+    if (i >= 0 && is(t, i, POINT)) {
+      i = digits(t, i + 1, 16, g);
     }
   }
-  const exponentOf = hexExponent(cursor);
-  if (exponentOf === undefined) {
-    return undefined;
+  if (i < 0) {
+    return i;
   }
-  const form: {
-    sign?: NumberSign;
-    integerDigits?: string;
-    fractionDigits?: string;
-    exponent: ExponentPart;
-  } = { exponent: exponentOf };
-  if (leading !== undefined) form.sign = leading;
-  if (integerDigits !== undefined) form.integerDigits = integerDigits;
-  if (fractionDigits !== undefined) form.fractionDigits = fractionDigits;
-  return Object.freeze(form);
+  if (!is(t, i, LOWER_P) && !is(t, i, UPPER_P)) {
+    return ~i;
+  }
+  return digits(t, sign(t, i + 1), 10, g);
 }
 
 /** `rational = [lead-sign] decimal-natural "/" denominator`. */
-function rational(cursor: Cursor): RationalForm | undefined {
-  const leading = leadSign(cursor);
-  const numerator = decimalNatural(cursor);
-  if (numerator === undefined || !take(cursor, SLASH)) {
-    return undefined;
+export function rational(t: string, at: number, g: Switches): number {
+  const i = decimalNatural(t, leadSign(t, at, g), g);
+  if (i < 0) {
+    return i;
   }
-  const below = denominator(cursor);
-  if (below === undefined) {
-    return undefined;
-  }
-  return Object.freeze(
-    leading === undefined
-      ? { numerator, denominator: below }
-      : { sign: leading, numerator, denominator: below },
-  );
+  return is(t, i, SLASH) ? denominator(t, i + 1, g) : ~i;
 }
 
-/**
- * `magnitude = decimal-natural [ "." digits ] [ exponent ] / "." digits [ exponent ]`, as the
- * text it spans. A point that no digit follows is put back and ends the magnitude before it.
- */
-function magnitude(cursor: Cursor): string | undefined {
-  const start = cursor.at;
-  if (cursor.switches.allowLeadingPoint && take(cursor, POINT)) {
-    if (digits(cursor, 10) === undefined) {
-      cursor.at = start;
-      return undefined;
+/** `magnitude = decimal-natural [ "." digits ] [ exponent ] / "." digits [ exponent ]`. */
+function magnitude(t: string, at: number, g: Switches): number {
+  let i: number;
+  if (is(t, at, POINT)) {
+    if (!g.allowLeadingPoint) {
+      return ~at;
     }
-    exponent(cursor);
-    return cursor.text.slice(start, cursor.at);
+    i = digits(t, at + 1, 10, g);
+  } else {
+    i = decimalNatural(t, at, g);
+    if (i >= 0 && is(t, i, POINT)) {
+      i = digits(t, i + 1, 10, g);
+    }
   }
-  if (decimalNatural(cursor) === undefined) {
-    return undefined;
+  return i < 0 ? i : optionalExponent(t, i, g);
+}
+
+/** `complex = [lead-sign] magnitude sign magnitude imag-unit / [lead-sign] magnitude imag-unit`. */
+export function complex(t: string, at: number, g: Switches): number {
+  let i = magnitude(t, leadSign(t, at, g), g);
+  if (i >= 0 && (is(t, i, PLUS) || is(t, i, MINUS))) {
+    i = magnitude(t, i + 1, g);
   }
-  const beforeFraction = cursor.at;
-  if (take(cursor, POINT) && digits(cursor, 10) === undefined) {
-    cursor.at = beforeFraction;
+  if (i < 0) {
+    return i;
   }
-  exponent(cursor);
-  return cursor.text.slice(start, cursor.at);
+  return is(t, i, LOWER_I) || is(t, i, LOWER_J) ? i + 1 : ~i;
 }
 
-/** `imag-unit = "i" / "j"`. */
-function imaginaryUnit(cursor: Cursor): boolean {
-  return take(cursor, 0x69) || take(cursor, 0x6a);
-}
+// -- The forms of a text read in full ---------------------------------------------------------
 
-function complexForm(
-  realSign: NumberSign | undefined,
-  realMagnitude: string | undefined,
-  imaginarySign: NumberSign | undefined,
-  imaginaryMagnitude: string,
-): ComplexForm {
-  const form: {
-    realSign?: NumberSign;
-    realMagnitude?: string;
-    imaginarySign?: NumberSign;
-    imaginaryMagnitude: string;
-  } = { imaginaryMagnitude };
-  if (realSign !== undefined) form.realSign = realSign;
-  if (realMagnitude !== undefined) form.realMagnitude = realMagnitude;
-  if (imaginarySign !== undefined) form.imaginarySign = imaginarySign;
-  return Object.freeze(form);
-}
-
-/**
- * `complex = [lead-sign] magnitude sign magnitude imag-unit / [lead-sign] magnitude imag-unit`,
- * to the end of the text. The two-part form is tried first: `1e+5i` is the second form, and is
- * seen to be only once the first has failed at the sign its exponent took.
- */
-function complex(cursor: Cursor): ComplexForm | undefined {
-  const start = cursor.at;
-  const twoPart = complexTwoPart(cursor);
-  if (twoPart !== undefined) {
-    return twoPart;
+function signAt(t: string, at: number): { readonly sign?: NumberSign } {
+  if (is(t, at, PLUS)) {
+    return { sign: 'PLUS' };
   }
-  cursor.at = start;
+  return is(t, at, MINUS) ? { sign: 'MINUS' } : {};
+}
 
-  const leading = leadSign(cursor);
-  const imaginary = magnitude(cursor);
-  if (imaginary === undefined || !imaginaryUnit(cursor) || !atEnd(cursor)) {
-    return undefined;
+const RADIX_NAMES: Readonly<Record<2 | 8 | 16, NumberRadix>> = {
+  16: 'HEX',
+  8: 'OCTAL',
+  2: 'BINARY',
+};
+
+/** The exponent whose `e` or `p` is at `at`, and which ends the text. */
+function exponentAt(t: string, at: number): ExponentPart {
+  const from = sign(t, at + 1);
+  return Object.freeze({ ...(from > at + 1 ? signAt(t, at + 1) : {}), digits: t.slice(from) });
+}
+
+/** The form of `t`, which {@link number} has read in full. */
+export function numberForm(t: string, g: Switches): NumberForm {
+  const signed = signAt(t, 0);
+  const s = signed.sign === undefined ? 0 : 1;
+  if (is(t, s, POINT) && !isDigit(t.charCodeAt(s + 1), 10)) {
+    return Object.freeze({
+      kind: 'SPECIAL_VALUE',
+      ...signed,
+      special: is(t, s + 1, LOWER_N) ? 'NAN' : 'INFINITY',
+    });
   }
-  return complexForm(undefined, undefined, leading, imaginary);
-}
-
-function complexTwoPart(cursor: Cursor): ComplexForm | undefined {
-  const realSign = leadSign(cursor);
-  const real = magnitude(cursor);
-  if (real === undefined) {
-    return undefined;
+  const radix = g.allowRadixPrefixes ? radixPrefix(t, s) : 0;
+  if (radix !== 0) {
+    return Object.freeze({
+      kind: 'BASED_INTEGER',
+      ...signed,
+      radix: RADIX_NAMES[radix],
+      digits: t.slice(s + 2),
+    });
   }
-  // The one sign of the grammar that is required: it is the operator between the parts.
-  const imaginarySign = sign(cursor);
-  if (imaginarySign === undefined) {
-    return undefined;
+  let i = is(t, s, POINT) ? s : decimalNatural(t, s, g);
+  if (i === t.length) {
+    return Object.freeze({ kind: 'INTEGER', ...signed, digits: t.slice(s) });
   }
-  const imaginary = magnitude(cursor);
-  if (imaginary === undefined || !imaginaryUnit(cursor) || !atEnd(cursor)) {
-    return undefined;
+  const integerPart = i > s ? { integerPart: t.slice(s, i) } : {};
+  let fraction: { readonly fractionDigits?: string } = {};
+  if (is(t, i, POINT)) {
+    const end = digits(t, i + 1, 10, g);
+    fraction = { fractionDigits: t.slice(i + 1, end) };
+    i = end;
   }
-  return complexForm(realSign, real, imaginarySign, imaginary);
+  const exponent = i < t.length ? { exponent: exponentAt(t, i) } : {};
+  return Object.freeze({ kind: 'FLOAT', ...signed, ...integerPart, ...fraction, ...exponent });
 }
 
-// -- The whole text ---------------------------------------------------------------------------
-
-/**
- * Reads `text` as `rule` in full: a scan that stops before the end is no match, and never a
- * match of the part read.
- */
-function whole<T>(
-  text: string,
-  switches: Switches,
-  rule: (cursor: Cursor) => T | undefined,
-): T | undefined {
-  const cursor: Cursor = { text, switches, at: 0 };
-  const form = rule(cursor);
-  return form !== undefined && atEnd(cursor) ? form : undefined;
+/** The form of `t`, which {@link hexFloat} has read in full. */
+export function hexFloatForm(t: string, g: Switches): HexFloatForm {
+  const signed = signAt(t, 0);
+  let i = (signed.sign === undefined ? 0 : 1) + 2;
+  let integer: { readonly integerDigits?: string } = {};
+  if (!is(t, i, POINT)) {
+    const end = digits(t, i, 16, g);
+    integer = { integerDigits: t.slice(i, end) };
+    i = end;
+  }
+  let fraction: { readonly fractionDigits?: string } = {};
+  if (is(t, i, POINT)) {
+    const end = digits(t, i + 1, 16, g);
+    fraction = { fractionDigits: t.slice(i + 1, end) };
+    i = end;
+  }
+  return Object.freeze({ ...signed, ...integer, ...fraction, exponent: exponentAt(t, i) });
 }
 
-/** The `number` that `text` is in full, under `switches`. */
-export function scanNumber(text: string, switches: Switches): NumberForm | undefined {
-  return whole(text, switches, number);
+/** The form of `t`, which {@link rational} has read in full. */
+export function rationalForm(t: string, g: Switches): RationalForm {
+  const signed = signAt(t, 0);
+  const s = signed.sign === undefined ? 0 : 1;
+  const slash = decimalNatural(t, s, g);
+  return Object.freeze({
+    ...signed,
+    numerator: t.slice(s, slash),
+    denominator: t.slice(slash + 1),
+  });
 }
 
-/** The `hex-float` that `text` is in full, under `switches`. */
-export function scanHexFloat(text: string, switches: Switches): HexFloatForm | undefined {
-  return whole(text, switches, hexFloat);
-}
-
-/** The `rational` that `text` is in full, under `switches`. */
-export function scanRational(text: string, switches: Switches): RationalForm | undefined {
-  return whole(text, switches, rational);
-}
-
-/** The `complex` that `text` is in full, under `switches`. */
-export function scanComplex(text: string, switches: Switches): ComplexForm | undefined {
-  return whole(text, switches, complex);
+/** The form of `t`, which {@link complex} has read in full. */
+export function complexForm(t: string, g: Switches): ComplexForm {
+  const signed = signAt(t, 0);
+  const s = signed.sign === undefined ? 0 : 1;
+  const unit = t.length - 1;
+  const i = magnitude(t, s, g);
+  if (i === unit) {
+    return Object.freeze({
+      ...(signed.sign === undefined ? {} : { imaginarySign: signed.sign }),
+      imaginaryMagnitude: t.slice(s, i),
+    });
+  }
+  const middle = signAt(t, i);
+  return Object.freeze({
+    ...(signed.sign === undefined ? {} : { realSign: signed.sign }),
+    realMagnitude: t.slice(s, i),
+    ...(middle.sign === undefined ? {} : { imaginarySign: middle.sign }),
+    imaginaryMagnitude: t.slice(i + 1, unit),
+  });
 }

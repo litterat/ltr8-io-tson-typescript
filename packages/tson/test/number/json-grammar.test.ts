@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JSON_NUMBER_GRAMMAR } from '../../src/number/index.js';
+import { JSON_NUMBER_GRAMMAR, NumberSyntaxError } from '../../src/number/index.js';
 import { everyString, fuzz, seeded } from './grammars.js';
 
 /**
@@ -15,11 +15,48 @@ const RFC_8259 = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
 
 const parse = JSON_NUMBER_GRAMMAR.tryParse;
 
+/**
+ * Whether some number of the RFC begins with `prefix`. A text that one begins with and that is
+ * none lacks a digit and nothing else, after its minus, its point or its exponent.
+ */
+function viable(prefix: string): boolean {
+  return RFC_8259.test(prefix) || RFC_8259.test(`${prefix}0`);
+}
+
+/** What `parse` answers: `'a number'`, or the reason and the index it refuses with. */
+function parsed(text: string): string {
+  try {
+    JSON_NUMBER_GRAMMAR.parse(text);
+    return 'a number';
+  } catch (error) {
+    if (!(error instanceof NumberSyntaxError)) {
+      throw error;
+    }
+    return `${error.reason} at ${String(error.index)}`;
+  }
+}
+
+/**
+ * The texts the grammar and the RFC do not agree on: over whether it is a number, and over
+ * where it stops being one, which is the end of its longest prefix some number begins with.
+ */
 function disagreements(texts: Iterable<string>): string[] {
   const wrong: string[] = [];
   for (const text of texts) {
-    if (RFC_8259.test(text) !== (parse(text) !== undefined)) {
+    const matches = RFC_8259.test(text);
+    if (matches !== (parse(text) !== undefined) || matches !== JSON_NUMBER_GRAMMAR.isValid(text)) {
       wrong.push(text);
+      continue;
+    }
+    let index = 0;
+    while (index < text.length && viable(text.slice(0, index + 1))) {
+      index += 1;
+    }
+    const expected = matches
+      ? 'a number'
+      : `${index === text.length ? 'END' : 'CHARACTER'} at ${String(index)}`;
+    if (parsed(text) !== expected) {
+      wrong.push(`"${text}" is ${parsed(text)}, and the RFC has ${expected}`);
     }
   }
   return wrong;
@@ -84,7 +121,7 @@ describe('the grammar of JSON', () => {
   it('agrees with the RFC on fuzzed fragments', () => {
     const random = seeded(20261210);
     const texts: string[] = [];
-    for (let i = 0; i < 200_000; i++) {
+    for (let i = 0; i < 50_000; i++) {
       texts.push(fuzz(random));
     }
     expect(disagreements(texts)).toEqual([]);

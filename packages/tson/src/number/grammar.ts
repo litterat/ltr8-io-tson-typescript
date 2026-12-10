@@ -1,5 +1,18 @@
+import { NumberSyntaxError } from './errors.js';
 import type { ComplexForm, HexFloatForm, NumberForm, RationalForm } from './forms.js';
-import { scanComplex, scanHexFloat, scanNumber, scanRational, type Switches } from './scanner.js';
+import {
+  complex,
+  complexForm,
+  hexFloat,
+  hexFloatForm,
+  MATCH,
+  number,
+  numberForm,
+  rational,
+  rationalForm,
+  refusal,
+  type Switches,
+} from './scanner.js';
 
 /**
  * The switches of a number grammar. Each is off unless given as `true`, and each adds texts to
@@ -24,30 +37,54 @@ export interface NumberGrammarOptions {
 }
 
 /**
- * A number grammar: its switches, and the entry points that read a text against it. Each entry
- * point reads the whole text or nothing: a text the grammar does not match in full is refused
- * with `undefined` (`false` from `isHexFloat`), never read as the number it begins with, and
- * nothing is thrown, whatever is passed. A value that is not a string is refused as any other.
+ * A number grammar: its switches, and the entry points that read a text against it. There are
+ * four forms, each read only through its own entry points: `number`, which is one of four
+ * alternatives no two of which match one text, and beside it a hex float, a rational and a
+ * complex number, none of which `parse` reads.
  *
- * `tryParse` reads `number`, which is one of four alternatives no two of which match one text.
- * A hex float, a rational and a complex number are each read only through their own entry
- * point, and `tryParse` reads none of them.
+ * Each form has three entry points, which read the whole text or nothing: a text the grammar
+ * does not match in full is refused, never read as the number it begins with.
+ *
+ * - `parse...` answers the form, or throws a {@link NumberSyntaxError} whose reason is
+ *   `CHARACTER` or `END` and whose index is the first character no text of the form continues
+ *   with. It throws a `TypeError` for an argument that is not a string.
+ * - `tryParse...` answers the form, or `undefined`. It throws nothing: an argument that is not a
+ *   string is refused as any other.
+ * - `is...` answers whether the text is of the form, and throws nothing.
  *
  * It is frozen, holds no state, and its entry points may be called apart from it.
  */
 export interface NumberGrammar {
   /** The five switches as decided, each `true` or `false`. */
   readonly options: Readonly<Required<NumberGrammarOptions>>;
+
+  /** The `number` that `text` is in full, as its form. */
+  readonly parse: (text: string) => NumberForm;
   /** The `number` that `text` is in full, as its form, or `undefined`. */
   readonly tryParse: (text: string) => NumberForm | undefined;
-  /** Whether `text` is a `hex-float` in full. */
-  readonly isHexFloat: (text: string) => boolean;
+  /** Whether `text` is a `number` in full. */
+  readonly isValid: (text: string) => boolean;
+
+  /** The `hex-float` that `text` is in full, as its form. */
+  readonly parseHexFloat: (text: string) => HexFloatForm;
   /** The `hex-float` that `text` is in full, as its form, or `undefined`. */
   readonly tryParseHexFloat: (text: string) => HexFloatForm | undefined;
+  /** Whether `text` is a `hex-float` in full. */
+  readonly isHexFloat: (text: string) => boolean;
+
+  /** The `rational` that `text` is in full, as its form. */
+  readonly parseRational: (text: string) => RationalForm;
   /** The `rational` that `text` is in full, as its form, or `undefined`. */
   readonly tryParseRational: (text: string) => RationalForm | undefined;
+  /** Whether `text` is a `rational` in full. */
+  readonly isRational: (text: string) => boolean;
+
+  /** The `complex` that `text` is in full, as its form. */
+  readonly parseComplex: (text: string) => ComplexForm;
   /** The `complex` that `text` is in full, as its form, or `undefined`. */
   readonly tryParseComplex: (text: string) => ComplexForm | undefined;
+  /** Whether `text` is a `complex` in full. */
+  readonly isComplex: (text: string) => boolean;
 }
 
 const SWITCHES = [
@@ -134,18 +171,63 @@ function decided(options: NumberGrammarOptions): Switches {
  */
 export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar {
   const switches = decided(options);
-  return Object.freeze({
+  const numbers = entryPoints(number, numberForm, switches);
+  const hexFloats = entryPoints(hexFloat, hexFloatForm, switches);
+  const rationals = entryPoints(rational, rationalForm, switches);
+  const complexes = entryPoints(complex, complexForm, switches);
+  const grammar: NumberGrammar = Object.freeze({
     options: switches,
-    tryParse: (text: string) => (typeof text === 'string' ? scanNumber(text, switches) : undefined),
-    isHexFloat: (text: string) =>
-      typeof text === 'string' && scanHexFloat(text, switches) !== undefined,
-    tryParseHexFloat: (text: string) =>
-      typeof text === 'string' ? scanHexFloat(text, switches) : undefined,
-    tryParseRational: (text: string) =>
-      typeof text === 'string' ? scanRational(text, switches) : undefined,
-    tryParseComplex: (text: string) =>
-      typeof text === 'string' ? scanComplex(text, switches) : undefined,
+    parse: numbers.parse,
+    tryParse: numbers.tryParse,
+    isValid: numbers.is,
+    parseHexFloat: hexFloats.parse,
+    tryParseHexFloat: hexFloats.tryParse,
+    isHexFloat: hexFloats.is,
+    parseRational: rationals.parse,
+    tryParseRational: rationals.tryParse,
+    isRational: rationals.is,
+    parseComplex: complexes.parse,
+    tryParseComplex: complexes.tryParse,
+    isComplex: complexes.is,
   });
+  SWITCHES_OF.set(grammar, switches);
+  return grammar;
+}
+
+/** The switches of each grammar made here, which a parser reads by and no other object has. */
+const SWITCHES_OF = new WeakMap<object, Switches>();
+
+/** The switches of a grammar {@link numberGrammar} made, or `undefined` for any other value. */
+export function switchesOf(grammar: unknown): Switches | undefined {
+  return typeof grammar === 'object' && grammar !== null ? SWITCHES_OF.get(grammar) : undefined;
+}
+
+/** The three entry points of one form: its rule, and what takes apart a text the rule read. */
+function entryPoints<F>(
+  rule: (text: string, at: number, switches: Switches) => number,
+  form: (text: string, switches: Switches) => F,
+  switches: Switches,
+): {
+  readonly parse: (text: string) => F;
+  readonly tryParse: (text: string) => F | undefined;
+  readonly is: (text: string) => boolean;
+} {
+  const is = (text: string): boolean =>
+    typeof text === 'string' && refusal(rule(text, 0, switches), text) === MATCH;
+  return {
+    parse: (text) => {
+      if (typeof text !== 'string') {
+        throw new TypeError('text must be a string');
+      }
+      const index = refusal(rule(text, 0, switches), text);
+      if (index !== MATCH) {
+        throw new NumberSyntaxError(index === text.length ? 'END' : 'CHARACTER', index, text);
+      }
+      return form(text, switches);
+    },
+    tryParse: (text) => (is(text) ? form(text, switches) : undefined),
+    is,
+  };
 }
 
 /**

@@ -8,8 +8,8 @@
  * What is exact and what is not: an integer of any length is a `bigint`, a decimal of any length
  * is a {@link Decimal}, a rational is a pair of `bigint`s and a complex number a pair of
  * decimals, each exactly. A `number` is an IEEE 754 binary64, the nearest to the value, and only
- * the functions named `...ToNumber` answer one; `bigintToSafeInteger` answers a `number` that is
- * exact or refuses.
+ * the functions named `...ToNumber` and a parser's `parseNumber` answer one; `bigintToSafeInteger`
+ * and a parser's `parseSafeInteger` answer a `number` that is exact or refuse.
  *
  * This is the whole surface, an explicit list.
  */
@@ -21,6 +21,10 @@ export {
   type NumberGrammar,
   type NumberGrammarOptions,
 } from './grammar.js';
+
+// A text read straight to its value, and the refusal of a text.
+export { numberParser, type NumberParser, type NumberParserOptions } from './parser.js';
+export { NumberSyntaxError, type NumberSyntaxReason } from './errors.js';
 
 // The forms a grammar takes a text apart into.
 export type {

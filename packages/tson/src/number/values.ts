@@ -115,6 +115,15 @@ export function numberFormToDecimal(form: FloatForm): Decimal {
   if (kind !== 'FLOAT') {
     throw new TypeError('not a float form');
   }
+  const decimal = floatFormDecimal(form);
+  if (decimal === undefined) {
+    throw new RangeError('the exponent of the decimal is not a safe integer');
+  }
+  return decimal;
+}
+
+/** The decimal a float form is, or `undefined` where its exponent is not a safe integer. */
+export function floatFormDecimal(form: FloatForm): Decimal | undefined {
   const integerDigits = form.integerPart === undefined ? '' : plainDigits(form.integerPart, 10);
   const fractionDigits =
     form.fractionDigits === undefined ? '' : plainDigits(form.fractionDigits, 10);
@@ -124,7 +133,7 @@ export function numberFormToDecimal(form: FloatForm): Decimal {
     exponent += exponentValue(form.exponent);
   }
   if (exponent < MIN_SAFE || exponent > MAX_SAFE) {
-    throw new RangeError('the exponent of the decimal is not a safe integer');
+    return undefined;
   }
   return Object.freeze({
     unscaled: form.sign === 'MINUS' ? -magnitude : magnitude,

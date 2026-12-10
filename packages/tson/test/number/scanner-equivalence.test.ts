@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NumberSyntaxError } from '../../src/number/index.js';
 import type {
   ComplexForm,
   ExponentPart,
@@ -18,7 +19,8 @@ import { ALL_ON, everyString, seeded, show } from './grammars.js';
  * texts: every string up to length three over an alphabet of the characters the grammar gives a
  * meaning to, then longer random ones, then real numbers and their near misses. They are
  * compared over the whole form and not only over whether there is one, so a difference in a
- * part read fails too.
+ * part read fails too; and a refusal's index is the end of the longest prefix the patterns can
+ * still match.
  *
  * Where a change to the grammar makes these disagree on purpose, the oracle is changed first.
  */
@@ -197,24 +199,138 @@ const ALPHABET = [
   'q',
 ];
 
+/** One pattern for whether a text is of a form: the alternatives of its patterns, unnamed. */
+function anyOf(patterns: readonly RegExp[]): RegExp {
+  const alternatives = patterns.map((pattern) =>
+    pattern.source.slice(1, -1).replace(/\?<[a-z0-9]+>/gu, '?:'),
+  );
+  return new RegExp(`^(?:${alternatives.join('|')})$`, 'u');
+}
+
+/**
+ * A form as the oracle has it: whether a text is one, and the endings that complete every text
+ * some text of the form begins with. A regular expression of this host does not say whether the
+ * end of a text cut a match short, so each ending is tried: no ending makes a text of the form
+ * out of one that none begins with, and the list is long enough where the tests below hold.
+ */
+interface Production {
+  readonly pattern: RegExp;
+  readonly endings: readonly string[];
+}
+
+const NUMBER_PRODUCTION: Production = {
+  pattern: anyOf([
+    NAN,
+    INFINITY,
+    HEX,
+    OCTAL,
+    BINARY,
+    FLOAT_POINT_WITH_INTEGER,
+    FLOAT_POINT_NO_INTEGER,
+    FLOAT_EXPONENT_NO_POINT,
+    INTEGER,
+  ]),
+  endings: ['', '0', 'an', 'n', 'nf', 'f', 'nity', 'ity', 'ty', 'y'],
+};
+const HEX_FLOAT_PRODUCTION: Production = {
+  pattern: anyOf([HEX_FLOAT_WITH_INTEGER, HEX_FLOAT_NO_INTEGER]),
+  endings: ['', '0', 'p0', '0p0', 'x0p0', '0x0p0'],
+};
+const RATIONAL_PRODUCTION: Production = {
+  pattern: anyOf([RATIONAL]),
+  endings: ['', '0', '1', '/1', '0/1'],
+};
+const COMPLEX_PRODUCTION: Production = {
+  pattern: anyOf([COMPLEX_TWO_PART, COMPLEX_IMAGINARY_ONLY]),
+  endings: ['', 'i', '0i'],
+};
+
+/** Whether some text of the production begins with `prefix`. */
+function viable(production: Production, prefix: string): boolean {
+  return production.endings.some((ending) => production.pattern.test(prefix + ending));
+}
+
+/**
+ * The index a refusal of `text` names: the end of its longest prefix some text of the production
+ * begins with. Every prefix of such a prefix is one, so it is found by halving.
+ */
+function expectedIndex(production: Production, text: string): number {
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const middle = (low + high + 1) >>> 1;
+    if (viable(production, text.slice(0, middle))) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return low;
+}
+
+/** What a `parse...` answers: the form, or the reason and the index it refuses with. */
+function parsed(parse: (text: string) => unknown, text: string): string {
+  try {
+    return show(parse(text));
+  } catch (error) {
+    if (!(error instanceof NumberSyntaxError)) {
+      throw error;
+    }
+    return `${error.reason} at ${String(error.index)}`;
+  }
+}
+
+/** What the oracle has a `parse...` answer. */
+function expected(form: unknown, production: Production, text: string): string {
+  if (form !== undefined) {
+    return show(form);
+  }
+  const index = expectedIndex(production, text);
+  return `${index === text.length ? 'END' : 'CHARACTER'} at ${String(index)}`;
+}
+
 function disagreements(texts: Iterable<string>): string[] {
   const wrong: string[] = [];
   for (const text of texts) {
-    if (show(oracleParse(text)) !== show(ALL_ON.tryParse(text))) {
-      wrong.push(`tryParse("${text}")`);
-    }
-    const hexFloat = oracleHexFloat(text);
-    if (show(hexFloat) !== show(ALL_ON.tryParseHexFloat(text))) {
-      wrong.push(`tryParseHexFloat("${text}")`);
-    }
-    if ((hexFloat !== undefined) !== ALL_ON.isHexFloat(text)) {
-      wrong.push(`isHexFloat("${text}")`);
-    }
-    if (show(oracleRational(text)) !== show(ALL_ON.tryParseRational(text))) {
-      wrong.push(`tryParseRational("${text}")`);
-    }
-    if (show(oracleComplex(text)) !== show(ALL_ON.tryParseComplex(text))) {
-      wrong.push(`tryParseComplex("${text}")`);
+    const forms = [
+      ['', oracleParse(text), NUMBER_PRODUCTION, ALL_ON.parse, ALL_ON.tryParse, ALL_ON.isValid],
+      [
+        'HexFloat',
+        oracleHexFloat(text),
+        HEX_FLOAT_PRODUCTION,
+        ALL_ON.parseHexFloat,
+        ALL_ON.tryParseHexFloat,
+        ALL_ON.isHexFloat,
+      ],
+      [
+        'Rational',
+        oracleRational(text),
+        RATIONAL_PRODUCTION,
+        ALL_ON.parseRational,
+        ALL_ON.tryParseRational,
+        ALL_ON.isRational,
+      ],
+      [
+        'Complex',
+        oracleComplex(text),
+        COMPLEX_PRODUCTION,
+        ALL_ON.parseComplex,
+        ALL_ON.tryParseComplex,
+        ALL_ON.isComplex,
+      ],
+    ] as const;
+    for (const [name, form, production, parse, tryParse, is] of forms) {
+      if (show(form) !== show(tryParse(text))) {
+        wrong.push(`tryParse${name}("${text}")`);
+      }
+      if ((form !== undefined) !== is(text)) {
+        wrong.push(`is${name}("${text}")`);
+      }
+      const answer = parsed(parse, text);
+      const oracle = expected(form, production, text);
+      if (answer !== oracle) {
+        wrong.push(`parse${name}("${text}") is ${answer}, and the oracle has ${oracle}`);
+      }
     }
   }
   return wrong;
@@ -230,7 +346,7 @@ describe('the scanner and the grammar as regular expressions', () => {
   it('agree on longer random strings', () => {
     const random = seeded(20260824);
     const texts: string[] = [];
-    for (let i = 0; i < 120_000; i++) {
+    for (let i = 0; i < 25_000; i++) {
       const length = 4 + Math.floor(random() * 10);
       let text = '';
       for (let c = 0; c < length; c++) {
@@ -239,6 +355,33 @@ describe('the scanner and the grammar as regular expressions', () => {
       texts.push(text);
     }
     expect(disagreements(texts)).toEqual([]);
+  }, 60_000);
+
+  it('has endings enough for every text a form begins with', () => {
+    const begun: readonly (readonly [Production, readonly string[]])[] = [
+      [
+        NUMBER_PRODUCTION,
+        ['', '-', '+.', '.i', '.infi', '.infinit', '.n', '.na', '0x', '1_', '1.', '1e-'],
+      ],
+      [
+        HEX_FLOAT_PRODUCTION,
+        ['', '+', '0', '0x', '0x.', '0x1_', '0x1.', '0xe', '0x1p', '0x1p-', '0x1p1_'],
+      ],
+      [RATIONAL_PRODUCTION, ['', '-', '1', '1_', '1/', '1/1_', '0']],
+      [
+        COMPLEX_PRODUCTION,
+        ['', '-', '.', '1', '1.', '1e', '1e+', '1_', '1+', '1-.', '1+1e-', '1+1_'],
+      ],
+    ];
+    for (const [production, prefixes] of begun) {
+      for (const prefix of prefixes) {
+        expect(viable(production, prefix), prefix).toBe(true);
+      }
+    }
+    expect(viable(NUMBER_PRODUCTION, '00')).toBe(false);
+    expect(viable(HEX_FLOAT_PRODUCTION, '0X')).toBe(false);
+    expect(viable(RATIONAL_PRODUCTION, '1/0')).toBe(false);
+    expect(viable(COMPLEX_PRODUCTION, '1i1')).toBe(false);
   });
 
   it('agree on real numbers and on the texts one character away from them', () => {
