@@ -34,6 +34,7 @@
  * own {@link TsonJsonValueError} doc, and `IDIOM-DEBT.md`'s entry for the parallel JSON stack.
  */
 import { TsonError } from '../core/errors.js';
+import { JSON_NUMBER_GRAMMAR, numberFormToBigInt, numberFormToDecimal } from '../number/index.js';
 
 // ---------------------------------------------------------------------------------------------
 // The node union
@@ -111,31 +112,12 @@ export function jsonNumber(literal: string): JsonNumber {
   return { kind: 'number', literal };
 }
 
-/** RFC 8259 §6's `number` grammar, checked whole-string and hand-written rather than a host regex, matching this module's own {@link parseJsonNumberLiteral}. */
+/**
+ * RFC 8259 §6's `number` grammar, whole-string: the number library's grammar with no switch on,
+ * which is that grammar and the one {@link parseJsonNumberLiteral} reads by.
+ */
 function isWellFormedJsonNumberLiteral(literal: string): boolean {
-  const n = literal.length;
-  let i = 0;
-  if (i < n && literal.charAt(i) === '-') i += 1;
-  if (i >= n) return false;
-  if (isAsciiDigit(literal, i) && literal.charAt(i) === '0') {
-    i += 1;
-  } else if (isAsciiDigit(literal, i)) {
-    while (i < n && isAsciiDigit(literal, i)) i += 1;
-  } else {
-    return false;
-  }
-  if (i < n && literal.charAt(i) === '.') {
-    i += 1;
-    if (!(i < n && isAsciiDigit(literal, i))) return false;
-    while (i < n && isAsciiDigit(literal, i)) i += 1;
-  }
-  if (i < n && (literal.charAt(i) === 'e' || literal.charAt(i) === 'E')) {
-    i += 1;
-    if (i < n && (literal.charAt(i) === '+' || literal.charAt(i) === '-')) i += 1;
-    if (!(i < n && isAsciiDigit(literal, i))) return false;
-    while (i < n && isAsciiDigit(literal, i)) i += 1;
-  }
-  return i === n;
+  return JSON_NUMBER_GRAMMAR.tryParse(literal) !== undefined;
 }
 
 /** From a `bigint`, in plain decimal — no fraction, no exponent, matching §5.3's encode rule for the exact tier. */
@@ -379,8 +361,8 @@ export function asDouble(value: JsonValue): number {
 /**
  * Parses an RFC 8259 number lexeme into `{ unscaled, exponent }` such that
  * `value = unscaled * 10^exponent` — no floating-point intermediate, so `199.90` and
- * `1234567890123456789012345.6789` both survive exactly, and the exponent digits themselves are
- * read through `bigint`, never `Number()`, so an exponent run too long to fit a JS number errors
+ * `1234567890123456789012345.6789` both survive exactly, and the exponent is the number library's,
+ * read through `bigint` and never `Number()`, so an exponent run too long to fit a JS number errors
  * rather than silently rounding or overflowing to `Infinity` (§3.1: "an implementation that
  * cannot represent the digits MUST error, never round silently" — this is that rule applied to
  * the exponent, not only the mantissa). This is the read half of §5.3's "digits and scale are
@@ -390,68 +372,23 @@ export function asDouble(value: JsonValue): number {
  * does not fit exactly in a JS safe integer.
  */
 export function parseJsonNumberLiteral(literal: string): { unscaled: bigint; exponent: number } {
-  if (!isWellFormedJsonNumberLiteral(literal)) {
-    throw new TsonJsonValueError(`'${literal}' is not a well-formed RFC 8259 number lexeme`);
+  const form = JSON_NUMBER_GRAMMAR.tryParse(literal);
+  if (form?.kind === 'INTEGER') {
+    return { unscaled: numberFormToBigInt(form), exponent: 0 };
   }
-  let i = 0;
-  let negative = false;
-  if (literal.charAt(i) === '-') {
-    negative = true;
-    i += 1;
-  }
-  let intPart = '';
-  while (i < literal.length && isAsciiDigit(literal, i)) {
-    intPart += literal.charAt(i);
-    i += 1;
-  }
-  let fracPart = '';
-  if (literal.charAt(i) === '.') {
-    i += 1;
-    while (i < literal.length && isAsciiDigit(literal, i)) {
-      fracPart += literal.charAt(i);
-      i += 1;
+  if (form?.kind === 'FLOAT') {
+    try {
+      return numberFormToDecimal(form);
+    } catch (error) {
+      // The one refusal of a form the grammar gave: an exponent no safe integer holds.
+      if (!(error instanceof RangeError)) throw error;
+      throw new TsonJsonValueError(
+        `'${literal}' has an exponent too large to represent exactly as a safe integer (§3.1 ` +
+          `requires an error here, never a silently rounded scale)`,
+      );
     }
   }
-  let explicitExponent = 0n;
-  const e = literal.charAt(i);
-  if (e === 'e' || e === 'E') {
-    i += 1;
-    let expNegative = false;
-    if (literal.charAt(i) === '+') {
-      i += 1;
-    } else if (literal.charAt(i) === '-') {
-      expNegative = true;
-      i += 1;
-    }
-    let expDigits = '';
-    while (i < literal.length && isAsciiDigit(literal, i)) {
-      expDigits += literal.charAt(i);
-      i += 1;
-    }
-    const magnitude = BigInt(expDigits === '' ? '0' : expDigits);
-    explicitExponent = expNegative ? -magnitude : magnitude;
-  }
-  const digits = intPart + fracPart;
-  const magnitude = BigInt(digits === '' ? '0' : digits);
-  const exponent = toSafeExponent(explicitExponent - BigInt(fracPart.length), literal);
-  return { unscaled: negative ? -magnitude : magnitude, exponent };
-}
-
-/** `value`, exactly as a JS `number` — throwing rather than rounding or overflowing when it does not fit one exactly (`Number.isSafeInteger`'s own bound). */
-function toSafeExponent(value: bigint, literal: string): number {
-  const asNumber = Number(value);
-  if (!Number.isSafeInteger(asNumber) || BigInt(asNumber) !== value) {
-    throw new TsonJsonValueError(
-      `'${literal}' has an exponent too large to represent exactly as a safe integer (§3.1 ` +
-        `requires an error here, never a silently rounded scale)`,
-    );
-  }
-  return asNumber;
-}
-
-function isAsciiDigit(text: string, i: number): boolean {
-  const c = text.charCodeAt(i);
-  return c >= 0x30 && c <= 0x39;
+  throw new TsonJsonValueError(`'${literal}' is not a well-formed RFC 8259 number lexeme`);
 }
 
 // Serialization (`toJsonText`/`toDisplayString`) lives in `json/write.ts` rather than here, so
