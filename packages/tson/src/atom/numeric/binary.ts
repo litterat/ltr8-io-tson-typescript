@@ -1,137 +1,218 @@
 /**
  * Parses and validates against meta.tn's `bytes_type` constructor's encoding-parameterised octet
- * value space -- the port of `atom/BytesParser.java`. `!bytes` is Part 1's one binary annotation
- * and its spelling is base64 (§5.3): an alphabet is a *spelling* of an octet sequence, not a kind
- * of value, and a schemaless document has no schema to carry a selector, so `!bytes` fixes one
+ * value space ([TSON-SCHEMA] §5.5, RFC 4648). `!bytes` is Part 1's one binary annotation and its
+ * spelling is base64 (§5.3): an alphabet is a *spelling* of an octet sequence, not a kind of
+ * value, and a schemaless document has no schema to carry a selector, so `!bytes` fixes one
  * alphabet and offers no override. `base64url`/`base32`/`hex` are not Part 1 vocabulary and are
  * never registered as type annotations (`reader/schemaless/vocabulary.ts` registers `bytes`
- * alone) -- but this factory stays parameterised over `constraints.encoding` rather than
- * collapsing to base64 alone, because the same octet value space carries a schema-selectable
- * `encoding` facet under a schema ([TSON-SCHEMA] §5.5, §9): the other three alphabets remain live
- * decoders here, reachable by that explicit selector, for a schema-governed read to hand a
- * selector to.
+ * alone) -- but this factory is parameterised over `constraints.encoding`, because the same
+ * octet value space carries a schema-selectable `encoding` facet under a schema ([TSON-SCHEMA]
+ * §5.5, §9): the other three alphabets are reachable by that explicit selector, for a
+ * schema-governed read to hand one to.
  *
- * One factory, not one per encoding: each encoding's decode algorithm is genuinely different, but
- * that is the same shape of branching {@link createIntegerParser} already does on `size.signed`
- * and {@link createFloatParser} already does on `format`, not a reason to fork the module
- * (`BytesParser.java`'s own Javadoc makes the same call, after an earlier version of that file
- * tried the four-class split).
- *
- * Hex has no dedicated module here the way base64/base32 do (`base64.ts`/`base32.ts`) -- RFC 4648
- * §8's base16 alphabet is a direct nibble-to-hex-digit mapping with no bit-accumulation state to
- * carry between characters, so it stays inline, mirroring `BytesParser.java`'s own
- * `decodeHex`/`HexFormat` use (the one encoding the JDK covers natively, so Java never wrote a
- * standalone class for it either).
+ * **The text, its alphabet and the length facets are the bytes library's to judge**
+ * (`bytes/index.ts`), by a parser built once from the constraints, the alphabet read off the
+ * type's own `encoding` selector. Padding is required (§5.3), so a text whose padding is left off
+ * is refused for its length, and the bits of a final character beyond the last whole octet are
+ * read and dropped, which RFC 4648 §3.5 lets a reader do. This module words the refusals.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import type { BytesType } from '../../schema/meta/atoms-bytes.js';
+import {
+  BytesConstraintError,
+  bytesParser,
+  BytesSyntaxError,
+  bytesText,
+  type BytesEncoding as Alphabet,
+  type BytesParser,
+} from '../../bytes/index.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
+import type { BytesEncoding, BytesType } from '../../schema/meta/atoms-bytes.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { decodeBase32, encodeBase32 } from './base32.js';
-import { decodeBase64, encodeBase64 } from './base64.js';
 
-const HEX_DIGITS = '0123456789abcdef';
+/** The library's name for each alphabet the `encoding` selector names: `HEX` is RFC 4648's base16. */
+const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
+  BASE64: 'BASE64',
+  BASE64URL: 'BASE64URL',
+  BASE32: 'BASE32',
+  HEX: 'BASE16',
+};
 
-function hexDigitValue(ch: string): number {
-  const code = ch.charCodeAt(0);
-  if (code >= 0x30 && code <= 0x39) return code - 0x30; // 0-9
-  if (code >= 0x61 && code <= 0x66) return code - 0x61 + 10; // a-f
-  if (code >= 0x41 && code <= 0x46) return code - 0x41 + 10; // A-F
-  return -1;
+/**
+ * A length facet as the library's option. A facet is a `bigint` and an option a `number`: beyond
+ * 2^53 the conversion rounds, to a number no count of octets reaches, and it never reorders two
+ * facets, so the option judges every count, and its coherence with the others, as the facet does.
+ */
+function octets(facet: bigint): number {
+  return Number(facet);
 }
 
-function decodeHex(text: string, typeRef: string): Uint8Array {
-  if (text.length % 2 !== 0) {
-    throw new TsonAtomParseError(
-      typeRef,
-      `'${text}' is not valid hex (RFC 4648 §8, §5.3) -- an odd number of hex digits can't encode a whole number of bytes`,
-      'a hex encoding',
+/**
+ * The library's parser of the constraints' alphabet and length facets.
+ *
+ * @throws TsonInternalError where the length facets admit no number of octets, which the
+ *   coherence check of a schema's atoms refuses before a reader of them is built
+ */
+function parserOf(typeRef: string, constraints: BytesType): BytesParser {
+  const { length, minLength, maxLength } = constraints;
+  try {
+    return bytesParser(ALPHABET[constraints.encoding], {
+      ...(length === undefined ? {} : { length: octets(length) }),
+      ...(minLength === undefined ? {} : { minLength: octets(minLength) }),
+      ...(maxLength === undefined ? {} : { maxLength: octets(maxLength) }),
+    });
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    throw new TsonInternalError(
+      `'${typeRef}': a length facet reached a reader without its coherence check -- ${e.message}`,
+      { cause: e },
     );
   }
-  const output = new Uint8Array(text.length / 2);
-  for (let i = 0; i < text.length; i += 2) {
-    const high = hexDigitValue(text.charAt(i));
-    const low = hexDigitValue(text.charAt(i + 1));
-    if (high < 0 || low < 0) {
-      throw new TsonAtomParseError(
-        typeRef,
-        `'${text}' is not valid hex (RFC 4648 §8, §5.3) -- contains a character outside 0-9/a-f/A-F`,
-        'a hex encoding',
-      );
-    }
-    output[i / 2] = (high << 4) | low;
-  }
-  return output;
 }
 
-function encodeHex(data: Uint8Array): string {
-  let out = '';
-  for (const byte of data) {
-    out += HEX_DIGITS.charAt((byte >> 4) & 0xf);
-    out += HEX_DIGITS.charAt(byte & 0xf);
+/** The length of the run of `=` that ends the text. */
+function trailingPadding(text: string): number {
+  let padding = 0;
+  while (padding < text.length && text.charAt(text.length - 1 - padding) === '=') {
+    padding += 1;
   }
-  return out;
+  return padding;
+}
+
+/**
+ * What is wrong with a text that is not base64 or base64url. A run of more than two `=` ending
+ * the text is named for its length, wherever in it the library stopped; and a `=` the library
+ * refuses as padding out of place, or for what follows it, is named as the character it is, one
+ * that is not of the alphabet. The index is of a character every one before which is ASCII, so
+ * it is the same counted in code points.
+ */
+function base64Fault(text: string, scheme: string, refused: BytesSyntaxError): string {
+  if (refused.reason === 'LENGTH') {
+    return 'length must be a multiple of 4 once padded (RFC 4648, §5.3)';
+  }
+  const padding = trailingPadding(text);
+  if (padding > 2) {
+    return `${String(padding)} trailing padding characters is not a legal count (RFC 4648)`;
+  }
+  const character = refused.reason === 'CHARACTER' ? text.charAt(refused.index) : '=';
+  return `'${character}' is not in the ${scheme} alphabet (RFC 4648)`;
+}
+
+/** What is wrong with a text that is not base32: its length, then its padding, then a character. */
+function base32Fault(text: string, refused: BytesSyntaxError): string {
+  switch (refused.reason) {
+    case 'LENGTH':
+      return 'length must be a multiple of 8 once padded (RFC 4648 §6, §5.3)';
+    case 'PADDING':
+      return `${String(text.length - refused.index)} padding characters is not a legal count (RFC 4648 §6)`;
+    case 'CHARACTER':
+      return `'${text.charAt(refused.index)}' is not in the base32 alphabet (RFC 4648 §6)`;
+    case 'TRAILING':
+      throw new TsonInternalError('base32 has no character after its padding to refuse');
+  }
+}
+
+function syntax(
+  typeRef: string,
+  encoding: BytesEncoding,
+  text: string,
+  refused: BytesSyntaxError,
+): TsonAtomParseError {
+  switch (encoding) {
+    case 'BASE64':
+    case 'BASE64URL': {
+      const scheme = encoding === 'BASE64' ? 'base64' : 'base64url';
+      return new TsonAtomParseError(
+        typeRef,
+        `'${text}' is not a valid ${scheme} encoding -- ${base64Fault(text, scheme, refused)}`,
+        `a ${scheme} encoding`,
+      );
+    }
+    case 'BASE32':
+      return new TsonAtomParseError(
+        typeRef,
+        `'${text}' is not a valid base32 encoding -- ${base32Fault(text, refused)}`,
+        'a base32 encoding',
+      );
+    case 'HEX':
+      return new TsonAtomParseError(
+        typeRef,
+        `'${text}' is not valid hex (RFC 4648 §8, §5.3) -- ${
+          refused.reason === 'LENGTH'
+            ? "an odd number of hex digits can't encode a whole number of bytes"
+            : 'contains a character outside 0-9/a-f/A-F'
+        }`,
+        'a hex encoding',
+      );
+  }
+}
+
+/**
+ * Decoded octets, never characters of the spelling: four characters are three octets in base64
+ * and two in hex. The bound is stated as the facet states it.
+ */
+function length(
+  typeRef: string,
+  constraints: BytesType,
+  text: string,
+  refused: BytesConstraintError,
+): TsonAtomValidationError {
+  const decodes = `'${text}' decodes to ${String(refused.count)} bytes, `;
+  const outside = (
+    facet: bigint | undefined,
+    relation: string,
+    expected: string,
+  ): TsonAtomValidationError => {
+    const bound = (facet ?? 0n).toString();
+    return new TsonAtomValidationError(
+      typeRef,
+      `${decodes}${relation} ${bound}`,
+      `${expected} ${bound} bytes`,
+    );
+  };
+  switch (refused.constraint) {
+    case 'MIN_LENGTH':
+      return outside(constraints.minLength, 'less than the minimum', 'at least');
+    case 'MAX_LENGTH':
+      return outside(constraints.maxLength, 'more than the maximum', 'at most');
+    case 'LENGTH':
+      return outside(constraints.length, 'not the required', 'exactly');
+  }
 }
 
 /**
  * Builds the `AtomType` for one fully-parameterised `bytes_type` instance -- e.g. Part 1's `bytes`
  * is `createBinaryParser('bytes', { kind: 'bytes_type', encoding: 'BASE64' })`, the only instance
- * `reader/schemaless/vocabulary.ts` registers. See {@link createIntegerParser} for why `typeRef`
- * is required explicitly rather than derived from `encoding` the way `BytesParser.java`'s own
- * `typeName()` derives it.
+ * `reader/schemaless/vocabulary.ts` registers. `typeRef` names the type for error reporting.
+ *
+ * `read` returns a new array, the caller's to change. `write` reads the array it is given and
+ * keeps nothing of it, and writes with padding, always: the inverse of `read`'s own requirement.
+ *
+ * @throws TsonInternalError where the length facets admit no number of octets: a negative one,
+ *   a minimum above the maximum, an exact length outside them
  */
 export function createBinaryParser(typeRef: string, constraints: BytesType): AtomType<Uint8Array> {
-  function validate(value: Uint8Array, text: string): void {
-    const { minLength, maxLength } = constraints;
-    if (minLength !== undefined && BigInt(value.length) < minLength) {
-      const length = String(value.length);
-      const bound = minLength.toString();
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' decodes to ${length} bytes, less than the minimum ${bound}`,
-        `at least ${bound} bytes`,
-      );
-    }
-    if (maxLength !== undefined && BigInt(value.length) > maxLength) {
-      const length = String(value.length);
-      const bound = maxLength.toString();
-      throw new TsonAtomValidationError(
-        typeRef,
-        `'${text}' decodes to ${length} bytes, more than the maximum ${bound}`,
-        `at most ${bound} bytes`,
-      );
-    }
-  }
-
+  const parser = parserOf(typeRef, constraints);
   return {
     read(token: AtomToken) {
       const text = token.text;
-      const value = ((): Uint8Array => {
-        switch (constraints.encoding) {
-          case 'BASE64':
-            return decodeBase64(text, 'BASE64', typeRef);
-          case 'BASE64URL':
-            return decodeBase64(text, 'BASE64URL', typeRef);
-          case 'BASE32':
-            return decodeBase32(text, typeRef);
-          case 'HEX':
-            return decodeHex(text, typeRef);
+      try {
+        return parser.parse(text);
+      } catch (e) {
+        if (e instanceof BytesSyntaxError) {
+          throw syntax(typeRef, constraints.encoding, text, e);
         }
-      })();
-      validate(value, text);
-      return value;
+        if (e instanceof BytesConstraintError) {
+          throw length(typeRef, constraints, text, e);
+        }
+        throw e;
+      }
     },
     write(value) {
-      switch (constraints.encoding) {
-        case 'BASE64':
-          return encodeBase64(value, 'BASE64');
-        case 'BASE64URL':
-          return encodeBase64(value, 'BASE64URL');
-        case 'BASE32':
-          return encodeBase32(value);
-        case 'HEX':
-          return encodeHex(value);
-      }
+      return bytesText(value, parser.encoding);
     },
   };
 }
