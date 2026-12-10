@@ -95,6 +95,7 @@ import {
   profileIncoherence,
 } from '@ltr8/unicode-identifier';
 import { identifierMessage } from '../core/identifierMessage.js';
+import { isMediaTypeName } from '../http/index.js';
 import { parseRegex } from '../pattern/index.js';
 import {
   checkNonNegative,
@@ -1635,8 +1636,9 @@ export function checkAtomCoherence(atom: Atom): readonly string[] {
       return periodCoherence(atom);
     // `component` is `complex_type`'s only field: a single selector has nothing else to
     // contradict.
-    case 'void_type':
     case 'uuid_type':
+      return uuidCoherence(atom);
+    case 'void_type':
     case 'complex_type':
     case 'mac_type':
     case 'ref':
@@ -1650,19 +1652,41 @@ export function checkAtomCoherence(atom: Atom): readonly string[] {
 
 /**
  * `media_type_type`'s own coherence (§5.5): a `types` or `suffixes` facet that is present and
- * empty admits no media type at all, and a suffix holding `+` is no suffix (a suffix is the text
- * after a subtype's last `+`). Whether each name is an RFC 6838 name is the media-type grammar's
- * question, asked once that grammar is wired in.
+ * empty admits no media type at all, a suffix holding `+` is no suffix (a suffix is the text
+ * after a subtype's last `+`), and every other entry is an RFC 6838 name, as the media-type
+ * library reads one. They are the rules a parser of those options is refused by, so a coherent
+ * body always has a reader.
  */
 function mediaTypeCoherence(atom: MediaTypeType): string[] {
   const out: string[] = [];
-  if (atom.types?.length === 0) out.push('types is empty, so no media type is admitted');
-  if (atom.suffixes?.length === 0) out.push('suffixes is empty, so no media type is admitted');
-  for (const suffix of atom.suffixes ?? []) {
-    if (suffix.includes('+')) {
-      out.push(`suffixes holds '${suffix}', and a suffix is the text after a subtype's last '+'`);
+  mediaTypeNames(out, 'types', atom.types);
+  mediaTypeNames(out, 'suffixes', atom.suffixes);
+  return out;
+}
+
+function mediaTypeNames(
+  out: string[],
+  facet: 'types' | 'suffixes',
+  names: readonly string[] | undefined,
+): void {
+  if (names === undefined) return;
+  if (names.length === 0) out.push(`${facet} is empty, so no media type is admitted`);
+  for (const name of names) {
+    if (facet === 'suffixes' && name.includes('+')) {
+      out.push(`suffixes holds '${name}', and a suffix is the text after a subtype's last '+'`);
+    } else if (!isMediaTypeName(name)) {
+      out.push(`${facet} holds '${name}', which is not an RFC 6838 name`);
     }
   }
+}
+
+/**
+ * `uuid_type`'s own coherence (§7.4): `version` lies in 0-15, RFC 9562's four-bit version field,
+ * or the body admits no UUID.
+ */
+function uuidCoherence(atom: UuidType): string[] {
+  const out: string[] = [];
+  checkWithin(out, 'version', atom.version, 0n, 15n);
   return out;
 }
 

@@ -1626,3 +1626,56 @@ describe('identifier_type -- the profile is fixed at construction and must coher
     ).toEqual([]);
   });
 });
+
+// ── uuid_type and media_type_type coherence ──────────────────────────────────────────────────
+
+describe('uuid_type coherence (§7.4)', () => {
+  it.each([0n, 4n, 7n, 15n])('version %d is a value of the four-bit version field', (version) => {
+    expect(checkAtomCoherence({ kind: 'uuid_type', version })).toEqual([]);
+  });
+
+  it.each([-1n, 16n, 255n])('version %d is outside it, so the body admits no UUID', (version) => {
+    expect(checkAtomCoherence({ kind: 'uuid_type', version })).toEqual([
+      `version ${String(version)} is outside the family range 0-15`,
+    ]);
+  });
+
+  it('no version is no constraint', () => {
+    expect(checkAtomCoherence({ kind: 'uuid_type' })).toEqual([]);
+  });
+});
+
+describe('media_type_type coherence (§5.5)', () => {
+  it('admits RFC 6838 names in either case', () => {
+    expect(
+      checkAtomCoherence({
+        kind: 'media_type_type',
+        types: ['text', 'Application'],
+        suffixes: ['json'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses an empty list, which admits no media type', () => {
+    expect(checkAtomCoherence({ kind: 'media_type_type', types: [], suffixes: [] })).toEqual([
+      'types is empty, so no media type is admitted',
+      'suffixes is empty, so no media type is admitted',
+    ]);
+  });
+
+  it('refuses each entry that is no RFC 6838 name, a suffix holding + for being no suffix', () => {
+    expect(
+      checkAtomCoherence({
+        kind: 'media_type_type',
+        types: ['text', '', 'a/b'],
+        suffixes: ['ld+json', '.json', '', 'xml'],
+      }),
+    ).toEqual([
+      "types holds '', which is not an RFC 6838 name",
+      "types holds 'a/b', which is not an RFC 6838 name",
+      "suffixes holds 'ld+json', and a suffix is the text after a subtype's last '+'",
+      "suffixes holds '.json', which is not an RFC 6838 name",
+      "suffixes holds '', which is not an RFC 6838 name",
+    ]);
+  });
+});
