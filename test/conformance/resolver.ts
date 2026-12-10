@@ -8,7 +8,7 @@
  */
 
 import { resolveBaseType } from '../../packages/tson/src/base/baseTypeResolver.js';
-import type { NumberForm } from '../../packages/tson/src/base/numberGrammar.js';
+import type { NumberForm, NumberSign } from '../../packages/tson/src/number/index.js';
 import { parseDocument } from '../../packages/tson/src/compiler/dataParser.js';
 import { TsonInternalError } from '../../packages/tson/src/core/errors.js';
 import { fromBytes, runSync } from '../../packages/tson/src/io/bytes.js';
@@ -40,41 +40,45 @@ export function resolveBaseValue(subject: Uint8Array): ExpectedBaseValue {
   }
 }
 
+/** The sidecar's spelling of a sign, which is the corpus's and not the number library's. */
+function toExpectedSign(sign: NumberSign): 'plus' | 'minus' {
+  return sign === 'PLUS' ? 'plus' : 'minus';
+}
+
 function toExpectedNumberForm(form: NumberForm): ExpectedNumberForm {
+  const sign = form.sign !== undefined ? { sign: toExpectedSign(form.sign) } : {};
   switch (form.kind) {
-    case 'integer':
-      return {
-        shape: 'integer',
-        ...(form.sign !== undefined ? { sign: form.sign } : {}),
-        digits: form.digits,
-      };
-    case 'based-integer':
+    case 'INTEGER':
+      return { shape: 'integer', ...sign, digits: form.digits };
+    case 'BASED_INTEGER':
       return {
         shape: 'based-integer',
-        ...(form.sign !== undefined ? { sign: form.sign } : {}),
-        radix: form.radix,
+        ...sign,
+        radix: form.radix === 'HEX' ? 'hex' : form.radix === 'OCTAL' ? 'octal' : 'binary',
         digits: form.digits,
       };
-    case 'float':
+    case 'FLOAT':
       return {
         shape: 'float',
-        ...(form.sign !== undefined ? { sign: form.sign } : {}),
+        ...sign,
         ...(form.integerPart !== undefined ? { integerPart: form.integerPart } : {}),
         ...(form.fractionDigits !== undefined ? { fractionDigits: form.fractionDigits } : {}),
         ...(form.exponent !== undefined
           ? {
               exponent: {
-                ...(form.exponent.sign !== undefined ? { sign: form.exponent.sign } : {}),
+                ...(form.exponent.sign !== undefined
+                  ? { sign: toExpectedSign(form.exponent.sign) }
+                  : {}),
                 digits: form.exponent.digits,
               },
             }
           : {}),
       };
-    case 'special-value':
+    case 'SPECIAL_VALUE':
       return {
         shape: 'special-value',
-        ...(form.sign !== undefined ? { sign: form.sign } : {}),
-        kind: form.special,
+        ...sign,
+        kind: form.special === 'NAN' ? 'nan' : 'infinity',
       };
   }
 }

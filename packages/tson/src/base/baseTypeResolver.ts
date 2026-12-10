@@ -18,13 +18,14 @@
  * `BaseToken` is its own minimal shape rather than `ast/value.ts`'s `TokenValue`, mirroring
  * `atom/contract.ts`'s `AtomToken`: this is a leaf layer with no document-tree concept of its
  * own, and pulling in `ast/`'s `CoreValue` union for the sake of the two fields this module
- * actually needs would run the dependency backwards — `atom/`'s numeric parsers build on
- * `tryParseNumber` from `numberGrammar.ts`, so `base/` has to stay beneath `atom/`, not reach
+ * actually needs would run the dependency backwards — `atom/`'s numeric parsers read through
+ * `DATA_NUMBERS` from `dataNumbers.ts`, so `base/` has to stay beneath `atom/`, not reach
  * sideways into a peer that already sits above it.
  */
 
 import type { TokenForm } from '../lexer/token.js';
-import { tryParseNumber, type NumberForm } from './numberGrammar.js';
+import type { NumberForm } from '../number/index.js';
+import { DATA_NUMBERS } from './dataNumbers.js';
 
 /** The already-lexed token text {@link resolveBaseType} resolves — text plus form (§2.4). */
 export interface BaseToken {
@@ -58,7 +59,8 @@ export interface StringValue {
 /**
  * The result of base type resolution (§4): a token's identified base type. Identification only —
  * {@link NumberValue} wraps a {@link NumberForm} (the recognized grammar shape), not a bound host
- * numeric type; narrowing to one is `numberNarrowing.ts`'s separate, later job.
+ * numeric type; reading its value is a separate, later step (the number library's
+ * `numberFormToBigInt`, `numberFormToDecimal` and `numberFormToNumber`).
  *
  * Three classes, and no more (§4.5): a token's fall-through to string is total, so there is no
  * fourth "unrecognized" case to add one for.
@@ -83,6 +85,6 @@ export function resolveBaseType(token: BaseToken): BaseValue {
     return { kind: 'boolean', value: false };
   }
 
-  const form = tryParseNumber(text);
+  const form = DATA_NUMBERS.tryParse(text);
   return form !== undefined ? { kind: 'number', form } : { kind: 'string', text };
 }

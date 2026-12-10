@@ -69,8 +69,7 @@ import type { Task } from '../../io/bytes.js';
 import type { TokenEvent, TsonEvent } from '../../stream/event.js';
 import type { AtomType } from '../../atom/contract.js';
 import { resolveBaseType, type BaseValue } from '../../base/baseTypeResolver.js';
-import { toExactDecimal, toExactInteger } from '../../base/numberNarrowing.js';
-import type { NumberForm } from '../../base/numberGrammar.js';
+import { numberFormToBigInt, numberFormToDecimal, type NumberForm } from '../../number/index.js';
 import type { Annotation, Annotations } from '../../annotations/index.js';
 import { EMPTY_ANNOTATIONS } from '../../annotations/index.js';
 import type {
@@ -878,13 +877,13 @@ function narrowBaseValue(value: BaseValue): AtomValue {
 /** `NumberForm` narrowed the way an untyped `value` position always narrows: exact `bigint` for an integer/based-integer, exact {@link TsonDecimal} for a float, and a `number` for the two special forms (`.nan`/`.inf`), which have no exact intermediate. */
 function narrowNumberForm(form: NumberForm): AtomValue {
   switch (form.kind) {
-    case 'special-value':
-      return form.special === 'nan' ? NaN : form.sign === 'minus' ? -Infinity : Infinity;
-    case 'integer':
-    case 'based-integer':
-      return toExactInteger(form);
-    case 'float':
-      return toExactDecimal(form);
+    case 'SPECIAL_VALUE':
+      return form.special === 'NAN' ? NaN : form.sign === 'MINUS' ? -Infinity : Infinity;
+    case 'INTEGER':
+    case 'BASED_INTEGER':
+      return numberFormToBigInt(form);
+    case 'FLOAT':
+      return numberFormToDecimal(form);
   }
 }
 

@@ -24,8 +24,8 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { toExactInteger } from '../../base/numberNarrowing.js';
-import { tryParseNumber } from '../../base/numberGrammar.js';
+import { DATA_NUMBERS } from '../../base/dataNumbers.js';
+import { numberFormToBigInt } from '../../number/index.js';
 import {
   describeSize,
   sizeAdmits,
@@ -78,15 +78,15 @@ export function createIntegerParser(
 
   function readExact(token: AtomToken): bigint {
     const text = token.text;
-    const form = tryParseNumber(text);
-    if (form === undefined || (form.kind !== 'integer' && form.kind !== 'based-integer')) {
+    const form = DATA_NUMBERS.tryParse(text);
+    if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'BASED_INTEGER')) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid integer -- only integer and based-integer forms are accepted (§5.6)`,
         'an integer or based-integer form',
       );
     }
-    const value = toExactInteger(form);
+    const value = numberFormToBigInt(form);
     validate(value, text);
     return value;
   }

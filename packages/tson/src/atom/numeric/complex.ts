@@ -16,38 +16,18 @@
  * number, imaginary part zero.
  */
 
-import { TsonAtomParseError, TsonInternalError } from '../../core/errors.js';
-import { toExactDecimal, toExactInteger } from '../../base/numberNarrowing.js';
-import { tryParseComplex, tryParseNumber, type Sign } from '../../base/numberGrammar.js';
+import { TsonAtomParseError } from '../../core/errors.js';
+import { DATA_NUMBERS } from '../../base/dataNumbers.js';
+import {
+  complexFormToComplex,
+  numberFormToBigInt,
+  numberFormToDecimal,
+} from '../../number/index.js';
 import type { Complex, TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { writeDecimal } from './decimalMath.js';
+import { heldExactly, writeDecimal } from './decimalMath.js';
 
 const ZERO: TsonDecimal = { unscaled: 0n, exponent: 0 };
-
-function applySign(sign: Sign | undefined, magnitude: TsonDecimal): TsonDecimal {
-  return sign === 'minus'
-    ? { unscaled: -magnitude.unscaled, exponent: magnitude.exponent }
-    : magnitude;
-}
-
-/**
- * A `ComplexForm` magnitude substring is unsigned `integer`/`float` text -- re-parsed via
- * `tryParseNumber` rather than duplicating digit extraction, mirroring `ComplexParser.java`'s own
- * `reparseMagnitude`. The re-parse cannot fail: `numberScanner.ts`'s `magnitude()` production is a
- * strict subset of `number`'s own `integer`/`float` alternatives, so a string it accepted is
- * always one `tryParseNumber` accepts too -- a mismatch here is this module's own bug, not bad
- * input, hence {@link TsonInternalError} rather than a parse error.
- */
-function magnitudeToDecimal(magnitude: string): TsonDecimal {
-  const form = tryParseNumber(magnitude);
-  if (form === undefined || (form.kind !== 'integer' && form.kind !== 'float')) {
-    throw new TsonInternalError(`complex magnitude substring failed to re-parse: '${magnitude}'`);
-  }
-  return form.kind === 'integer'
-    ? { unscaled: toExactInteger(form), exponent: 0 }
-    : toExactDecimal(form);
-}
 
 /**
  * `[sign] magnitude sign magnitude i` -- the middle sign is always written explicitly (§7.6
@@ -68,21 +48,13 @@ function writeComplex(value: Complex): string {
 export function createComplexParser(typeRef: string): AtomType<Complex> {
   function read(token: AtomToken): Complex {
     const text = token.text;
-    const complexForm = tryParseComplex(text);
+    const complexForm = DATA_NUMBERS.tryParseComplex(text);
     if (complexForm !== undefined) {
-      const real =
-        complexForm.realMagnitude !== undefined
-          ? applySign(complexForm.realSign, magnitudeToDecimal(complexForm.realMagnitude))
-          : ZERO;
-      const imaginary = applySign(
-        complexForm.imaginarySign,
-        magnitudeToDecimal(complexForm.imaginaryMagnitude),
-      );
-      return { real, imaginary };
+      return heldExactly(typeRef, text, () => complexFormToComplex(complexForm));
     }
 
-    const form = tryParseNumber(text);
-    if (form === undefined || (form.kind !== 'integer' && form.kind !== 'float')) {
+    const form = DATA_NUMBERS.tryParse(text);
+    if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'FLOAT')) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid complex number -- only complex, integer, and float forms are accepted (§5.6)`,
@@ -90,9 +62,9 @@ export function createComplexParser(typeRef: string): AtomType<Complex> {
       );
     }
     const real =
-      form.kind === 'integer'
-        ? { unscaled: toExactInteger(form), exponent: 0 }
-        : toExactDecimal(form);
+      form.kind === 'INTEGER'
+        ? { unscaled: numberFormToBigInt(form), exponent: 0 }
+        : heldExactly(typeRef, text, () => numberFormToDecimal(form));
     return { real, imaginary: ZERO };
   }
 

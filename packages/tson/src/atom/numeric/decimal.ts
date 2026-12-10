@@ -10,8 +10,8 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { toExactDecimal, toExactInteger } from '../../base/numberNarrowing.js';
-import { tryParseNumber } from '../../base/numberGrammar.js';
+import { DATA_NUMBERS } from '../../base/dataNumbers.js';
+import { numberFormToBigInt, numberFormToDecimal } from '../../number/index.js';
 import type { DecimalType } from '../../schema/meta/atoms-numeric.js';
 import type { TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -20,6 +20,7 @@ import {
   decimalFractionDigits,
   decimalOf,
   decimalPrecision,
+  heldExactly,
   isDecimalMultiple,
   writeDecimal,
 } from './decimalMath.js';
@@ -37,8 +38,8 @@ export function createDecimalParser(
 ): AtomType<TsonDecimal> {
   function readExact(token: AtomToken): TsonDecimal {
     const text = token.text;
-    const form = tryParseNumber(text);
-    if (form === undefined || (form.kind !== 'integer' && form.kind !== 'float')) {
+    const form = DATA_NUMBERS.tryParse(text);
+    if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'FLOAT')) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid exact number -- only integer and float forms are accepted (§5.6); !number does not accept based-integer or the special values`,
@@ -46,9 +47,9 @@ export function createDecimalParser(
       );
     }
     const exact: TsonDecimal =
-      form.kind === 'integer'
-        ? { unscaled: toExactInteger(form), exponent: 0 }
-        : toExactDecimal(form);
+      form.kind === 'INTEGER'
+        ? { unscaled: numberFormToBigInt(form), exponent: 0 }
+        : heldExactly(typeRef, text, () => numberFormToDecimal(form));
     validate(exact, text);
     return exact;
   }
