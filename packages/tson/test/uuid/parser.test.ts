@@ -36,13 +36,13 @@ const UUIDS = [NIL, MAX, V1, V4, V6, V7, NCS, MICROSOFT, RESERVED, V15] as const
 
 const ALL_VARIANTS: readonly UuidVariant[] = [
   'NCS_COMPATIBLE',
-  'RFC_9562',
+  'IETF',
   'MICROSOFT_COMPATIBLE',
   'RESERVED_FUTURE',
 ];
 
 const ANY = uuidParser();
-const OF_THE_RFC = uuidParser({ variants: ['RFC_9562'] });
+const OF_THE_RFC = uuidParser({ variants: ['IETF'] });
 const TIME_BASED = uuidParser({ versions: [1, 6, 7] });
 const V7_ONLY = uuidParser({ versions: [7] });
 const MICROSOFT_ONLY = uuidParser({ variants: ['MICROSOFT_COMPATIBLE'] });
@@ -71,7 +71,7 @@ const VERDICTS: readonly (readonly [string, UuidParser, readonly Verdict[]])[] =
     ],
   ],
   [
-    'variants: [RFC_9562]',
+    'variants: [IETF]',
     OF_THE_RFC,
     [variant, variant, admitted, admitted, admitted, admitted, variant, variant, variant, admitted],
   ],
@@ -158,7 +158,7 @@ describe('uuidParser', () => {
   });
 
   it('the variant is judged before the version', () => {
-    const parser = uuidParser({ variants: ['RFC_9562', 'NCS_COMPATIBLE'], versions: [7] });
+    const parser = uuidParser({ variants: ['IETF', 'NCS_COMPATIBLE'], versions: [7] });
     expect([MICROSOFT, NCS, V4, V7].map((text) => parser.violation(parseUuid(text)))).toEqual([
       'VARIANT',
       'VARIANT',
@@ -198,7 +198,7 @@ describe('uuidParser', () => {
       uuidParser({ versions: [7, 1, 7] }).options,
     ]).toEqual([
       { variants: [], versions: [1, 6, 7] },
-      { variants: ['RFC_9562'], versions: [] },
+      { variants: ['IETF'], versions: [] },
       { variants: [], versions: [] },
       { variants: [], versions: [7, 1, 7] },
     ]);
@@ -215,12 +215,12 @@ describe('uuidParser', () => {
 
   it('the options are copied when the parser is made', () => {
     const versions = [4];
-    const variants: UuidVariant[] = ['RFC_9562'];
+    const variants: UuidVariant[] = ['IETF'];
     const parser = uuidParser({ variants, versions });
     versions.push(7);
     variants.pop();
     expect([parser.options, parser.isValid(V7), parser.isValid(V4)]).toEqual([
-      { variants: ['RFC_9562'], versions: [4] },
+      { variants: ['IETF'], versions: [4] },
       false,
       true,
     ]);
@@ -269,7 +269,7 @@ describe('uuidParser', () => {
       ),
     ).toEqual(
       new RangeError(
-        'versions is set and variants [NCS_COMPATIBLE, RESERVED_FUTURE] does not hold RFC_9562, ' +
+        'versions is set and variants [NCS_COMPATIBLE, RESERVED_FUTURE] does not hold IETF, ' +
           'the only variant in which a UUID has a version, so the parser would admit nothing',
       ),
     );
@@ -278,19 +278,15 @@ describe('uuidParser', () => {
   it.each<readonly [string, unknown, string]>([
     ['null options', null, 'options must be an object'],
     ['options that are text', 'versions', 'options must be an object'],
-    ['variants that are no array', { variants: 'RFC_9562' }, 'variants must be an array'],
+    ['variants that are no array', { variants: 'IETF' }, 'variants must be an array'],
     ['versions that are no array', { versions: 7 }, 'versions must be an array'],
-    ['a variant unknown', { variants: ['IETF'] }, 'variants must hold only variants of a UUID'],
+    ['a variant unknown', { variants: ['RFC_9562'] }, 'variants must hold only variants of a UUID'],
     [
       'a variant of the prototype',
       { variants: ['toString'] },
       'variants must hold only variants of a UUID',
     ],
-    [
-      'a null variant',
-      { variants: ['RFC_9562', null] },
-      'variants must hold only variants of a UUID',
-    ],
+    ['a null variant', { variants: ['IETF', null] }, 'variants must hold only variants of a UUID'],
     ['a version that is text', { versions: ['7'] }, 'versions must hold only numbers'],
     ['a version that is a bigint', { versions: [7n] }, 'versions must hold only numbers'],
     ['a null version', { versions: [4, null] }, 'versions must hold only numbers'],

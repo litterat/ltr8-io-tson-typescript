@@ -3,19 +3,18 @@ import { digitAt, type Uuid } from './uuid.js';
 /**
  * The family a UUID's layout belongs to, which the leading bits of its ninth octet say: the
  * first hexadecimal digit of the fourth group of its text. RFC 9562 defines the layouts of one
- * family, `RFC_9562`, and sets aside the others; every UUID belongs to exactly one of the four.
+ * family, `IETF`, and sets aside the others; every UUID belongs to exactly one of the four.
  *
  * - `NCS_COMPATIBLE`: the digit is `0` to `7`. The layout of the Network Computing System, which
  *   predates RFC 9562. The all-zero UUID is one.
- * - `RFC_9562`: the digit is `8`, `9`, `a` or `b`. The family whose layouts RFC 9562 defines,
+ * - `IETF`: the digit is `8`, `9`, `a` or `b`. The family whose layouts the IETF defines in RFC 9562,
  *   and the only one in which the version field is a version.
  * - `MICROSOFT_COMPATIBLE`: the digit is `c` or `d`. Kept apart for UUIDs that Microsoft
  *   Corporation made before RFC 9562.
  * - `RESERVED_FUTURE`: the digit is `e` or `f`. Kept for a family not yet defined. The all-one
  *   UUID is one.
  */
-export type UuidVariant =
-  'NCS_COMPATIBLE' | 'RFC_9562' | 'MICROSOFT_COMPATIBLE' | 'RESERVED_FUTURE';
+export type UuidVariant = 'NCS_COMPATIBLE' | 'IETF' | 'MICROSOFT_COMPATIBLE' | 'RESERVED_FUTURE';
 
 /**
  * The time a UUID carries, as the two counts the host's own instants are made from:
@@ -48,7 +47,7 @@ export function uuidVariant(uuid: Uuid): UuidVariant {
     return 'NCS_COMPATIBLE';
   }
   if (top < 0xc) {
-    return 'RFC_9562';
+    return 'IETF';
   }
   if (top < 0xe) {
     return 'MICROSOFT_COMPATIBLE';
@@ -57,7 +56,7 @@ export function uuidVariant(uuid: Uuid): UuidVariant {
 }
 
 /**
- * The version, which says how the UUID was made, answered only where the variant is `RFC_9562`
+ * The version, which says how the UUID was made, answered only where the variant is `IETF`
  * and `undefined` in every other, the all-zero and the all-one UUIDs among them: there the same
  * 4 bits are part of a layout RFC 9562 does not define, and are no version.
  *
@@ -67,17 +66,17 @@ export function uuidVariant(uuid: Uuid): UuidVariant {
  * security, and 0 and 9 to 15 are answered though RFC 9562 gives them no meaning.
  */
 export function uuidVersion(uuid: Uuid): number | undefined {
-  return uuidVariant(uuid) === 'RFC_9562' ? versionField(uuid) : undefined;
+  return uuidVariant(uuid) === 'IETF' ? versionField(uuid) : undefined;
 }
 
-/** The four bits a version is held in, whatever the variant: a version only in `RFC_9562`. */
+/** The four bits a version is held in, whatever the variant: a version only in `IETF`. */
 export function versionField(uuid: Uuid): number {
   return digitAt(uuid, VERSION);
 }
 
 /**
  * The timestamp field exactly as RFC 9562 lays it out, present only where the variant is
- * `RFC_9562` and the version is 1, 6 or 7. Its unit depends on that version, which
+ * `IETF` and the version is 1, 6 or 7. Its unit depends on that version, which
  * {@link uuidVersion} says:
  *
  * - Versions 1 and 6: a count of 100-nanosecond intervals since 1582-10-15T00:00:00Z, the start

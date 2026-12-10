@@ -41,7 +41,7 @@ describe('the examples and test vectors of RFC 9562', () => {
   });
 
   it.each(VECTORS)("%s is of the RFC's own variant", (text) => {
-    expect(uuidVariant(parseUuid(text))).toBe('RFC_9562');
+    expect(uuidVariant(parseUuid(text))).toBe('IETF');
   });
 
   it.each(VECTORS)('%s is answered in lower case', (text) => {
@@ -123,7 +123,7 @@ describe('the examples and test vectors of RFC 9562', () => {
     '00000000-0000-4000-B000-000000000000',
   ])("the example %s of section 4.2 is version 4 of the RFC's variant", (text) => {
     const uuid = parseUuid(text);
-    expect(`${String(uuidVersion(uuid))} ${uuidVariant(uuid)}`).toBe('4 RFC_9562');
+    expect(`${String(uuidVersion(uuid))} ${uuidVariant(uuid)}`).toBe('4 IETF');
   });
 
   it('the octets of the section 4 example are the unsigned integer the RFC gives', () => {

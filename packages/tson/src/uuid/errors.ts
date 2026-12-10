@@ -21,8 +21,8 @@ const QUOTED = 40;
  * The option of a parser that refused a UUID, in the order a parser judges them:
  *
  * - `VARIANT`: the UUID's variant is not one `variants` admits, or `versions` is set and the
- *   variant is not `RFC_9562`, the only one in which a UUID has a version.
- * - `VERSION`: the UUID is of the variant `RFC_9562`, and its version is not one `versions`
+ *   variant is not `IETF`, the only one in which a UUID has a version.
+ * - `VERSION`: the UUID is of the variant `IETF`, and its version is not one `versions`
  *   admits.
  */
 export type UuidConstraint = 'VARIANT' | 'VERSION';
@@ -42,9 +42,10 @@ export class UuidSyntaxError extends SyntaxError {
   readonly reason: UuidSyntaxReason;
 
   /**
-   * The index, from 0, of the character refused, or -1 where the {@link reason} is `LENGTH`.
-   * Every character before it is ASCII, so the index is the same counted in UTF-16 units, in code
-   * points or in UTF-8 octets.
+   * The index, from 0, of the character refused. Where the {@link reason} is `LENGTH` it is of
+   * the 37th character where there are more than 36, and the end of the text where there are
+   * fewer. Every character before it is ASCII, so the index is the same counted in UTF-16 units,
+   * in code points or in UTF-8 octets.
    */
   readonly index: number;
 

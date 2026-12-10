@@ -42,14 +42,14 @@ function refusal(text: string): string {
 
 const refusals: readonly (readonly [string, UuidSyntaxReason, number])[] = [
   // Length, judged once every character there is up to the 36th is as the form requires.
-  ['', 'LENGTH', -1],
-  ['f81d4fae', 'LENGTH', -1],
-  ['f81d4fae-7dec-11d0-a765-00a0c91e6bf', 'LENGTH', -1],
-  [`${VALID}0`, 'LENGTH', -1],
-  [`${VALID}-`, 'LENGTH', -1],
-  [`${VALID} `, 'LENGTH', -1],
-  [`${VALID}\n`, 'LENGTH', -1],
-  ['f81d4fae-', 'LENGTH', -1],
+  ['', 'LENGTH', 0],
+  ['f81d4fae', 'LENGTH', 8],
+  ['f81d4fae-7dec-11d0-a765-00a0c91e6bf', 'LENGTH', 35],
+  [`${VALID}0`, 'LENGTH', 36],
+  [`${VALID}-`, 'LENGTH', 36],
+  [`${VALID} `, 'LENGTH', 36],
+  [`${VALID}\n`, 'LENGTH', 36],
+  ['f81d4fae-', 'LENGTH', 9],
   // A hyphen missing or elsewhere.
   ['f81d4fae7dec-11d0-a765-00a0c91e6bf6', 'SEPARATOR', 8],
   ['f81d4fae-7dec11d0-a765-00a0c91e6bf6', 'SEPARATOR', 13],
@@ -63,7 +63,7 @@ const refusals: readonly (readonly [string, UuidSyntaxReason, number])[] = [
   ['f81d4fa-7dec-11d0-a765-00a0c91e6bf6', 'DIGIT', 7],
   ['f81d4faee-7dec-11d0-a765-00a0c91e6bf6', 'SEPARATOR', 8],
   ['f81d4fae-7de-11d0-a765-00a0c91e6bf6', 'DIGIT', 12],
-  ['f81d4fae-7dec-11d0-a765-00a0c91e6bf66', 'LENGTH', -1],
+  ['f81d4fae-7dec-11d0-a765-00a0c91e6bf66', 'LENGTH', 36],
   ['f81d4fae-7dec-11d0-a765-00a0c91e6b-f6', 'DIGIT', 34],
   // Forms other software writes.
   [`{${VALID}}`, 'DIGIT', 0],

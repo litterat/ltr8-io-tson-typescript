@@ -10,46 +10,47 @@ answers, and they do not agree:
   lists by how much: #1261, #1265, #1268, #1272, #1287, #1294) and is the newest statement of the
   questions.
 
-This port follows the hub for every name and answer the hub states, adds what tson-java's copy
-asks beyond it, and records each disagreement below.
+The owner's ruling is that tson-java's copy is followed, for the name of the variant and for all
+of the library. So this port answers as that copy does wherever it and the hub disagree, and
+each place the hub and `ltr8-uuid-java` still say otherwise is recorded below.
 
 ## The questions, and their names
 
 A row marked **new** is a question the hub's `docs/surface.md` does not list yet. The Java names
 are those of tson-java's copy.
 
-| Question                                   | Java (tson-java's copy)                                             | TypeScript, here                                                                 |               |
-| ------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------- |
-| A UUID                                     | `java.util.UUID`                                                    | `Uuid`, its lower-case text under a branded type                                 |               |
-| A UUID from its text                       | `Uuids.parse(text)`                                                 | `parseUuid(text)`                                                                |               |
-| The same, or nothing                       | `Uuids.tryParse(text)` → `Optional<UUID>`                           | `tryParseUuid(text)` → `Uuid` or `undefined`                                     | new           |
-| Whether text is a UUID's                   | `Uuids.isValid(text)`                                               | `isValidUuid(text)`                                                              | new           |
-| Its text, in lower case                    | `uuid.toString()`                                                   | the value itself                                                                 |               |
-| Its 16 octets, and a UUID from them        | `Uuids.toBytes(uuid)`, `Uuids.ofBytes(octets)`                      | `uuidToBytes(uuid)`, `uuidFromBytes(octets)`                                     |               |
-| The all-zero and the all-one UUIDs         | `Uuids.NIL`, `Uuids.MAX`                                            | `NIL_UUID`, `MAX_UUID`                                                           |               |
-| Order by the octets as unsigned numbers    | `Uuids.OCTET_ORDER`                                                 | `compareUuids(a, b)`                                                             |               |
-| Equality                                   | `equals`, `hashCode`                                                | `===`                                                                            |               |
-| The variant                                | `Uuids.variant(uuid)` → `UuidVariant`                               | `uuidVariant(uuid)` → one of four strings                                        |               |
-| The four variants                          | `NCS_COMPATIBLE`, `IETF`, `MICROSOFT_COMPATIBLE`, `RESERVED_FUTURE` | `NCS_COMPATIBLE`, `RFC_9562`, `MICROSOFT_COMPATIBLE`, `RESERVED_FUTURE`          | differs       |
-| The version, in the RFC's variant alone    | `Uuids.version(uuid)` → `OptionalInt`                               | `uuidVersion(uuid)` → `number` or `undefined`                                    |               |
-| The timestamp field as the RFC lays it out | `Uuids.timestampField(uuid)` → `OptionalLong`                       | `uuidTimestampField(uuid)` → `bigint` or `undefined`                             | new           |
-| The time, in milliseconds from 1970        | `Uuids.unixMillis(uuid)` → `OptionalLong`                           | `uuidEpochMilliseconds(uuid)` → `number` or `undefined`                          | new           |
-| The time, exactly                          | `Uuids.timestampInstant(uuid)` → `Optional<Instant>`                | `uuidTimestamp(uuid)` → `{ epochMilliseconds, epochNanoseconds }` or `undefined` | differs       |
-| A parser of some variants or versions      | `Uuids.parser().variants(..).versions(..).build()` → `UuidParser`   | `uuidParser({ variants, versions })` → `UuidParser`, a frozen object             | new           |
-| The parser of every UUID                   | `UuidParser.ANY`                                                    | `uuidParser()`                                                                   | new           |
-| Its reads                                  | `parser.parse`, `tryParse`, `isValid`                               | `parser.parse`, `tryParse`, `isValid`                                            | new           |
-| The first option a UUID breaks             | `parser.violation(uuid)` → `Optional<Constraint>`                   | `parser.violation(uuid)` → `'VARIANT'`, `'VERSION'` or `undefined`               | new           |
-| Its options                                | `parser.variants()`, `parser.versions()`                            | `parser.options` → `{ variants, versions }`, frozen                              | new           |
-| Options judged without a parser            | `builder.validate(refusal)`, a call for each violation              | `uuidOptionViolations(options)` → a list                                         | new           |
-| A violation of the options                 | `(option, violation, other, value)`                                 | `{ option, violation, value }` or `{ option, violation, other }`                 | new           |
-| The options and what is wrong              | `VARIANTS`, `VERSIONS`; `OUT_OF_RANGE`, `CONFLICT`                  | the same, as strings                                                             | new           |
-| Text that is no UUID is refused            | `UuidSyntaxException`                                               | `UuidSyntaxError`, a `SyntaxError`                                               |               |
-| Why, and where                             | `reason()`, `index()`                                               | `error.reason`, `error.index`                                                    | index differs |
-| A UUID the options refuse                  | `UuidConstraintException`                                           | `UuidConstraintError`, a `RangeError`                                            | new           |
-| Which option, and the UUID                 | `constraint()`, `uuid()`                                            | `error.constraint`, `error.uuid`                                                 | new           |
-| Options no parser has                      | `IllegalArgumentException` from `build()`                           | `RangeError` from `uuidParser`                                                   | new           |
-| Octets that are not 16                     | `IllegalArgumentException`                                          | `RangeError`                                                                     |               |
-| An argument of the wrong type              | `NullPointerException` for null                                     | `TypeError`                                                                      |               |
+| Question                                   | Java (tson-java's copy)                                             | TypeScript, here                                                                 |         |
+| ------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------- |
+| A UUID                                     | `java.util.UUID`                                                    | `Uuid`, its lower-case text under a branded type                                 |         |
+| A UUID from its text                       | `Uuids.parse(text)`                                                 | `parseUuid(text)`                                                                |         |
+| The same, or nothing                       | `Uuids.tryParse(text)` → `Optional<UUID>`                           | `tryParseUuid(text)` → `Uuid` or `undefined`                                     | new     |
+| Whether text is a UUID's                   | `Uuids.isValid(text)`                                               | `isValidUuid(text)`                                                              | new     |
+| Its text, in lower case                    | `uuid.toString()`                                                   | the value itself                                                                 |         |
+| Its 16 octets, and a UUID from them        | `Uuids.toBytes(uuid)`, `Uuids.ofBytes(octets)`                      | `uuidToBytes(uuid)`, `uuidFromBytes(octets)`                                     |         |
+| The all-zero and the all-one UUIDs         | `Uuids.NIL`, `Uuids.MAX`                                            | `NIL_UUID`, `MAX_UUID`                                                           |         |
+| Order by the octets as unsigned numbers    | `Uuids.OCTET_ORDER`                                                 | `compareUuids(a, b)`                                                             |         |
+| Equality                                   | `equals`, `hashCode`                                                | `===`                                                                            |         |
+| The variant                                | `Uuids.variant(uuid)` → `UuidVariant`                               | `uuidVariant(uuid)` → one of four strings                                        |         |
+| The four variants                          | `NCS_COMPATIBLE`, `IETF`, `MICROSOFT_COMPATIBLE`, `RESERVED_FUTURE` | `NCS_COMPATIBLE`, `IETF`, `MICROSOFT_COMPATIBLE`, `RESERVED_FUTURE`              |         |
+| The version, in the RFC's variant alone    | `Uuids.version(uuid)` → `OptionalInt`                               | `uuidVersion(uuid)` → `number` or `undefined`                                    |         |
+| The timestamp field as the RFC lays it out | `Uuids.timestampField(uuid)` → `OptionalLong`                       | `uuidTimestampField(uuid)` → `bigint` or `undefined`                             | new     |
+| The time, in milliseconds from 1970        | `Uuids.unixMillis(uuid)` → `OptionalLong`                           | `uuidEpochMilliseconds(uuid)` → `number` or `undefined`                          | new     |
+| The time, exactly                          | `Uuids.timestampInstant(uuid)` → `Optional<Instant>`                | `uuidTimestamp(uuid)` → `{ epochMilliseconds, epochNanoseconds }` or `undefined` | differs |
+| A parser of some variants or versions      | `Uuids.parser().variants(..).versions(..).build()` → `UuidParser`   | `uuidParser({ variants, versions })` → `UuidParser`, a frozen object             | new     |
+| The parser of every UUID                   | `UuidParser.ANY`                                                    | `uuidParser()`                                                                   | new     |
+| Its reads                                  | `parser.parse`, `tryParse`, `isValid`                               | `parser.parse`, `tryParse`, `isValid`                                            | new     |
+| The first option a UUID breaks             | `parser.violation(uuid)` → `Optional<Constraint>`                   | `parser.violation(uuid)` → `'VARIANT'`, `'VERSION'` or `undefined`               | new     |
+| Its options                                | `parser.variants()`, `parser.versions()`                            | `parser.options` → `{ variants, versions }`, frozen                              | new     |
+| Options judged without a parser            | `builder.validate(refusal)`, a call for each violation              | `uuidOptionViolations(options)` → a list                                         | new     |
+| A violation of the options                 | `(option, violation, other, value)`                                 | `{ option, violation, value }` or `{ option, violation, other }`                 | new     |
+| The options and what is wrong              | `VARIANTS`, `VERSIONS`; `OUT_OF_RANGE`, `CONFLICT`                  | the same, as strings                                                             | new     |
+| Text that is no UUID is refused            | `UuidSyntaxException`                                               | `UuidSyntaxError`, a `SyntaxError`                                               |         |
+| Why, and where                             | `reason()`, `index()`                                               | `error.reason`, `error.index`                                                    |         |
+| A UUID the options refuse                  | `UuidConstraintException`                                           | `UuidConstraintError`, a `RangeError`                                            | new     |
+| Which option, and the UUID                 | `constraint()`, `uuid()`                                            | `error.constraint`, `error.uuid`                                                 | new     |
+| Options no parser has                      | `IllegalArgumentException` from `build()`                           | `RangeError` from `uuidParser`                                                   | new     |
+| Octets that are not 16                     | `IllegalArgumentException`                                          | `RangeError`                                                                     |         |
+| An argument of the wrong type              | `NullPointerException` for null                                     | `TypeError`                                                                      |         |
 
 ## What is not done
 
@@ -68,53 +69,50 @@ are those of tson-java's copy.
 - **No test holds every form to one scan** as the Java's `ExactFormOracleTest` does: there is
   one scan here and no faster reading beside it to hold to it.
 
-## The variant RFC 9562 defines is named `RFC_9562` at the hub and `IETF` in tson-java's copy: which is it?
+## The variant RFC 9562 defines is named `IETF`
 
-- **Java:** `UuidVariant.IETF` in tson-java's copy (renamed from `RFC_9562`, #1265), and
-  `UuidVariant.RFC_9562` in `ltr8-uuid-java`. The hub's `docs/surface.md` lists `RFC_9562` for
-  both languages. tson-java's `SPEC-FEEDBACK.md` #6 gives the reason for `IETF`: "named for the
-  body that defines it and not `rfc9562`, so that the name outlives the RFC's number."
-- **Here:** `'RFC_9562'`: in `UuidVariant`, in what `uuidVariant` answers, in
+- **Java:** `UuidVariant.IETF` in tson-java's copy, "named for the body that defines it and not
+  `rfc9562`, so that the name outlives the RFC's number" (`SPEC-FEEDBACK.md` #6).
+  `ltr8-uuid-java` has `UuidVariant.RFC_9562`, and the hub's `docs/surface.md` lists `RFC_9562`
+  for both languages.
+- **Here:** `'IETF'`: in `UuidVariant`, in what `uuidVariant` answers, in
   `UuidParserOptions.variants`, and in the message of the conflicting-options `RangeError`
-  ("does not hold RFC_9562").
-- **Why:** the hub states the name, and a name the hub states is followed. RFC 9562 itself names
-  the variant neither way: Table 1 of section 4.1 calls it "The variant specified in this
-  document."
-- **Needs:** the hub's ruling on the name. A rename here is the type, one message and the tests
-  that name it; in TSON nothing names the variant.
+  ("does not hold IETF"). `'RFC_9562'` is no variant, and a parser given it is a `TypeError`.
+- **Why:** the owner's ruling: tson-java's name, here and in all of `ltr8-uuid`.
+- **Needs:** the hub's `docs/surface.md`, `ltr8-uuid-java` and `ltr8-uuid-typescript` to say
+  `IETF`. None is changed by this work.
 
-## A refusal for the length states index `-1` at the hub and a position in tson-java's copy: which is it?
+## A refusal for the length states a position
 
-- **Java:** tson-java's copy (#1294) states "the index of the 37th character where there are
-  more, and the end of the text where there are fewer" (`UuidSyntaxException.Reason.LENGTH`,
+- **Java:** tson-java's copy states "the index of the 37th character where there are more, and
+  the end of the text where there are fewer" (`UuidSyntaxException.Reason.LENGTH`,
   `UuidParser.scan`): `""` is `LENGTH 0`, `"f81d4fae"` is `LENGTH 8`, a valid text and one more
   character is `LENGTH 36`. `ltr8-uuid-java` states `-1`, and the hub's `docs/answers.md` says a
   port "refuses for the length, with the index `-1`".
-- **Here:** `-1` (`UuidSyntaxError.index`, `parser.ts` `faultIndex`).
-- **Why:** the hub states the answer. tson-java's index is also the same in every unit, since
-  every character before it is ASCII: for a whole string it is `Math.min(text.length, 36)`, so
-  the change here is one line and the nine `LENGTH` rows of `parse.test.ts`. TSON does not read
-  the index of a `LENGTH` refusal (`atom/network/uuid.ts` says "it is not 36 characters long").
-- **Needs:** the hub's ruling, since `reason` and `index` are the contract across ports.
+- **Here:** the position, as tson-java's copy: `Math.min(text.length, 36)` (`parser.ts`
+  `faultIndex`, the `LENGTH` rows of `parse.test.ts`). It is the same in every unit, since every
+  character before it is ASCII. TSON does not read the index of a `LENGTH` refusal
+  (`atom/network/uuid.ts` says "it is not 36 characters long").
+- **Why:** the owner's ruling that tson-java's copy is followed for all of the library.
+- **Needs:** the hub's `docs/answers.md`, `ltr8-uuid-java` and `ltr8-uuid-typescript` to state
+  the position. None is changed by this work.
 
-## The time is one question at the hub and three in tson-java's copy: are these the names?
+## The time is three questions, as in tson-java's copy: are these the TypeScript names?
 
-- **Java:** tson-java's copy (#1272) has `Uuids.timestampField` (the field as the RFC lays it
-  out, in its own unit), `Uuids.unixMillis` (milliseconds from 1970) and `Uuids.timestampInstant`
-  (an `Instant`), and has no `Uuids.timestamp`. `ltr8-uuid-java` and the hub's `docs/surface.md`
+- **Java:** tson-java's copy has `Uuids.timestampField` (the field as the RFC lays it out, in
+  its own unit), `Uuids.unixMillis` (milliseconds from 1970) and `Uuids.timestampInstant` (an
+  `Instant`), and has no `Uuids.timestamp`. `ltr8-uuid-java` and the hub's `docs/surface.md`
   have `Uuids.timestamp(uuid)` → `Optional<Instant>` alone.
-- **Here:** `uuidTimestamp(uuid)` is kept, with the hub's name and answer, and is the
-  counterpart of `timestampInstant`. Two are added: `uuidTimestampField(uuid)`, a `bigint`
-  because 60 bits are more than a `number` holds exactly, and `uuidEpochMilliseconds(uuid)`, a
-  `number`, which is always `uuidTimestamp(uuid)?.epochMilliseconds`
-  (`timestamp.test.ts` holds the two equal over 3,016 UUIDs).
-- **Why:** the hub's name is followed for what the hub states. `uuidEpochMilliseconds` is named
-  for the property it equals and for `Temporal`'s own word, not `uuidUnixMillis`: it is what
-  `new Date` takes, and a caller sorting version 7 UUIDs by time wants the number without a
-  `bigint` and an object made for it.
-- **Needs:** whether `uuidTimestamp` keeps its name once the Java's is `timestampInstant`;
-  whether `uuidEpochMilliseconds` stays, being a second way to an answer `uuidTimestamp` gives;
-  and its name.
+- **Here:** the same three questions and answers: `uuidTimestampField(uuid)`, a `bigint`
+  because 60 bits are more than a `number` holds exactly; `uuidEpochMilliseconds(uuid)`, a
+  `number`; and `uuidTimestamp(uuid)`, the counterpart of `timestampInstant`
+  (`timestamp.test.ts` holds the last two equal over 3,016 UUIDs).
+- **Why:** the questions are tson-java's; the names are this host's. There is no `Instant` here
+  to name `uuidTimestamp` for: its value is a `UuidTimestamp`, the two counts a `Date` and a
+  `Temporal.Instant` are made from. `uuidEpochMilliseconds` is named for the property it equals
+  and for `Temporal`'s own word, not `uuidUnixMillis`.
+- **Needs:** the owner's word on the two names, if they are to follow the Java's letter
+  (`uuidTimestampInstant`, `uuidUnixMillis`).
 
 ## Would `Temporal` change what the time is?
 

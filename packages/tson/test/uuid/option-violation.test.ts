@@ -60,7 +60,7 @@ const OPTION_SETS: readonly OptionSet[] = [
     ],
   ],
   ['versions alone, one outside the field twice', [], [99, 99], [range(99), range(99)]],
-  ['both, with the RFC', ['NCS_COMPATIBLE', 'RFC_9562'], [7], []],
+  ['both, with the RFC', ['NCS_COMPATIBLE', 'IETF'], [7], []],
   ['both, without the RFC', ['NCS_COMPATIBLE', 'RESERVED_FUTURE'], [4], [CONFLICT]],
   [
     'both, without the RFC and outside the field',
@@ -76,7 +76,7 @@ function wording(first: UuidOptionViolation, variants: readonly UuidVariant[]): 
       return `versions holds ${String(first.value)}, outside 0-15, the versions a UUID can have`;
     case 'CONFLICT':
       return (
-        `versions is set and variants [${variants.join(', ')}] does not hold RFC_9562, the only ` +
+        `versions is set and variants [${variants.join(', ')}] does not hold IETF, the only ` +
         'variant in which a UUID has a version, so the parser would admit nothing'
       );
   }
@@ -130,8 +130,8 @@ describe('uuidOptionViolations', () => {
 
   it.each<readonly [string, unknown, string]>([
     ['null options', null, 'options must be an object'],
-    ['variants that are no array', { variants: 'RFC_9562' }, 'variants must be an array'],
-    ['a variant unknown', { variants: ['IETF'] }, 'variants must hold only variants of a UUID'],
+    ['variants that are no array', { variants: 'IETF' }, 'variants must be an array'],
+    ['a variant unknown', { variants: ['RFC_9562'] }, 'variants must hold only variants of a UUID'],
     ['versions that are no array', { versions: 7 }, 'versions must be an array'],
     ['a version that is text', { versions: ['7'] }, 'versions must hold only numbers'],
   ])('%s are a TypeError and no violation', (_name, options, message) => {

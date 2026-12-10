@@ -16,7 +16,7 @@ export interface UuidParserOptions {
   readonly variants?: readonly UuidVariant[];
   /**
    * The versions admitted, each a whole number from 0 to 15. Unset, every version is admitted.
-   * Set, only the variant `RFC_9562` is admitted, the only one in which a UUID has a version,
+   * Set, only the variant `IETF` is admitted, the only one in which a UUID has a version,
    * whatever else `variants` holds.
    */
   readonly versions?: readonly number[];
@@ -31,7 +31,7 @@ export type UuidOption = 'VARIANTS' | 'VERSIONS';
  * - `OUT_OF_RANGE`: `value`, which the option holds, is not one a UUID can have: a version that
  *   is not a whole number from 0 to 15.
  * - `CONFLICT`: the option and the `other` admit no UUID between them: `versions` is set while
- *   `variants` is set without `RFC_9562`, the only variant in which a UUID has a version.
+ *   `variants` is set without `IETF`, the only variant in which a UUID has a version.
  */
 export type UuidOptionViolation =
   | { readonly option: UuidOption; readonly violation: 'OUT_OF_RANGE'; readonly value: number }
@@ -71,7 +71,7 @@ const VERSIONS = 16;
 /** Each variant once: the type refuses a table that lacks one or names another. */
 const VARIANTS: Readonly<Record<UuidVariant, true>> = {
   NCS_COMPATIBLE: true,
-  RFC_9562: true,
+  IETF: true,
   MICROSOFT_COMPATIBLE: true,
   RESERVED_FUTURE: true,
 };
@@ -93,7 +93,7 @@ export function parseUuid(text: string): Uuid {
   }
   const index = faultIndex(text);
   if (index !== undefined) {
-    throw new UuidSyntaxError(reasonAt(index), index, text);
+    throw new UuidSyntaxError(reasonAt(index, text), index, text);
   }
   return minted(text.toLowerCase());
 }
@@ -112,8 +112,9 @@ export function isValidUuid(text: string): boolean {
 }
 
 /**
- * The index a refusal of `text` states: of the first character out of place, -1 where only the
- * length is wrong, and `undefined` where the text is a UUID's.
+ * The index a refusal of `text` states, and `undefined` where the text is a UUID's: of the
+ * first character out of place, and, where only the length is wrong, of the 37th character
+ * where there are more and the end of the text where there are fewer.
  */
 function faultIndex(text: string): number | undefined {
   const end = Math.min(text.length, LENGTH);
@@ -125,11 +126,12 @@ function faultIndex(text: string): number | undefined {
       return i;
     }
   }
-  return text.length === LENGTH ? undefined : -1;
+  return text.length === LENGTH ? undefined : end;
 }
 
-function reasonAt(index: number): UuidSyntaxReason {
-  if (index < 0) {
+/** The reason for a refusal at `index`: a character within the first 36 is judged before the length. */
+function reasonAt(index: number, text: string): UuidSyntaxReason {
+  if (index === Math.min(text.length, LENGTH)) {
     return 'LENGTH';
   }
   return isSeparatorPlace(index) ? 'SEPARATOR' : 'DIGIT';
@@ -151,7 +153,7 @@ function isHexDigit(unit: number): boolean {
 /**
  * Judges options without making a parser: every violation, in this order. First each value of
  * `versions` that is not a whole number from 0 to 15, in the order given, as `OUT_OF_RANGE` with
- * that value. Then `versions` set while `variants` is set without `RFC_9562`, as `CONFLICT` with
+ * that value. Then `versions` set while `variants` is set without `IETF`, as `CONFLICT` with
  * `VARIANTS`. Options a parser can be made with answer an empty list. The list and each
  * violation are frozen.
  *
@@ -171,7 +173,7 @@ export function uuidOptionViolations(
  * {@link tryParseUuid} and {@link isValidUuid} do.
  *
  * A UUID is judged in the order `UuidConstraint` lists. Its variant must be one of `variants`
- * where that is set, and, where `versions` is set, must be `RFC_9562`; then its version must be
+ * where that is set, and, where `versions` is set, must be `IETF`; then its version must be
  * one of `versions`. So `versions` refuses a UUID of any other variant whether or not `variants`
  * is set, the all-zero and the all-one UUIDs among them.
  *
@@ -257,7 +259,7 @@ function violationsOf(
       violations.push(Object.freeze({ option: 'VERSIONS', violation: 'OUT_OF_RANGE', value }));
     }
   }
-  if (versions.length > 0 && variants.length > 0 && !variants.includes('RFC_9562')) {
+  if (versions.length > 0 && variants.length > 0 && !variants.includes('IETF')) {
     violations.push(
       Object.freeze({ option: 'VERSIONS', violation: 'CONFLICT', other: 'VARIANTS' }),
     );
@@ -272,7 +274,7 @@ function wording(violation: UuidOptionViolation, variants: readonly UuidVariant[
       return `versions holds ${String(violation.value)}, outside 0-15, the versions a UUID can have`;
     case 'CONFLICT':
       return (
-        `versions is set and variants [${variants.join(', ')}] does not hold RFC_9562, the only ` +
+        `versions is set and variants [${variants.join(', ')}] does not hold IETF, the only ` +
         'variant in which a UUID has a version, so the parser would admit nothing'
       );
   }

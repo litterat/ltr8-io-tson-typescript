@@ -29,5 +29,6 @@ Each library answers these the same way, and each file states its own case.
 - **A newer host type would change a value.** `Temporal` for the dates, times and the time a
   UUID carries; `Uint8Array.fromBase64` and its kin for octets. Neither is on the oldest runtime
   admitted.
-- **The reference names a variant, a reason or an index one way in its own repository and
-  another in `ltr8-io-tson-java`'s copy** (`uuid.md`): where a hub exists, it rules.
+- **Where a library's own repository and `ltr8-io-tson-java`'s copy of it disagree, the copy is
+  followed.** For the UUIDs that is the owner's ruling (`uuid.md`): the variant is `IETF` and a
+  refusal for the length states a position, where the hub and `ltr8-uuid-java` say otherwise.
