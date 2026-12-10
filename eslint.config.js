@@ -77,6 +77,12 @@ export default defineConfig(
         {
           zones: [
             {
+              target: './packages/tson/src/uuid/**',
+              from: './packages/tson/src/!(uuid)/**',
+              message:
+                'uuid/ holds RFC 9562: a UUID read, written and inspected; it must import nothing outside itself.',
+            },
+            {
               target: './packages/tson/src/net/**',
               from: './packages/tson/src/!(net)/**',
               message:
@@ -134,9 +140,10 @@ export default defineConfig(
   },
   {
     // One module names the I-Regexp library and what TSON calls its parts, and is what
-    // `./regex` publishes.
+    // `./regex` publishes. The UUID code is a library with a surface of its own, `uuid/index.ts`,
+    // and nothing outside it reaches a file behind that.
     files: ['packages/tson/src/**'],
-    ignores: ['packages/tson/src/pattern/**'],
+    ignores: ['packages/tson/src/pattern/**', 'packages/tson/src/uuid/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -146,6 +153,31 @@ export default defineConfig(
               name: '@ltr8/iregex',
               message:
                 'Only pattern/ may import @ltr8/iregex: it is the one door to the library, and what ./regex publishes.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/uuid/*', '!**/uuid/index.js'],
+              message:
+                'Import the UUID code through uuid/index.js: it is the surface of a library, and the files behind it are its own.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // A library depends on nothing, another library included.
+    files: ['packages/tson/src/uuid/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@ltr8/*'],
+              message:
+                'uuid/ is a library with no dependency: it imports nothing but its own files.',
             },
           ],
         },
