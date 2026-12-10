@@ -1,13 +1,15 @@
 /**
- * RFC 3492's Punycode with IDNA's parameters (§5): the bootstring encoding an A-label carries its
- * U-label in. Pure arithmetic over code points, with no table. Neither direction applies IDNA's
- * rules -- `xn--`, validity, case -- which are `hostName.ts`'s. Basic code points are copied as
- * given, so a caller folds case before decoding.
+ * RFC 3492's Punycode with IDNA's parameters (section 5): the bootstring encoding an A-label
+ * carries its U-label in. Pure arithmetic over code points, with no table. Neither direction
+ * applies IDNA's rules -- `xn--`, validity, case -- which are a host name's. Basic code points
+ * are copied as given, so a caller folds case before decoding.
  *
- * Both directions return `undefined` rather than throwing where the arithmetic overflows (RFC
- * 3492 §6.4) or the input is not Punycode. The arithmetic is held to the 31-bit bound the
- * reference implementation's `int` arithmetic gives it, so the same labels overflow at both.
+ * Both directions answer `undefined` and throw nothing where the arithmetic overflows (RFC 3492
+ * section 6.4) or the input is not Punycode. The arithmetic is held to 31 bits, the integer a port
+ * with a signed 32-bit `int` computes in, so that the same labels overflow in every port.
  */
+
+import { requireString } from './quote.js';
 
 const BASE = 36;
 const T_MIN = 1;
@@ -47,8 +49,20 @@ function threshold(k: number, bias: number): number {
   return Math.min(k - bias, T_MAX);
 }
 
-/** `text`'s Punycode, or `undefined` where the arithmetic overflows (RFC 3492 §6.4). */
-export function punycodeEncode(text: string): string | undefined {
+/**
+ * `text`'s Punycode (RFC 3492, with section 5's parameters), or `undefined` where the arithmetic
+ * overflows (section 6.4): given a U-label, the part of its A-label after the `xn--` prefix,
+ * which the caller adds. Basic code points are copied as given, in whatever case, and `text` is
+ * encoded whole, so an `xn--` in it is encoded as four more basic code points.
+ *
+ * Text all ASCII encodes to itself and the delimiter, `abc` to `abc-`, as RFC 3492 section 6.3
+ * has it. That is no A-label's rest: an A-label is the form of a U-label, which holds a character
+ * beyond ASCII (RFC 5890 section 2.3.2.1), so a caller encodes only a label that does.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function encodePunycode(text: string): string | undefined {
+  requireString(text);
   const input = Array.from(text, (c) => c.codePointAt(0) ?? 0);
   let output = '';
   for (const codePoint of input) {
@@ -96,9 +110,15 @@ export function punycodeEncode(text: string): string | undefined {
 /**
  * The text `encoded` decodes to, or `undefined` where it is not Punycode: a non-basic code point
  * before the last delimiter, a character that is not a digit after it, a truncated integer, or
- * overflow.
+ * overflow. `encoded` is the part of an A-label after its `xn--` prefix, and the answer the
+ * U-label. Given the whole A-label it decodes the prefix as basic code points like any other, so
+ * `xn--bcher-kva` answers `xn--b`, U+00CA, `cher`: defined, and another text. Text with no
+ * delimiter is read as digits alone, so `abc` decodes to U+0082 U+0081 U+0080.
+ *
+ * @throws TypeError if `encoded` is not a string
  */
-export function punycodeDecode(encoded: string): string | undefined {
+export function decodePunycode(encoded: string): string | undefined {
+  requireString(encoded, 'encoded');
   const delimiter = encoded.lastIndexOf('-');
   const result: number[] = [];
   for (let i = 0; i < Math.max(delimiter, 0); i++) {

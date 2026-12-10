@@ -3,12 +3,12 @@
  *
  * GENERATED FILE — do not edit by hand. Regenerate with `npm run gen:idna`.
  *
- * A host name is part of a document's identity (§2.2.1), so whether a U-label is valid must be a
- * property of the document rather than of the runtime. RFC 5892 defines the property as an
- * algorithm over Unicode properties and IANA stopped publishing its values after Unicode 12.0, so
- * the algorithm was run once, at generation, and its result is checked in. The generator checks
- * the result against IANA's Unicode 12.0 table: every code point 12.0 assigns derives to 12.0's
- * value.
+ * A host name is compared, stored and hashed as its text, so whether a U-label is valid must be a
+ * property of the name rather than of the runtime that reads it. RFC 5892 defines the property as
+ * an algorithm over Unicode properties and IANA stopped publishing its values after Unicode 12.0,
+ * so the algorithm was run once, at generation, and its result is checked in. The generator
+ * checks the result against IANA's Unicode 12.0 table: every code point 12.0 assigns derives to
+ * 12.0's value.
  */
 
 /** The Unicode version {@link idnaPropertyCode} and {@link nameClassOf} describe. */

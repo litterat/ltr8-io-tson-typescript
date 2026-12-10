@@ -4,9 +4,7 @@ import { createUriParser } from '../src/atom/network/uri.js';
 import type { AtomToken } from '../src/atom/contract.js';
 import type { IriType, UriType } from '../src/schema/meta/atoms-text.js';
 
-// §5.5's `!uri` atom, RFC 3986's URI-reference grammar -- hand-written here rather than delegated
-// to a host parser, per uriGrammar.ts's own TSDoc (this port has no `java.net.URI` equivalent to
-// lean on the way the reference implementation does).
+// §5.5's `!uri` atom, RFC 3986's URI-reference grammar, which is the internet library's.
 
 function token(text: string): AtomToken {
   return { text, form: 'unquoted' };
@@ -34,6 +32,13 @@ describe('§5.5 !uri -- accepted forms', () => {
 
   it('accepts a urn scheme (no authority, path-rootless containing a colon)', () => {
     expect(parser.read(token('urn:isbn:0451450523'))).toBe('urn:isbn:0451450523');
+  });
+
+  it('refuses a percent-encoding in a port, which is digits only (RFC 3986 §3.2.3)', () => {
+    expect(() => parser.read(token('http://a:%41/'))).toThrow(TsonAtomParseError);
+    expect(() => parser.read(token('http://[::1]:8%30/'))).toThrow(TsonAtomParseError);
+    expect(parser.read(token('http://a:8080/'))).toBe('http://a:8080/');
+    expect(parser.read(token('http://a:/'))).toBe('http://a:/');
   });
 
   it('accepts an IPv6 host in a URI authority', () => {

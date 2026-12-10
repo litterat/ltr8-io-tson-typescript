@@ -4,6 +4,10 @@
  * an allow-list names and what an identifying URI's authority holds (§2.2.1). One value, never
  * both: a name never equals an address.
  *
+ * **The grammar is the internet library's.** Which of the three a text is, its canonical text and
+ * why a text is none of them are `internet/`'s; what is here is the atom: the value's shape and
+ * the error a refusal is reported as.
+ *
  * **Each member keeps its own equality.** A name compares by name, an address by its octets, so
  * `::1` and `0:0:0:0:0:0:0:1` are one value; the two address families never equal each other, so
  * `127.0.0.1` and its IPv4-mapped `::ffff:127.0.0.1` are two. {@link HostValue.text} is the
@@ -17,16 +21,25 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
+import {
+  HostSyntaxError,
+  hostKind,
+  ipv4AddressToBytes,
+  ipv6AddressFromBytes,
+  ipv6AddressToBytes,
+  parseHost as parseHostOrAddress,
+  type HostName,
+  type Ipv4Address,
+  type Ipv6Address,
+} from '../../internet/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import {
-  parseHostName,
+  hostnameValue,
   syntaxFailure,
   syntaxSuccess,
   type HostnameValue,
   type Syntax,
 } from './hostName.js';
-import { formatIpv4, parseIpv4Octets } from './ipv4.js';
-import { parseIpv6Bytes } from './ipv6.js';
 
 /** An IPv4 or IPv6 address as a host, compared by its family and octets. */
 export interface HostAddressValue {
@@ -47,64 +60,7 @@ export type HostValue = HostnameValue | HostAddressValue;
  * a reader of it expects back.
  */
 export function formatIpv6Rfc5952(octets: Uint8Array): string {
-  const groups: number[] = [];
-  for (let i = 0; i < 8; i++) {
-    groups.push(((octets[i * 2] ?? 0) << 8) | (octets[i * 2 + 1] ?? 0));
-  }
-  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
-    return `::ffff:${formatIpv4(octets.subarray(12, 16))}`;
-  }
-  let bestStart = -1;
-  let bestLength = 1; // a run of one is never compressed (RFC 5952 §4.2.2)
-  for (let i = 0; i < 8; i++) {
-    if (groups[i] !== 0) continue;
-    let end = i;
-    while (end < 8 && groups[end] === 0) end++;
-    if (end - i > bestLength) {
-      bestStart = i;
-      bestLength = end - i;
-    }
-    i = end;
-  }
-  let text = '';
-  for (let i = 0; i < 8; i++) {
-    if (bestStart >= 0 && i === bestStart) {
-      // Always both colons: the run may end the address, and there is then no group after it to
-      // supply the second one.
-      text += '::';
-      i += bestLength - 1;
-      continue;
-    }
-    if (text.length > 0 && !text.endsWith(':')) text += ':';
-    text += (groups[i] ?? 0).toString(16);
-  }
-  return text;
-}
-
-/** Whether `text` is non-empty and holds digits and dots alone. */
-function isDottedDigits(text: string): boolean {
-  if (text.length === 0) return false;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (!(code === 0x2e || (code >= 0x30 && code <= 0x39))) return false;
-  }
-  return true;
-}
-
-/** The bracketed or bare IPv6 address `text` spells. */
-function readIpv6Host(text: string): Syntax<HostAddressValue> {
-  const bracketed = text.startsWith('[');
-  const inner = bracketed && text.endsWith(']') ? text.slice(1, -1) : text;
-  if (inner.includes('%')) {
-    return syntaxFailure(
-      'carries a zone identifier, which is local to one machine and not part of a host',
-    );
-  }
-  const octets = bracketed && !text.endsWith(']') ? undefined : parseIpv6Bytes(inner);
-  if (octets === undefined) {
-    return syntaxFailure("is not an IPv6 address, and a host holding ':' or '[' must be one");
-  }
-  return syntaxSuccess({ kind: 'ipv6', octets, text: formatIpv6Rfc5952(octets) });
+  return ipv6AddressFromBytes(octets);
 }
 
 /**
@@ -112,17 +68,28 @@ function readIpv6Host(text: string): Syntax<HostAddressValue> {
  * Failing, the reason is worded to follow `it `.
  */
 export function parseHostText(text: string): Syntax<HostValue> {
-  if (text.startsWith('[') || text.includes(':')) return readIpv6Host(text);
-  const octets = parseIpv4Octets(text);
-  if (octets !== undefined) {
-    return syntaxSuccess({ kind: 'ipv4', octets, text: formatIpv4(octets) });
+  try {
+    const host = parseHostOrAddress(text);
+    switch (hostKind(host)) {
+      case 'IPV4':
+        return syntaxSuccess({
+          kind: 'ipv4',
+          octets: ipv4AddressToBytes(host as Ipv4Address),
+          text: host,
+        });
+      case 'IPV6':
+        return syntaxSuccess({
+          kind: 'ipv6',
+          octets: ipv6AddressToBytes(host as Ipv6Address),
+          text: host,
+        });
+      case 'HOST_NAME':
+        return syntaxSuccess(hostnameValue(host as HostName));
+    }
+  } catch (error) {
+    if (error instanceof HostSyntaxError) return syntaxFailure(error.detail);
+    throw error;
   }
-  if (isDottedDigits(text)) {
-    return syntaxFailure(
-      "is not an IPv4 address, and a host name's last label begins with a letter",
-    );
-  }
-  return parseHostName(text);
 }
 
 /**

@@ -1,14 +1,12 @@
 /**
  * Parses and validates against meta.tn's `cidr6_type` constructor (§5.5's `!cidr6` atom, RFC
- * 4291 §2.3) -- `cidr4.ts`'s exact IPv6 counterpart, the port of `atom/Cidr6Parser.java`. Same
- * shape, same host value and the reasoning behind it, same treatment of `minPrefix`/`maxPrefix`
- * and of `within`/`excluding`; see `cidr4.ts`'s own TSDoc for all of it. The prefix range is
- * 0-128 rather than 0-32, enforced by `cidrParsing.ts`'s own family-range check against the
- * address's byte length.
+ * 4291 §2.3) -- `cidr4.ts`'s exact IPv6 counterpart. Same shape, same host value and the
+ * reasoning behind it, same treatment of `minPrefix`/`maxPrefix` and of `within`/`excluding`; see
+ * `cidr4.ts`'s own TSDoc for all of it. The prefix range is 0-128 rather than 0-32.
  *
- * The address half is `ipv6.ts`'s own RFC 4291 §2.2 parse, reused whole, so a zone identifier
- * (`fe80::1%eth0`) is excluded here for the reason it is excluded there, and the IPv4-mapped tail
- * form (`::ffff:192.0.2.0/120`) is admitted on the same terms.
+ * The address half is the internet library's RFC 4291 §2.2 grammar, the one `!ipv6` is read by,
+ * so a zone identifier (`fe80::1%eth0`) is excluded here for the reason it is excluded there, and
+ * the IPv4-mapped tail form (`::ffff:192.0.2.0/120`) is admitted on the same terms.
  *
  * `write` reproduces the address exactly as authored (`Cidr.addressText`), not `ipv6.ts`'s own
  * canonical uncompressed spelling: RFC 4291 §2.2 admits several spellings of one network address,
@@ -27,7 +25,7 @@ import {
   networkBlock,
   overlaps,
   parseNetworkList,
-  tryParsePrefixLength,
+  readNetworkText,
   validateNetwork,
 } from './cidrParsing.js';
 
@@ -50,16 +48,7 @@ export function createCidr6Parser(typeRef: string, constraints: Cidr6Type): Atom
 
   function read(token: AtomToken): Cidr {
     const text = token.text;
-    const slash = text.indexOf('/');
-    if (slash < 0 || text.includes('/', slash + 1)) {
-      throw malformed(typeRef, text);
-    }
-    const addressText = text.slice(0, slash);
-    const address = parseIpv6Bytes(addressText);
-    const prefixLength = tryParsePrefixLength(text.slice(slash + 1));
-    if (address === undefined || prefixLength === undefined) {
-      throw malformed(typeRef, text);
-    }
+    const { addressText, address, prefixLength } = readNetworkText(typeRef, text, 128, malformed);
     validateNetwork(
       typeRef,
       text,

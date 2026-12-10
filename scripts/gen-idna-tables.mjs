@@ -2,15 +2,15 @@
 /**
  * Generates the checked-in IDNA2008 table:
  *
- *   packages/tson/src/net/idna-tables.ts   RFC 5892's derived property, per code point, and the
- *                                               three general-category classes IDNA's own label
- *                                               checks ask about
+ *   packages/tson/src/internet/idna-tables.ts   RFC 5892's derived property, per code point,
+ *                                                    and the three general-category classes
+ *                                                    IDNA's own label checks ask about
  *
  * RFC 5892 §3 defines the derived property (PVALID, CONTEXTJ, CONTEXTO, DISALLOWED, UNASSIGNED) as
  * an algorithm over Unicode properties, not a table, and IANA stopped publishing the table after
- * Unicode 12.0. A host name is part of a document's identity (§2.2.1) and an identity is a hash
- * input, so two runtimes must never disagree about whether a U-label is valid: the algorithm is
- * therefore run here, once, over this Node build's character data, and its result is checked in.
+ * Unicode 12.0. A host name is compared, stored and hashed as its text, so two runtimes must never
+ * disagree about whether a U-label is valid: the algorithm is therefore run here, once, over this
+ * Node build's character data, and its result is checked in.
  * The host is never consulted at runtime. The file records `IDNA_UNICODE_VERSION`.
  *
  * **Derivation, in RFC 5892 §3's own order** (the first category a code point falls in decides):
@@ -47,7 +47,7 @@ import { EMITTED_RUNTIME, emitTable } from './valued-ranges.mjs';
 const MAX_CODE_POINT = 0x10ffff;
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/net/idna-tables.ts');
+const OUTPUT_PATH = join(REPO_ROOT, 'packages/tson/src/internet/idna-tables.ts');
 const IANA_CSV = join(
   REPO_ROOT,
   '.references/ltr8-io-tson-java/ltr8-unicode/src/test/resources/io/ltr8/unicode/idna-tables-12.0.0-properties.csv',
@@ -297,12 +297,12 @@ function buildSource() {
  *
  * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:idna\`.
  *
- * A host name is part of a document's identity (§2.2.1), so whether a U-label is valid must be a
- * property of the document rather than of the runtime. RFC 5892 defines the property as an
- * algorithm over Unicode properties and IANA stopped publishing its values after Unicode 12.0, so
- * the algorithm was run once, at generation, and its result is checked in. The generator checks
- * the result against IANA's Unicode 12.0 table: every code point 12.0 assigns derives to 12.0's
- * value.
+ * A host name is compared, stored and hashed as its text, so whether a U-label is valid must be a
+ * property of the name rather than of the runtime that reads it. RFC 5892 defines the property as
+ * an algorithm over Unicode properties and IANA stopped publishing its values after Unicode 12.0,
+ * so the algorithm was run once, at generation, and its result is checked in. The generator
+ * checks the result against IANA's Unicode 12.0 table: every code point 12.0 assigns derives to
+ * 12.0's value.
  */
 
 /** The Unicode version {@link idnaPropertyCode} and {@link nameClassOf} describe. */
