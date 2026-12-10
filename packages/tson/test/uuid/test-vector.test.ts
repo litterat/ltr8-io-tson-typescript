@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseUuid,
+  uuidEpochMilliseconds,
   uuidTimestamp,
+  uuidTimestampField,
   uuidToBytes,
   uuidVariant,
   uuidVersion,
@@ -51,10 +53,21 @@ describe('the examples and test vectors of RFC 9562', () => {
     '1EC9414C-232A-6B00-B3C8-9F6BDECED846',
     '017F22E2-79B0-7CC3-98C4-DC0C0C07398F',
   ])('the time-based vector %s of Appendix A carries the time the RFC states', (text) => {
-    expect(uuidTimestamp(parseUuid(text))).toEqual({
-      epochMilliseconds: VECTOR_MILLISECONDS,
-      epochNanoseconds: BigInt(VECTOR_MILLISECONDS) * 1_000_000n,
-    });
+    const uuid = parseUuid(text);
+    expect([uuidTimestamp(uuid), uuidEpochMilliseconds(uuid)]).toEqual([
+      {
+        epochMilliseconds: VECTOR_MILLISECONDS,
+        epochNanoseconds: BigInt(VECTOR_MILLISECONDS) * 1_000_000n,
+      },
+      VECTOR_MILLISECONDS,
+    ]);
+  });
+
+  it('the vector time is the seconds counted from its date', () => {
+    // 52 years to 2022, 13 of them leap, and 52 days to February 22, then 19:22:22.
+    expect((52 * 365 + 13 + 31 + 21) * 86_400 + 19 * 3_600 + 22 * 60 + 22).toBe(
+      VECTOR_MILLISECONDS / 1_000,
+    );
   });
 
   it.each([
@@ -64,8 +77,26 @@ describe('the examples and test vectors of RFC 9562', () => {
     '2489E9AD-2EE2-8E00-8EC9-32D5F69181C0',
     '5c146b14-3c52-8afd-938a-375d0df1fbf6',
   ])('the vector %s, of another version, carries no time', (text) => {
-    expect(uuidTimestamp(parseUuid(text))).toBeUndefined();
+    const uuid = parseUuid(text);
+    expect([uuidTimestampField(uuid), uuidEpochMilliseconds(uuid), uuidTimestamp(uuid)]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
+
+  it.each(['C232AB00-9414-11EC-B3C8-9F6BDECED846', '1EC9414C-232A-6B00-B3C8-9F6BDECED846'])(
+    "the Gregorian vector %s's field is the sixty-bit count the RFC gives",
+    (text) => {
+      // Appendix A.1 and A.5 give 0x1EC9414C232AB00: the vector time's seconds and the 141,427
+      // days from 1582-10-15 to 1970-01-01, in intervals of 100 nanoseconds.
+      const field = (BigInt(VECTOR_MILLISECONDS / 1_000) + 141_427n * 86_400n) * 10_000_000n;
+      expect([field, uuidTimestampField(parseUuid(text))]).toEqual([
+        138_648_505_420_000_000n,
+        0x1ec9414c232ab00n,
+      ]);
+    },
+  );
 
   it("the version 1 vector's time is the sixty-bit count the RFC gives", () => {
     // 0x1EC9414C232AB00 intervals of 100 nanoseconds from 1582-10-15T00:00:00Z.
@@ -75,10 +106,14 @@ describe('the examples and test vectors of RFC 9562', () => {
     );
   });
 
-  it("the version 7 vector's time is the millisecond count the RFC gives", () => {
-    expect(
-      uuidTimestamp(parseUuid('017F22E2-79B0-7CC3-98C4-DC0C0C07398F'))?.epochMilliseconds,
-    ).toBe(1_645_557_742_000);
+  it("the version 7 vector's field is the millisecond count the RFC gives", () => {
+    // Appendix A.6 gives 0x017F22E279B0, 1645557742000.
+    const uuid = parseUuid('017F22E2-79B0-7CC3-98C4-DC0C0C07398F');
+    expect([
+      uuidTimestampField(uuid),
+      uuidEpochMilliseconds(uuid),
+      uuidTimestamp(uuid)?.epochMilliseconds,
+    ]).toEqual([0x017f22e279b0n, 1_645_557_742_000, 1_645_557_742_000]);
   });
 
   it.each([

@@ -40,6 +40,10 @@ describe('the message of a refusal', () => {
     ['"\\', 'expected a hexadecimal digit at index 0 in "\\u0022\\u005C"'],
     ['𝟏', 'expected a hexadecimal digit at index 0 in "\\uD835\\uDFCF"'],
     ['\ud835', 'expected a hexadecimal digit at index 0 in "\\uD835"'],
+    // Each end of printable ASCII is quoted as it is, and its neighbour outside it escaped.
+    ['\u001f', 'expected a hexadecimal digit at index 0 in "\\u001F"'],
+    [' ', 'expected a hexadecimal digit at index 0 in " "'],
+    ['~', 'expected a hexadecimal digit at index 0 in "~"'],
     ['\u007f', 'expected a hexadecimal digit at index 0 in "\\u007F"'],
     // The 40th unit quoted is the first half of a pair, and is written as the half it is.
     [

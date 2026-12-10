@@ -8,10 +8,18 @@
  * is a parse failure, never 16 bytes built from the wrong digit boundaries. The library says
  * which character was out of place, and the error here repeats it.
  *
- * **`version` is the version field, whatever the variant** ([TSON-SCHEMA] §5.5: "a UUID whose RFC
- * 9562 version field equals it"). The four bits are compared as they are, so a UUID of a variant
- * RFC 9562 does not define, in which they are no version and the library answers none, is
- * admitted where they equal it. The field is read here, from the seventh octet.
+ * **`version` admits a UUID of RFC 9562's variant whose version it is** ([TSON-SCHEMA] §5.5: "a
+ * UUID whose RFC 9562 version field equals it"). The field is a version only in the variant the
+ * RFC defines; in each other variant the same four bits belong to a layout it does not define.
+ * §5.5 does not say whether the variant is part of the test, and the reading here is that it is:
+ * the facet is the library's parser of that one version, which refuses a UUID of any other
+ * variant, the all-zero and the all-one UUIDs among them, as having no version. The literal
+ * reading compares four bits that are no version, and so admits under `version: 7` a value the
+ * facet exists to refuse.
+ *
+ * **A `version` no UUID can have admits no value.** The field is four bits, so the library makes
+ * no parser of a version outside 0 to 15, and every UUID read under one is refused as a
+ * validation error.
  *
  * **The host value is {@link Uuid}'s 16 bytes**, so every 128-bit value round-trips, and the text
  * written is always lower case, whichever case was read.
@@ -22,9 +30,13 @@ import type { UuidType } from '../../schema/meta/atoms-text.js';
 import {
   parseUuid,
   uuidFromBytes,
+  uuidOptionViolations,
+  uuidParser,
   UuidSyntaxError,
   uuidToBytes,
+  uuidVersion,
   type Uuid as UuidText,
+  type UuidParser,
 } from '../../uuid/index.js';
 import type { Uuid } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -44,11 +56,6 @@ function fault(refusal: UuidSyntaxError): string {
   }
 }
 
-/** The high four bits of the seventh octet: the first digit of the third group of the text. */
-function versionField(bytes: Uint8Array): number {
-  return (bytes[6] ?? 0) >> 4;
-}
-
 function parse(typeRef: string, text: string): UuidText {
   try {
     return parseUuid(text);
@@ -62,6 +69,31 @@ function parse(typeRef: string, text: string): UuidText {
   }
 }
 
+/** The library's parser of the one version, or none where no UUID can have that version. */
+function parserOf(version: bigint): UuidParser | undefined {
+  const versions = [Number(version)];
+  return uuidOptionViolations({ versions }).length === 0 ? uuidParser({ versions }) : undefined;
+}
+
+/** Why a UUID is not of the version expected: it has another, or its variant gives it none. */
+function mismatch(
+  typeRef: string,
+  text: string,
+  uuid: UuidText,
+  expected: bigint,
+): TsonAtomValidationError {
+  const found = uuidVersion(uuid);
+  const why =
+    found === undefined
+      ? "is not of RFC 9562's variant and has no version"
+      : `is version ${String(found)}`;
+  return new TsonAtomValidationError(
+    typeRef,
+    `'${text}' ${why}, expected version ${expected.toString()}`,
+    `version ${expected.toString()}`,
+  );
+}
+
 /**
  * Builds the `AtomType` for one fully-parameterised `uuid_type` instance. `typeRef` names the
  * type for error reporting, e.g. `'uuid'` for §5.5's unconstrained `uuid => !uuid_type {}`.
@@ -70,20 +102,19 @@ function parse(typeRef: string, text: string): UuidText {
  * write, and text made from them would not read back.
  */
 export function createUuidParser(typeRef: string, constraints: UuidType): AtomType<Uuid> {
+  const expected = constraints.version;
+  const admitting = expected === undefined ? undefined : parserOf(expected);
+
   function read(token: AtomToken): Uuid {
     const text = token.text;
-    const bytes = uuidToBytes(parse(typeRef, text));
-    if (constraints.version !== undefined) {
-      const version = versionField(bytes);
-      if (BigInt(version) !== constraints.version) {
-        throw new TsonAtomValidationError(
-          typeRef,
-          `'${text}' is version ${String(version)}, expected version ${constraints.version.toString()}`,
-          `version ${constraints.version.toString()}`,
-        );
-      }
+    const uuid = parse(typeRef, text);
+    if (
+      expected !== undefined &&
+      (admitting === undefined || admitting.violation(uuid) !== undefined)
+    ) {
+      throw mismatch(typeRef, text, uuid, expected);
     }
-    return { bytes };
+    return { bytes: uuidToBytes(uuid) };
   }
 
   function write(value: Uuid): string {
