@@ -61,9 +61,9 @@ import {
 } from '../bind/decode.js';
 import type { Binding, RecordBinding } from '../bind/binding.js';
 import type { DefinitionGetter, DefinitionMetaReader } from '../compiler/resolverTypes.js';
-import { tryParseNumber } from '../base/numberGrammar.js';
+import { DATA_NUMBERS } from '../base/dataNumbers.js';
 import { deepEqual } from '../value/equality.js';
-import { toExactInteger } from '../base/numberNarrowing.js';
+import { numberFormToBigInt } from '../number/index.js';
 import { resolveBaseType, type BaseToken } from '../base/baseTypeResolver.js';
 import { readFullDate, readFullTime } from '../atom/temporal/rfc3339.js';
 import { referenceOfWire } from './referenceAtoms.js';
@@ -144,20 +144,20 @@ export const metaAtomDecoder: AtomDecoder = (binding, wire) => {
       throw readError(`expected 'true' or 'false', found '${wire.text}'`);
 
     case 'integer': {
-      const form = tryParseNumber(wire.text);
-      if (form === undefined || (form.kind !== 'integer' && form.kind !== 'based-integer')) {
+      const form = DATA_NUMBERS.tryParse(wire.text);
+      if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'BASED_INTEGER')) {
         throw readError(`expected an integer literal, found '${wire.text}'`);
       }
-      return toExactInteger(form);
+      return numberFormToBigInt(form);
     }
 
     // `numeric.count` (§5.5): a non-negative integer no larger than the signed 64-bit maximum.
     case 'count': {
-      const form = tryParseNumber(wire.text);
-      if (form === undefined || (form.kind !== 'integer' && form.kind !== 'based-integer')) {
+      const form = DATA_NUMBERS.tryParse(wire.text);
+      if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'BASED_INTEGER')) {
         throw readError(`expected an integer literal, found '${wire.text}'`);
       }
-      const count = toExactInteger(form);
+      const count = numberFormToBigInt(form);
       if (count < 0n || count > COUNT_MAX) {
         throw readError(
           `'${wire.text}' is no count: a count is an integer from 0 to ${String(COUNT_MAX)}, the signed 64-bit range (§5.5)`,
@@ -243,8 +243,8 @@ function decodeBaseValue(wire: BaseToken): unknown {
     case 'string':
       return base.text;
     case 'number':
-      return base.form.kind === 'integer' || base.form.kind === 'based-integer'
-        ? toExactInteger(base.form)
+      return base.form.kind === 'INTEGER' || base.form.kind === 'BASED_INTEGER'
+        ? numberFormToBigInt(base.form)
         : wire.text;
   }
 }

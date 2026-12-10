@@ -85,7 +85,7 @@ import type { NestingLimitOptions } from '../core/limits.js';
 import { parseAnnotationList, parseCoreValue } from './dataValueGrammar.js';
 import { parseHeader, parseTypeRefName, requireQualifiedName } from '../stream/dataStream.js';
 import { isSiblingField } from '../atom/referenceGrammar.js';
-import { tryParseNumber } from '../base/numberGrammar.js';
+import { DATA_NUMBERS } from '../base/dataNumbers.js';
 import { isIdentifierText } from '../core/identifier.js';
 
 /**
@@ -1078,7 +1078,7 @@ function* parseTypeArg(state: CursorState): Task<TypeExpr> {
   if (
     t.type === 'single-line-token' ||
     t.type === 'multi-line-token' ||
-    (t.type === 'unquoted-token' && tryParseNumber(t.text) !== undefined)
+    (t.type === 'unquoted-token' && DATA_NUMBERS.tryParse(t.text) !== undefined)
   ) {
     throw parseError(
       t,
@@ -1148,8 +1148,8 @@ function* parseSizeSpec(state: CursorState, closing: 'rbracket' | 'rbrace'): Tas
  */
 function* expectSizeBound(state: CursorState): Task<string> {
   const bound = yield* expect(state, 'unquoted-token', 'a size bound');
-  const number = tryParseNumber(bound.text);
-  if (number?.kind !== 'integer' || number.sign !== undefined) {
+  const number = DATA_NUMBERS.tryParse(bound.text);
+  if (number?.kind !== 'INTEGER' || number.sign !== undefined) {
     throw parseError(
       bound,
       `'${bound.text}' is no size bound: a size bound is a count written as a decimal natural, '0' or a ` +

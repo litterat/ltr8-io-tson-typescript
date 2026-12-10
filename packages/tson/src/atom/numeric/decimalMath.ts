@@ -1,18 +1,17 @@
 /**
  * Exact-decimal arithmetic shared by every numeric atom that carries a `!number`-shaped bound or
- * value: {@link DecimalParser} itself, and {@link FloatParser}/{@link ComplexParser}'s use of the
- * same {@link TsonDecimal} host shape for bounds and components. Kept as one small module rather
- * than duplicated per caller, mirroring `java.math.BigDecimal`'s role in the reference
- * implementation -- `value/types.ts`'s own doc records why a plain `number` cannot stand in for
- * it (binary floating point cannot represent most decimal fractions exactly, and an integer past
- * 2^53 silently loses precision).
+ * value: `decimal.ts` itself, and `float.ts`/`complex.ts`'s use of the same {@link TsonDecimal}
+ * host shape for bounds and components. `value/types.ts`'s own doc records why a plain `number`
+ * cannot stand in for it (binary floating point cannot represent most decimal fractions exactly,
+ * and an integer past 2^53 silently loses precision).
  *
- * Every operation here works by aligning two {@link TsonDecimal}s to their shared minimum
- * exponent first, exactly `BigDecimal.compareTo`/`BigDecimal.remainder`'s own strategy: both
- * values are integers once so aligned, so ordinary `bigint` comparison and truncating remainder
- * decide the exact-decimal question without any rounding.
+ * A {@link TsonDecimal} is the number library's `Decimal`, the same plain data, so its order
+ * ({@link compareDecimal}) and its text ({@link writeDecimal}) are the library's. What is here
+ * beside them is what `decimal_type`'s constraints ask of a value and the library does not
+ * answer: a multiple, a count of digits, a count of fraction digits.
  */
 
+import { compareDecimals, decimalText } from '../../number/index.js';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
 
@@ -31,10 +30,7 @@ function alignedPair(a: TsonDecimal, b: TsonDecimal): readonly [bigint, bigint] 
 
 /** `-1`/`0`/`1` as `a` is less than, equal to, or greater than `b`, comparing exact value, not representation. */
 export function compareDecimal(a: TsonDecimal, b: TsonDecimal): number {
-  const [scaledA, scaledB] = alignedPair(a, b);
-  if (scaledA < scaledB) return -1;
-  if (scaledA > scaledB) return 1;
-  return 0;
+  return compareDecimals(a, b);
 }
 
 /** Whether `value` is an exact integer multiple of `of`, by exact value (not by matching scale). */
@@ -64,39 +60,10 @@ export function decimalFractionDigits(value: TsonDecimal): number {
 }
 
 /**
- * `value.toString()`'s equivalent: `unscaled x 10^exponent` rendered as plain decimal notation
- * (`integer` or `float` grammar, §7.6) -- never scientific notation, so the result is always
- * exactly what {@link decimalOf}'s own `unscaled`/`exponent` pair denotes, expanded rather than
- * abbreviated. A deliberate simplification from `BigDecimal.toString()`, which switches to
- * scientific notation past certain scale/precision thresholds: correctness (an exact round trip
- * through {@link tryParseNumber}) does not need that, only the number grammar accepting the
- * result, which plain notation always satisfies.
+ * `unscaled x 10^exponent` rendered as plain decimal notation (`integer` or `float` grammar,
+ * §7.6), never scientific notation: an exact round trip needs only the number grammar to accept
+ * the result, which plain notation always satisfies.
  */
 export function writeDecimal(value: TsonDecimal): string {
-  const { unscaled, exponent } = value;
-  const negative = unscaled < 0n;
-  const digits = (negative ? -unscaled : unscaled).toString();
-  const sign = negative ? '-' : '';
-  if (exponent === 0) {
-    return sign + digits;
-  }
-  if (exponent > 0) {
-    return sign + digits + '0'.repeat(exponent);
-  }
-  const fractionLength = -exponent;
-  if (digits.length > fractionLength) {
-    const splitAt = digits.length - fractionLength;
-    return sign + digits.slice(0, splitAt) + '.' + digits.slice(splitAt);
-  }
-  return sign + '0.' + '0'.repeat(fractionLength - digits.length) + digits;
-}
-
-/** Strips the grammar's digit-separator underscores from arbitrary token text, without a regex. */
-export function stripUnderscores(text: string): string {
-  let out = '';
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text.charAt(i);
-    if (ch !== '_') out += ch;
-  }
-  return out;
+  return decimalText(value);
 }

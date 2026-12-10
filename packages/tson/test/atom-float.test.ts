@@ -43,6 +43,27 @@ describe('§5.6 float atoms -- accepted forms', () => {
     expect(createFloatParser('float32', FLOAT32).read(token('0x.8p1'))).toBe(1);
   });
 
+  it('a separator in a hex-float is no digit: 0x1_0p3 = 16 * 2^3 and 0x1p1_0 = 2^10', () => {
+    const float64 = createFloatParser('float64', FLOAT64);
+    expect(float64.read(token('0x1_0p3'))).toBe(128);
+    expect(float64.read(token('0x1p1_0'))).toBe(1024);
+    expect(float64.read(token('0x1_0.8_0p1_0'))).toBe(16896);
+  });
+
+  it('a hex-float past binary64 is an infinity, and one below it a zero, whatever the exponent', () => {
+    const float64 = createFloatParser('float64', FLOAT64);
+    expect(float64.read(token('0x1p99999999999'))).toBe(Number.POSITIVE_INFINITY);
+    expect(float64.read(token('-0x1p99999999999'))).toBe(Number.NEGATIVE_INFINITY);
+    expect(float64.read(token('0x1p-99999999999'))).toBe(0);
+  });
+
+  it('a hex-float between two binary64 values is the nearer, and the even one of two as near', () => {
+    const float64 = createFloatParser('float64', FLOAT64);
+    expect(float64.read(token('0x1.00000000000008p0'))).toBe(1);
+    expect(float64.read(token('0x1.00000000000018p0'))).toBe(1.0000000000000004);
+    expect(float64.read(token('0x1.000000000000081p0'))).toBe(1.0000000000000002);
+  });
+
   it('rejects a based-integer token -- accepted forms are integer/float/hex-float/special-value, not based-integer', () => {
     expect(() => createFloatParser('float64', FLOAT64).read(token('0xFF'))).toThrow(
       TsonAtomParseError,
@@ -105,6 +126,20 @@ describe('§5.6 float atoms -- bounds', () => {
     expect(parser.read(token('50'))).toBe(50);
     expect(() => parser.read(token('-1'))).toThrow(TsonAtomValidationError);
     expect(() => parser.read(token('101'))).toThrow(TsonAtomValidationError);
+  });
+
+  // A bound is the binary64 nearest its decimal, which is what the same digits read to as a value.
+  it('a bound written with a fraction admits the value written with the same digits', () => {
+    const bounded: FloatType = {
+      ...FLOAT64,
+      min: { unscaledValue: 3n, scale: 1 },
+      max: { unscaledValue: 7n, scale: 1 },
+    };
+    const parser = createFloatParser('float64', bounded);
+    expect(parser.read(token('0.3'))).toBe(0.3);
+    expect(parser.read(token('0.7'))).toBe(0.7);
+    expect(() => parser.read(token('0.29999999999999993'))).toThrow(TsonAtomValidationError);
+    expect(() => parser.read(token('0.7000000000000002'))).toThrow(TsonAtomValidationError);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBaseType, type BaseToken } from '../src/base/baseTypeResolver.js';
-import type { BasedIntegerForm, IntegerForm } from '../src/base/numberGrammar.js';
+import type { BasedIntegerForm, IntegerForm } from '../src/number/index.js';
 
 // Base type resolution (§4): the fixed order of §4.5 -- boolean, number, string.
 
@@ -25,13 +25,13 @@ describe('number delegation (§4.3)', () => {
   it('an unquoted number-shaped token resolves to a NumberValue wrapping the recognized form', () => {
     const value = resolveBaseType(unquoted('1042'));
     expect(value.kind).toBe('number');
-    expect((value as { form: IntegerForm }).form.kind).toBe('integer');
+    expect((value as { form: IntegerForm }).form.kind).toBe('INTEGER');
   });
 
   it('a based integer resolves to a NumberValue too', () => {
     const value = resolveBaseType(unquoted('0b0110'));
     expect(value.kind).toBe('number');
-    expect((value as { form: BasedIntegerForm }).form.radix).toBe('binary');
+    expect((value as { form: BasedIntegerForm }).form.radix).toBe('BINARY');
   });
 });
 

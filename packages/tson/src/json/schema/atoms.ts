@@ -58,8 +58,8 @@ import { createEnumParser } from '../../atom/enum.js';
 import { createReferenceParser } from '../../atom/reference.js';
 import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { toExactDecimal, toExactInteger } from '../../base/numberNarrowing.js';
-import { isHexFloat, tryParseNumber } from '../../base/numberGrammar.js';
+import { DATA_NUMBERS } from '../../base/dataNumbers.js';
+import { numberFormToBigInt, numberFormToDecimal } from '../../number/index.js';
 import { type IdentifierProfile, identifierProfileOf } from '@ltr8/unicode-identifier';
 import type { Normalization } from '../../schema/meta/atoms-text.js';
 import type { EnumBody } from '../../schema/meta/bodies.js';
@@ -218,9 +218,9 @@ function reportWrongForm(
  * restriction is the JSON encoding's own, not the atom's text-token contract.
  */
 function isApproximateStringForm(content: string): boolean {
-  const form = tryParseNumber(content);
-  if (form !== undefined) return form.kind === 'special-value';
-  return isHexFloat(content);
+  const form = DATA_NUMBERS.tryParse(content);
+  if (form !== undefined) return form.kind === 'SPECIAL_VALUE';
+  return DATA_NUMBERS.isHexFloat(content);
 }
 
 /**
@@ -568,19 +568,19 @@ export function valuePositionReader(
         case 'string':
           return event.value;
         case 'number': {
-          const form = tryParseNumber(event.literal);
+          const form = DATA_NUMBERS.tryParse(event.literal);
           if (form === undefined) {
             throw new Error(
               `'${event.literal}' is a JSON number literal that this package's own number grammar ` +
-                'does not accept -- the JSON lexer and base/numberGrammar.ts disagree, which is a ' +
+                'does not accept -- the JSON lexer and base/dataNumbers.ts disagree, which is a ' +
                 'library bug',
             );
           }
-          if (form.kind === 'integer' || form.kind === 'based-integer') {
-            return toExactInteger(form);
+          if (form.kind === 'INTEGER' || form.kind === 'BASED_INTEGER') {
+            return numberFormToBigInt(form);
           }
-          if (form.kind === 'float') {
-            return toExactDecimal(form);
+          if (form.kind === 'FLOAT') {
+            return numberFormToDecimal(form);
           }
           // A JSON number literal can never parse to the special-value form (`.inf`/`.nan` have
           // no JSON number spelling, §5.4) -- the lexer's own grammar already rules this out, so

@@ -1,0 +1,156 @@
+import type { ComplexForm, HexFloatForm, NumberForm, RationalForm } from './forms.js';
+import { scanComplex, scanHexFloat, scanNumber, scanRational, type Switches } from './scanner.js';
+
+/**
+ * The switches of a number grammar. Each is off unless given as `true`, and each adds texts to
+ * what the grammar reads and takes none away:
+ *
+ * - `allowPlusSign`: a number may open with `+`. An exponent's sign, and the sign between a
+ *   complex number's two parts, may be `+` whatever this is.
+ * - `allowLeadingPoint`: a decimal fraction may open with its point, `.5`, as a float and as
+ *   either magnitude of a complex number.
+ * - `allowSeparators`: one `_` may stand between two digits of any run of digits.
+ * - `allowRadixPrefixes`: an integer may be written `0x`, `0o` or `0b` with its digits in that
+ *   radix.
+ * - `allowSpecialValues`: `.nan`, `.inf` and `.infinity` are numbers, an infinity with a sign
+ *   or without one.
+ */
+export interface NumberGrammarOptions {
+  readonly allowPlusSign?: boolean;
+  readonly allowLeadingPoint?: boolean;
+  readonly allowSeparators?: boolean;
+  readonly allowRadixPrefixes?: boolean;
+  readonly allowSpecialValues?: boolean;
+}
+
+/**
+ * A number grammar: its switches, and the entry points that read a text against it. Each entry
+ * point reads the whole text or nothing: a text the grammar does not match in full is refused
+ * with `undefined` (`false` from `isHexFloat`), never read as the number it begins with, and
+ * nothing is thrown, whatever is passed. A value that is not a string is refused as any other.
+ *
+ * `tryParse` reads `number`, which is one of four alternatives no two of which match one text.
+ * A hex float, a rational and a complex number are each read only through their own entry
+ * point, and `tryParse` reads none of them.
+ *
+ * It is frozen, holds no state, and its entry points may be called apart from it.
+ */
+export interface NumberGrammar {
+  /** The five switches as decided, each `true` or `false`. */
+  readonly options: Readonly<Required<NumberGrammarOptions>>;
+  /** The `number` that `text` is in full, as its form, or `undefined`. */
+  readonly tryParse: (text: string) => NumberForm | undefined;
+  /** Whether `text` is a `hex-float` in full. */
+  readonly isHexFloat: (text: string) => boolean;
+  /** The `hex-float` that `text` is in full, as its form, or `undefined`. */
+  readonly tryParseHexFloat: (text: string) => HexFloatForm | undefined;
+  /** The `rational` that `text` is in full, as its form, or `undefined`. */
+  readonly tryParseRational: (text: string) => RationalForm | undefined;
+  /** The `complex` that `text` is in full, as its form, or `undefined`. */
+  readonly tryParseComplex: (text: string) => ComplexForm | undefined;
+}
+
+const SWITCHES = [
+  'allowPlusSign',
+  'allowLeadingPoint',
+  'allowSeparators',
+  'allowRadixPrefixes',
+  'allowSpecialValues',
+] as const;
+
+/** Each switch as given, or off; no combination of them is refused. */
+function decided(options: NumberGrammarOptions): Switches {
+  const given: unknown = options;
+  if (typeof given !== 'object' || given === null) {
+    throw new TypeError('options must be an object');
+  }
+  const switches = {
+    allowPlusSign: false,
+    allowLeadingPoint: false,
+    allowSeparators: false,
+    allowRadixPrefixes: false,
+    allowSpecialValues: false,
+  };
+  for (const name of SWITCHES) {
+    const allow: unknown = options[name];
+    if (allow !== undefined && typeof allow !== 'boolean') {
+      throw new TypeError(`${name} must be a boolean`);
+    }
+    switches[name] = allow === true;
+  }
+  return Object.freeze(switches);
+}
+
+/**
+ * Makes the grammar of the switches given, every other being off. In ABNF (RFC 5234), except
+ * that a quoted string matches its exact characters and not either case: the radix prefixes and
+ * the special values are lower case only, and `e`/`E` and `p`/`P` are each written out. A rule
+ * marked with a switch is absent where the switch is off.
+ *
+ * ```
+ * number          = special-value / based-integer / float / integer
+ * lead-sign       = "+" / "-"                         ; "+" only with allowPlusSign
+ * sign            = "+" / "-"
+ * sep             = "_"                               ; only with allowSeparators
+ * digits          = DIGIT *( [sep] DIGIT )
+ * decimal-natural = "0" / ( nonzero-digit *( [sep] DIGIT ) )
+ * nonzero-digit   = %x31-39
+ * integer         = [lead-sign] decimal-natural
+ * based-integer   = [lead-sign] ( "0x" hex-digits / "0o" octal-digits / "0b" binary-digits )
+ *                                                     ; only with allowRadixPrefixes
+ * hex-digits      = HEXDIG *( [sep] HEXDIG )
+ * octal-digits    = ODIGIT *( [sep] ODIGIT )
+ * binary-digits   = BDIGIT *( [sep] BDIGIT )
+ * float           = [lead-sign] decimal-float
+ * decimal-float   = decimal-natural "." digits [ exponent ]
+ *                 / "." digits [ exponent ]           ; only with allowLeadingPoint
+ *                 / decimal-natural exponent
+ * exponent        = ( "e" / "E" ) [sign] digits
+ * special-value   = [lead-sign] infinity / ".nan"     ; only with allowSpecialValues
+ * infinity        = ".inf" / ".infinity"
+ *
+ * rational        = [lead-sign] decimal-natural "/" denominator
+ * denominator     = nonzero-digit *( [sep] DIGIT )
+ * hex-float       = [lead-sign] "0x" hex-digits [ "." hex-digits ] hex-exponent
+ *                 / [lead-sign] "0x" "." hex-digits hex-exponent
+ * hex-exponent    = ( "p" / "P" ) [sign] digits
+ * complex         = [lead-sign] magnitude sign magnitude imag-unit
+ *                 / [lead-sign] magnitude imag-unit
+ * magnitude       = decimal-natural [ "." digits ] [ exponent ]
+ *                 / "." digits [ exponent ]           ; only with allowLeadingPoint
+ * imag-unit       = "i" / "j"
+ *
+ * DIGIT = %x30-39    ODIGIT = %x30-37    BDIGIT = "0" / "1"    HEXDIG = DIGIT / %x41-46 / %x61-66
+ * ```
+ *
+ * The hex float is C99's hexadecimal floating constant, the form IEEE 754 names for a
+ * hexadecimal significand, except that its prefix is lower case only, a digit follows a point,
+ * it has no suffix, and it may open with a sign. Its `0x` is its own and not a radix prefix:
+ * `allowRadixPrefixes` does not govern it, and nor does `allowLeadingPoint` its `0x.8p1`. The
+ * special values are those of YAML's core schema, in lower case only, with `.infinity` beside
+ * `.inf`.
+ *
+ * @throws TypeError if `options` is not an object, or a switch is given and is not a boolean
+ */
+export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar {
+  const switches = decided(options);
+  return Object.freeze({
+    options: switches,
+    tryParse: (text: string) => (typeof text === 'string' ? scanNumber(text, switches) : undefined),
+    isHexFloat: (text: string) =>
+      typeof text === 'string' && scanHexFloat(text, switches) !== undefined,
+    tryParseHexFloat: (text: string) =>
+      typeof text === 'string' ? scanHexFloat(text, switches) : undefined,
+    tryParseRational: (text: string) =>
+      typeof text === 'string' ? scanRational(text, switches) : undefined,
+    tryParseComplex: (text: string) =>
+      typeof text === 'string' ? scanComplex(text, switches) : undefined,
+  });
+}
+
+/**
+ * The grammar with every switch off, whose `number` is exactly that of JSON, RFC 8259 section 6:
+ * an optional minus, an integer part with no leading zero, an optional fraction of at least one
+ * digit, and an optional exponent of at least one digit.
+ */
+export const JSON_NUMBER_GRAMMAR: NumberGrammar = numberGrammar();
