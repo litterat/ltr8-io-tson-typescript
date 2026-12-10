@@ -47,7 +47,6 @@ import { createDateParser } from '../../packages/tson/src/atom/temporal/date.js'
 import { createDateTimeParser } from '../../packages/tson/src/atom/temporal/datetime.js';
 import { createDurationParser } from '../../packages/tson/src/atom/temporal/duration.js';
 import { createPeriodParser } from '../../packages/tson/src/atom/temporal/period.js';
-import { fractionDigits } from '../../packages/tson/src/atom/temporal/rfc3339.js';
 import { createTimeParser } from '../../packages/tson/src/atom/temporal/time.js';
 import { createCidr4Parser } from '../../packages/tson/src/atom/network/cidr4.js';
 import { createCidr6Parser } from '../../packages/tson/src/atom/network/cidr6.js';
@@ -234,7 +233,11 @@ function buildReaders(): Readonly<Record<string, VocabularyReader>> {
       const magnitude = negative ? -nanoseconds : nanoseconds;
       const wholeSeconds = magnitude / 1_000_000_000n;
       const fractionNanos = magnitude % 1_000_000_000n;
-      const fraction = fractionNanos === 0n ? '' : `.${fractionDigits(Number(fractionNanos))}`;
+      // The fewest digits that state the fraction, as the expected canonical form writes it.
+      const fraction =
+        fractionNanos === 0n
+          ? ''
+          : `.${fractionNanos.toString().padStart(9, '0').replace(/0+$/, '')}`;
       return `${negative ? '-' : ''}${wholeSeconds.toString()}${fraction}`;
     },
     period: (token) => period.read(token).months.toString(),
