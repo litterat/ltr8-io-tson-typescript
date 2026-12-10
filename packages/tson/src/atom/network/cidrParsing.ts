@@ -1,17 +1,18 @@
 /**
- * The CIDR mechanics `cidr4.ts` and `cidr6.ts` share -- the port of `atom/CidrParsing.java`:
- * prefix-length grammar, the family-range and host-bits rules, and the `minPrefix`/`maxPrefix`
- * facets. Neither family owns them -- unlike `ipv4.ts`'s `parseIpv4Octets`, which `ipv6.ts`
- * genuinely reaches into because RFC 4291 §2.2 embeds the IPv4 grammar -- so they sit here
- * rather than on one of the two parsers with the other reaching across for them.
+ * The CIDR mechanics `cidr4.ts` and `cidr6.ts` share: reading a network's text through the
+ * internet library, the family-range and host-bits rules, and the `minPrefix`/`maxPrefix`
+ * facets. Neither family owns them, so they sit here rather than on one of the two parsers with
+ * the other reaching across for them.
  *
  * **The split between a parse failure and a validation failure is §5.5's own, not a choice made
  * here**: "A token that does not match the named format is a resolver error; a CIDR prefix
  * length outside the address family's range is a validation error, as is an address whose host
  * bits are nonzero under the stated prefix length." So a malformed prefix is a
- * {@link TsonAtomParseError} (thrown by `cidr4.ts`/`cidr6.ts` themselves, not here) and an
- * out-of-range one is a {@link TsonAtomValidationError} (thrown by {@link validateNetwork}),
- * even though both concern the same handful of characters.
+ * {@link TsonAtomParseError} and an out-of-range one is a {@link TsonAtomValidationError}, both
+ * thrown by {@link readNetworkText}, even though both concern the same handful of characters. A
+ * prefix length is one to three digits with no leading zero: a longer run is a shape failure
+ * rather than an out-of-range value, which keeps every plausible authoring slip (`/33` on IPv4,
+ * `/129` on IPv6) inside §5.5's validation category, where the spec puts it.
  *
  * **`within`/`excluding` share one algebra across both questions [TSON-SCHEMA] §5.5 asks of
  * them**, per value and at schema load:
@@ -34,35 +35,79 @@
  * text.
  */
 
-import { TsonAtomValidationError } from '../../core/errors.js';
+import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import {
+  CidrSyntaxError,
+  ipv4AddressToBytes,
+  ipv6AddressToBytes,
+  networkHostBitsAreZero,
+  networkPrefix,
+  networkPrefixLength,
+  parseIpv4Network,
+  parseIpv6Network,
+  tryParseIpv4Address,
+  tryParseIpv6Address,
+  tryParseIpv4Network,
+  tryParseIpv6Network,
+} from '../../internet/index.js';
 
-const ASCII_ZERO = 0x30;
-const ASCII_NINE = 0x39;
+/** A network's text read: the address as it was written, its octets and the prefix length. */
+export interface NetworkRead {
+  readonly addressText: string;
+  readonly address: Uint8Array;
+  readonly prefixLength: number;
+}
 
-/**
- * The largest prefix length any family admits is 128, so a prefix is one to three digits. A
- * longer run is a shape failure rather than an out-of-range value -- the line has to fall
- * somewhere, and putting it at the widest spelling either family can use keeps every plausible
- * authoring slip (`/33` on IPv4, `/129` on IPv6) inside §5.5's validation category, where the
- * spec puts it.
- */
-const MAX_PREFIX_DIGITS = 3;
-
-/**
- * The decimal prefix length after the `/`, or `undefined` if `text` is not one. A leading zero is
- * rejected for the same reason `ipv4.ts`'s `dec-octet` rejects it: `/8` and `/08` would otherwise
- * be two spellings of one network, the confusable-input class strictness exists to shut down.
- */
-export function tryParsePrefixLength(text: string): number | undefined {
-  if (text.length === 0 || text.length > MAX_PREFIX_DIGITS) return undefined;
-  if (text.length > 1 && text.charCodeAt(0) === ASCII_ZERO) return undefined;
-  let value = 0;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < ASCII_ZERO || code > ASCII_NINE) return undefined;
-    value = value * 10 + (code - ASCII_ZERO);
+/** The network `text` spells in the family of that width, or the library's refusal thrown. */
+function parseNetwork(text: string, addressBits: 32 | 128): Omit<NetworkRead, 'addressText'> {
+  if (addressBits === 32) {
+    const network = parseIpv4Network(text);
+    return {
+      address: ipv4AddressToBytes(networkPrefix(network)),
+      prefixLength: networkPrefixLength(network),
+    };
   }
-  return value;
+  const network = parseIpv6Network(text);
+  return {
+    address: ipv6AddressToBytes(networkPrefix(network)),
+    prefixLength: networkPrefixLength(network),
+  };
+}
+
+/**
+ * Reads a `!cidr4`/`!cidr6` token's text through the internet library, and sorts its refusals
+ * into §5.5's two categories. Text that is not a network at all -- no single `/`, an address the
+ * family's grammar refuses, a prefix length that is not one to three digits with no leading zero
+ * -- is the caller's `malformed` parse error. A well-formed prefix length above the family's
+ * width, after a well-formed address, is a validation error: the library reports it as syntax,
+ * a prefix the family cannot express being no network, and §5.5 names it a constraint.
+ */
+export function readNetworkText(
+  typeRef: string,
+  text: string,
+  addressBits: 32 | 128,
+  malformed: (typeRef: string, text: string) => TsonAtomParseError,
+): NetworkRead {
+  try {
+    return { addressText: text.slice(0, text.indexOf('/')), ...parseNetwork(text, addressBits) };
+  } catch (error) {
+    if (!(error instanceof CidrSyntaxError)) throw error;
+    if (error.reason === 'PREFIX_ABOVE_WIDTH') {
+      const addressText = text.slice(0, error.index - 1);
+      const wellFormed =
+        addressBits === 32
+          ? tryParseIpv4Address(addressText) !== undefined
+          : tryParseIpv6Address(addressText) !== undefined;
+      if (wellFormed) {
+        throw new TsonAtomValidationError(
+          typeRef,
+          `'${text}' has prefix length ${text.slice(error.index)}, outside the family range 0-${String(addressBits)}`,
+          `>= 0 and <= ${String(addressBits)}`,
+        );
+      }
+    }
+    throw malformed(typeRef, text);
+  }
 }
 
 /** Bit-at-a-time rather than byte-masked: at most 128 iterations, and no boundary case to get wrong. */
@@ -79,9 +124,10 @@ function hostBitsAreZero(address: Uint8Array, prefixLength: number): boolean {
 }
 
 /**
- * §5.5's two validation rules plus `cidr4_type`/`cidr6_type`'s own prefix facets, in that order:
- * the family range first (a prefix the family cannot express makes the host-bits question
- * meaningless), then host bits, then the schema's own narrowing.
+ * §5.5's host-bits rule and then `cidr4_type`/`cidr6_type`'s own prefix facets, in that order,
+ * over a network {@link readNetworkText} read: its prefix length is within the family's range,
+ * which is the rule that comes before these and without which the host-bits question is
+ * meaningless.
  */
 export function validateNetwork(
   typeRef: string,
@@ -91,14 +137,6 @@ export function validateNetwork(
   minPrefix: number | undefined,
   maxPrefix: number | undefined,
 ): void {
-  const addressBits = address.length * 8;
-  if (prefixLength > addressBits) {
-    throw new TsonAtomValidationError(
-      typeRef,
-      `'${text}' has prefix length ${String(prefixLength)}, outside the family range 0-${String(addressBits)}`,
-      `>= 0 and <= ${String(addressBits)}`,
-    );
-  }
   if (!hostBitsAreZero(address, prefixLength)) {
     throw new TsonAtomValidationError(
       typeRef,
@@ -164,13 +202,13 @@ export function parseNetworkBlock(
   parseAddress: (text: string) => Uint8Array | undefined,
 ): NetworkBlock | undefined {
   const slash = text.indexOf('/');
-  if (slash < 0 || text.includes('/', slash + 1)) return undefined;
+  if (slash < 0) return undefined;
+  // The address alone says which family the caller reads, and the library then judges the whole.
   const address = parseAddress(text.slice(0, slash));
-  const prefixLength = tryParsePrefixLength(text.slice(slash + 1));
-  if (address === undefined || prefixLength === undefined) return undefined;
-  const addressBits = address.length * 8;
-  if (prefixLength > addressBits || !hostBitsAreZero(address, prefixLength)) return undefined;
-  return { value: bytesToBigint(address), prefixLength };
+  if (address === undefined) return undefined;
+  const network = address.length === 4 ? tryParseIpv4Network(text) : tryParseIpv6Network(text);
+  if (network === undefined || !networkHostBitsAreZero(network)) return undefined;
+  return { value: bytesToBigint(address), prefixLength: networkPrefixLength(network) };
 }
 
 /** The single-address block a decoded `!ipv4`/`!ipv6` value denotes -- prefix length equal to the family's own address width. */

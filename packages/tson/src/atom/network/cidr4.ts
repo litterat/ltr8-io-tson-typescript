@@ -1,9 +1,8 @@
 /**
  * Parses and validates against meta.tn's `cidr4_type` constructor (§5.5's `!cidr4` atom, RFC
- * 4632): an IPv4 address, `/`, and a prefix length of 0-32 -- the port of `atom/Cidr4Parser.java`.
- * The address half is `ipv4.ts`'s own strict RFC 3986 `dec-octet` grammar, reused rather than
- * copied -- a network's address is an address, and a second, drifting copy would reopen exactly
- * the leniency gap that module documents.
+ * 4632): an IPv4 address, `/`, and a prefix length of 0-32. The text is read by the internet
+ * library, whose address half is RFC 3986's strict `dec-octet` grammar: a network's address is an
+ * address.
  *
  * **Host value is a decoded network, not retained text** -- see `value/types.ts`'s {@link Cidr}
  * for the shape and why it still keeps the authored address spelling alongside the decoded bytes.
@@ -27,7 +26,7 @@ import {
   networkBlock,
   overlaps,
   parseNetworkList,
-  tryParsePrefixLength,
+  readNetworkText,
   validateNetwork,
 } from './cidrParsing.js';
 
@@ -50,16 +49,7 @@ export function createCidr4Parser(typeRef: string, constraints: Cidr4Type): Atom
 
   function read(token: AtomToken): Cidr {
     const text = token.text;
-    const slash = text.indexOf('/');
-    if (slash < 0 || text.includes('/', slash + 1)) {
-      throw malformed(typeRef, text);
-    }
-    const addressText = text.slice(0, slash);
-    const address = parseIpv4Octets(addressText);
-    const prefixLength = tryParsePrefixLength(text.slice(slash + 1));
-    if (address === undefined || prefixLength === undefined) {
-      throw malformed(typeRef, text);
-    }
+    const { addressText, address, prefixLength } = readNetworkText(typeRef, text, 32, malformed);
     validateNetwork(
       typeRef,
       text,

@@ -1,7 +1,7 @@
 /**
  * Parses and validates against the meta's `uri_type` and the kernel's `iri_type` constructors
- * (§5.5's `!uri_reference`/`!uri` and `!iri_reference`/`!iri`, RFC 3986 and RFC 3987), via
- * `uriGrammar.ts`'s hand-written grammar. A URI is US-ASCII, and a character beyond it is a parse
+ * (§5.5's `!uri_reference`/`!uri` and `!iri_reference`/`!iri`, RFC 3986 and RFC 3987). The
+ * grammar is the internet library's. A URI is US-ASCII, and a character beyond it is a parse
  * error that points at `!iri`; a relative reference under a type that withdraws `allow_relative`
  * is a validation error, since it is well-formed and outside the value space.
  *
@@ -10,28 +10,27 @@
  * **`pattern` (I-Regexp, RFC 9485) is enforced, but not by this module** -- see `email.ts`'s own
  * TSDoc for where and why: `compiler/atomBuilder.ts`'s own `withTextFacets` wraps this parser's
  * `read` with the same `pattern`/`members` checks `text.ts` runs for `text_type`/`regex_type`
- * directly. `minLength`/`maxLength`/`length`/`schemes` are enforced directly, below.
+ * directly. `minLength`/`maxLength`/`length`/`schemes` are enforced directly, below, in this
+ * atom's own order, which puts the length facets between the scheme being required and the
+ * scheme being one of a list.
  *
- * Host value is `string`, the authored text unchanged: like `cidr4.ts`/`cidr6.ts`, there is no
- * decomposed URI type in this package to build instead (no `DOM` lib, no global `URL` in this
- * package's type configuration -- `CLAUDE.md`), and a validated-then-returned string round-trips
- * exactly with no risk of a writer reformatting percent-encoding case or component order the way
- * a structured type's own `toString()` might.
+ * Host value is `string`, the authored text unchanged, which is also what the library's value
+ * is: a reference is the text it was written as, and nothing rewrites its percent-encoding case
+ * or its components.
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import {
+  IriSyntaxError,
+  iriComponents,
+  isValidIri,
+  parseIri,
+  parseUri,
+} from '../../internet/index.js';
 import type { IriType, UriType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { codePointLength } from '../text/codePointLength.js';
-import { parseIpv6Bytes } from './ipv6.js';
-import { tryParseUri, type UriGrammar, type UriShape } from './uriGrammar.js';
-
-function parseIpv6Candidate(candidate: string): boolean {
-  return parseIpv6Bytes(candidate) !== undefined;
-}
-
-const URI_GRAMMAR: UriGrammar = { iri: false, parseIpv6: parseIpv6Candidate };
-const IRI_GRAMMAR: UriGrammar = { iri: true, parseIpv6: parseIpv6Candidate };
+import type { UriShape } from './uriGrammar.js';
 
 /**
  * Parses `text` as a reference under the grammar of `iri`, returning its shape. A character beyond
@@ -40,27 +39,26 @@ const IRI_GRAMMAR: UriGrammar = { iri: true, parseIpv6: parseIpv6Candidate };
  */
 export function parseReference(text: string, iri: boolean, typeRef: string): UriShape {
   const family = iri ? 'IRI' : 'URI';
-  if (!iri) {
-    for (const ch of text) {
-      const code = ch.codePointAt(0) ?? 0;
-      if (code > 0x7f) {
-        throw new TsonAtomParseError(
-          typeRef,
-          `'${text}' has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
-          'a URI',
-        );
-      }
+  try {
+    const components = iriComponents(iri ? parseIri(text) : parseUri(text));
+    const fragment = components.fragment !== undefined;
+    return components.scheme === undefined ? { fragment } : { scheme: components.scheme, fragment };
+  } catch (error) {
+    if (!(error instanceof IriSyntaxError)) throw error;
+    if (error.reason === 'NON_ASCII') {
+      const code = text.codePointAt(error.index) ?? 0;
+      throw new TsonAtomParseError(
+        typeRef,
+        `'${text}' has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
+        'a URI',
+      );
     }
-  }
-  const parsed = tryParseUri(text, iri ? IRI_GRAMMAR : URI_GRAMMAR);
-  if (parsed === undefined) {
     throw new TsonAtomParseError(
       typeRef,
       `'${text}' is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}'s ${family}-reference grammar, §5.5)`,
       iri ? 'an IRI' : 'a URI',
     );
   }
-  return parsed;
 }
 
 /**
@@ -68,7 +66,7 @@ export function parseReference(text: string, iri: boolean, typeRef: string): Uri
  * §3.3), which may be relative and may carry characters beyond US-ASCII.
  */
 export function isIriReference(text: string): boolean {
-  return tryParseUri(text, IRI_GRAMMAR) !== undefined;
+  return isValidIri(text);
 }
 
 /**
