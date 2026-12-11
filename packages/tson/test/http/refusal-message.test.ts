@@ -220,6 +220,18 @@ describe('the message of a refusal', () => {
       thrown.message,
     ]);
   });
+
+  it('is made with no index for the reason that names none', () => {
+    const made = new MediaTypeSyntaxError('NO_SLASH', undefined, 'texthtml');
+    const thrown = refusal('texthtml');
+    expect('index' in made).toBe(false);
+    expect('index' in thrown).toBe(false);
+    expect([made.reason, made.detail, made.message]).toEqual([
+      thrown.reason,
+      thrown.detail,
+      thrown.message,
+    ]);
+  });
 });
 
 describe('the message of a refusal by an option', () => {

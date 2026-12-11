@@ -34,13 +34,13 @@ export class MediaTypeSyntaxError extends SyntaxError {
   readonly reason: MediaTypeSyntaxReason;
 
   /**
-   * The index, from 0, that the {@link reason} names, or -1 where it is `NO_SLASH`. It counts
-   * UTF-16 units, as `String.prototype.charCodeAt` takes it. Every character before it is ASCII,
-   * so it is the same counted in code points or in UTF-8 octets, but where the reason is
-   * `MEDIA_RANGE` and the index is the subtype's `*`: the type before it is not judged yet, and
-   * may hold any character.
+   * The index, from 0, that the {@link reason} names, absent where it is `NO_SLASH`, which names
+   * none. It counts UTF-16 units, as `String.prototype.charCodeAt` takes it. Every character
+   * before it is ASCII, so it is the same counted in code points or in UTF-8 octets, but where
+   * the reason is `MEDIA_RANGE` and the index is the subtype's `*`: the type before it is not
+   * judged yet, and may hold any character.
    */
-  readonly index: number;
+  declare readonly index?: number;
 
   /**
    * What is wrong, as words that follow the text or a name for it: `is a media range, Accept's
@@ -51,11 +51,14 @@ export class MediaTypeSyntaxError extends SyntaxError {
    */
   readonly detail: string;
 
-  constructor(reason: MediaTypeSyntaxReason, index: number, text: string) {
-    const detail = detailOf(reason, index, text);
+  constructor(reason: MediaTypeSyntaxReason, index: number | undefined, text: string) {
+    // Only `NO_SLASH` names no index, and its sentence reads none.
+    const detail = detailOf(reason, index ?? 0, text);
     super(`"${quote(text)}" ${detail}`);
     this.reason = reason;
-    this.index = index;
+    if (index !== undefined) {
+      this.index = index;
+    }
     this.detail = detail;
   }
 }

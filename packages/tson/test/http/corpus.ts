@@ -13,10 +13,13 @@ const LONG = 'x'.repeat(128);
 /** MATHEMATICAL BOLD CAPITAL A (U+1D400): one character, two UTF-16 units. */
 const PAIR = '\ud835\udc00';
 
-/** A text that is no media type, with the reason and the index its refusal carries. */
-export const REFUSED: readonly (readonly [string, MediaTypeSyntaxReason, number])[] = [
-  ['texthtml', 'NO_SLASH', -1],
-  ['', 'NO_SLASH', -1],
+/**
+ * A text that is no media type, with the reason and the index its refusal carries, in UTF-16
+ * units, or `undefined` where it carries none.
+ */
+export const REFUSED: readonly (readonly [string, MediaTypeSyntaxReason, number | undefined])[] = [
+  ['texthtml', 'NO_SLASH', undefined],
+  ['', 'NO_SLASH', undefined],
   ['*/*', 'MEDIA_RANGE', 0],
   ['*/html', 'MEDIA_RANGE', 0],
   ['text/*', 'MEDIA_RANGE', 5],

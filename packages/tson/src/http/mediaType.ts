@@ -112,7 +112,8 @@ export type MediaTypeSyntaxReason =
 /** Why and where a scan stopped: what a `MediaTypeSyntaxError` carries, before one is built. */
 export interface SyntaxRefusal {
   readonly reason: MediaTypeSyntaxReason;
-  readonly index: number;
+  /** The index the reason names, in UTF-16 units; absent for `NO_SLASH`, which names none. */
+  readonly index?: number;
 }
 
 /** RFC 6838's longest name. */
@@ -123,6 +124,8 @@ const NO_PARAMETERS: readonly MediaTypeParameter[] = Object.freeze([]);
 function refused(reason: MediaTypeSyntaxReason, index: number): SyntaxRefusal {
   return { reason, index };
 }
+
+const NO_SLASH: SyntaxRefusal = Object.freeze({ reason: 'NO_SLASH' });
 
 export function isRefusal(scanned: object): scanned is SyntaxRefusal {
   return 'reason' in scanned;
@@ -136,7 +139,7 @@ export function isRefusal(scanned: object): scanned is SyntaxRefusal {
 export function scanMediaType(text: string): MediaType | SyntaxRefusal {
   const slash = text.indexOf('/');
   if (slash < 0) {
-    return refused('NO_SLASH', -1);
+    return NO_SLASH;
   }
   const end = subtypeEnd(text, slash + 1);
   if (isStar(text, 0, slash)) {

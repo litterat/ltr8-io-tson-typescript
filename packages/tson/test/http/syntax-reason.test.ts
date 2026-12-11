@@ -31,6 +31,21 @@ describe('a text that is no media type', () => {
     expect(refusal(text)).toBe(`${reason} ${String(index)}`);
   });
 
+  it('is refused at no index where its reason names no position', () => {
+    for (const text of ['texthtml', '', '\ud83d\ude00']) {
+      let thrown: unknown;
+      try {
+        parseMediaType(text);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown).toBeInstanceOf(MediaTypeSyntaxError);
+      expect((thrown as MediaTypeSyntaxError).reason).toBe('NO_SLASH');
+      // Absent, and not a member holding `undefined` or -1.
+      expect('index' in (thrown as MediaTypeSyntaxError)).toBe(false);
+    }
+  });
+
   it('is refused for each of the fourteen reasons somewhere in the table', () => {
     const all: readonly MediaTypeSyntaxReason[] = [
       'NO_SLASH',
@@ -71,11 +86,11 @@ describe('a text that is no media type', () => {
 });
 
 describe('the order the rules are judged in', () => {
-  const ordered: readonly (readonly [string, MediaTypeSyntaxReason, number])[] = [
+  const ordered: readonly (readonly [string, MediaTypeSyntaxReason, number | undefined])[] = [
     // The slash before everything: whatever else is wrong, a text with none is refused for it.
-    ['*', 'NO_SLASH', -1],
-    ['t\u00e9xt;a=', 'NO_SLASH', -1],
-    [' ', 'NO_SLASH', -1],
+    ['*', 'NO_SLASH', undefined],
+    ['t\u00e9xt;a=', 'NO_SLASH', undefined],
+    [' ', 'NO_SLASH', undefined],
     // The slash is the first one: what follows a later one is the subtype's.
     ['a/b/c', 'SUBTYPE_CHARACTER', 3],
     ['a//', 'SUBTYPE_CHARACTER', 2],
