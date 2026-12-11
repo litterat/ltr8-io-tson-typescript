@@ -48,8 +48,11 @@ export const LABEL: Readonly<Record<BytesEncoding, string>> = Object.freeze({
 /** Why and where a text is refused: what a `BytesSyntaxError` is made from. */
 export interface Refusal {
   readonly reason: BytesSyntaxReason;
-  readonly index: number;
+  /** The index the reason names, in UTF-16 units; absent for `LENGTH`, which names none. */
+  readonly index?: number;
 }
+
+const WRONG_LENGTH: Refusal = Object.freeze({ reason: 'LENGTH' });
 
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -140,9 +143,26 @@ export function scan(
   text: string,
   octets: Uint8Array | undefined,
 ): Refusal | undefined {
-  if (text.length % QUANTUM[encoding] !== 0) {
-    return { reason: 'LENGTH', index: -1 };
+  const quantum = QUANTUM[encoding];
+  const units = text.length % quantum === 0;
+  const refusal = units ? characters(encoding, text, octets) : WRONG_LENGTH;
+  if (refusal === undefined) {
+    return undefined;
   }
+  // A length counts code points, and is judged before any character. A text of the encoding is
+  // ASCII, where a unit is a code point, so only a refused text is counted again.
+  if (codePoints(text) % quantum !== 0) {
+    return WRONG_LENGTH;
+  }
+  // Fewer code points than units: a character beyond ASCII, which the scan stops at or before.
+  return units ? refusal : characters(encoding, text, undefined);
+}
+
+function characters(
+  encoding: BytesEncoding,
+  text: string,
+  octets: Uint8Array | undefined,
+): Refusal | undefined {
   switch (encoding) {
     case 'BASE64':
       return base64(BASE64_VALUES, text, octets);
@@ -153,6 +173,22 @@ export function scan(
     case 'BASE16':
       return base16(text, octets);
   }
+}
+
+/** The text's length in code points: a surrogate pair is one, and a lone surrogate one. */
+export function codePoints(text: string): number {
+  let count = text.length;
+  for (let i = 0; i + 1 < text.length; i++) {
+    const unit = text.charCodeAt(i);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        count -= 1;
+        i += 1;
+      }
+    }
+  }
+  return count;
 }
 
 /**

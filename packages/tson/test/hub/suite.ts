@@ -525,7 +525,8 @@ function textValue(raw: unknown): string | { readonly fault: string } {
 
 // ── the layout of a file ────────────────────────────────────────────────────────────────────
 
-function fileText(family: string, about: string, cases: readonly Json[]): string {
+/** A file of a suite as the contract lays it out, which is how a file is written. */
+export function fileText(family: string, about: string, cases: readonly Json[]): string {
   const lines = cases.map((c) => jsonText(c, CASE_KEYS));
   const head = `{"family": ${stringText(family)}, "about": ${stringText(about)}, "cases": [`;
   return `${head}\n${lines.join(',\n')}${lines.length > 0 ? '\n' : ''}]}\n`;
