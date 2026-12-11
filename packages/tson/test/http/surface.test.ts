@@ -18,6 +18,7 @@ describe('the surface of the library', () => {
         'isValidMediaType',
         'mediaTypeOptionViolations',
         'mediaTypeParser',
+        'mediaTypeRefusal',
         'parseMediaType',
         'tryParseMediaType',
         // A refusal.

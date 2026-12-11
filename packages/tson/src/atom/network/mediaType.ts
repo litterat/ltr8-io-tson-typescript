@@ -21,17 +21,21 @@
  * canonical texts are equal.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
 import {
   isMediaTypeName,
-  MediaTypeConstraintError,
   mediaTypeParser,
+  mediaTypeRefusal,
   mediaTypeSuffix,
-  MediaTypeSyntaxError,
   mediaTypeText,
-  parseMediaType as readMediaType,
+  tryParseMediaType,
   type MediaType,
   type MediaTypeConstraint,
+  type MediaTypeSyntaxRefusal,
 } from '../../http/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
@@ -84,7 +88,7 @@ function valueOf(mediaType: MediaType): MediaTypeValue {
  * sentences that quote the character refused are worded here for such a character, which a
  * message that already quotes the whole text quotes as it is written.
  */
-function sentence(text: string, refusal: MediaTypeSyntaxError): string {
+function sentence(text: string, refusal: MediaTypeSyntaxRefusal): string {
   const { reason, index } = refusal;
   // A refusal that names no position quotes no character.
   if (index === undefined) return refusal.detail;
@@ -163,21 +167,20 @@ function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => M
     suffixes: closed === 'TYPE' ? [] : (suffixes ?? []),
   });
   return (text) => {
-    let mediaType: MediaType;
-    try {
-      mediaType = parser.parse(text);
-    } catch (e) {
-      if (e instanceof MediaTypeSyntaxError) {
-        throw new TsonAtomParseError(
-          typeRef,
-          `'${text}' is not a media type: it ${sentence(text, e)}`,
-          'a media type',
-        );
+    const mediaType = parser.tryParse(text);
+    if (mediaType === undefined) {
+      // The library is asked why only once it has refused, and makes no error of its own.
+      const refused = parser.refusal(text);
+      if (refused === undefined) {
+        throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
       }
-      if (e instanceof MediaTypeConstraintError) {
-        throw outside(typeRef, text, facets, e.constraint, e.mediaType);
-      }
-      throw e;
+      throw 'reason' in refused
+        ? new TsonAtomParseError(
+            typeRef,
+            `'${text}' is not a media type: it ${sentence(text, refused)}`,
+            'a media type',
+          )
+        : outside(typeRef, text, facets, refused.constraint, refused.mediaType);
     }
     if (closed !== undefined) throw outside(typeRef, text, facets, closed, mediaType);
     return valueOf(mediaType);
@@ -188,12 +191,13 @@ function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => M
  * The media type `text` spells. Failing, the reason is worded to follow `it `: `has no '/', ...`.
  */
 export function parseMediaTypeText(text: string): Syntax<MediaTypeValue> {
-  try {
-    return syntaxSuccess(valueOf(readMediaType(text)));
-  } catch (e) {
-    if (e instanceof MediaTypeSyntaxError) return syntaxFailure(sentence(text, e));
-    throw e;
+  const mediaType = tryParseMediaType(text);
+  if (mediaType !== undefined) return syntaxSuccess(valueOf(mediaType));
+  const refused = mediaTypeRefusal(text);
+  if (refused === undefined) {
+    throw new TsonInternalError('media_type: a text refused has no refusal');
   }
+  return syntaxFailure(sentence(text, refused));
 }
 
 /**

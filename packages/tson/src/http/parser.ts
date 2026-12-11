@@ -3,7 +3,10 @@ import {
   MediaTypeConstraintError,
   MediaTypeSyntaxError,
   quote,
+  syntaxRefusal,
   type MediaTypeConstraint,
+  type MediaTypeRefusal,
+  type MediaTypeSyntaxRefusal,
 } from './errors.js';
 import { isMediaTypeName, isRefusal, scanMediaType, type MediaType } from './mediaType.js';
 
@@ -82,6 +85,17 @@ export interface MediaTypeParser {
 
   /** Whether `parse` would return a media type. It throws nothing: what is not a string is not one. */
   readonly isValid: (text: string) => boolean;
+
+  /**
+   * Why {@link parse} would refuse `text`, as data and without an error made, or `undefined`
+   * where it would return a media type: where the text is not a media type, the reason, the
+   * index and the detail a `MediaTypeSyntaxError` states, and where it is one and an option
+   * refuses it, the constraint and the media type a `MediaTypeConstraintError` states. The
+   * answer is frozen.
+   *
+   * @throws TypeError if `text` is not a string
+   */
+  readonly refusal: (text: string) => MediaTypeRefusal | undefined;
 
   /**
    * The first option, in the order `PARAMETERS`, `TYPE`, `SUFFIX`, that refuses the media type,
@@ -166,7 +180,18 @@ export function mediaTypeParser(options: MediaTypeParserOptions = {}): MediaType
     return tryParse(text) !== undefined;
   }
 
-  return Object.freeze({ options: settled, parse, tryParse, isValid, violation });
+  function refusal(text: string): MediaTypeRefusal | undefined {
+    const scanned = scanMediaType(string(text));
+    if (isRefusal(scanned)) {
+      return syntaxRefusal(scanned.reason, scanned.index, text);
+    }
+    const broken = violation(scanned);
+    return broken === undefined
+      ? undefined
+      : Object.freeze({ constraint: broken, mediaType: scanned });
+  }
+
+  return Object.freeze({ options: settled, parse, tryParse, isValid, refusal, violation });
 }
 
 /** Whether the subtype is the suffix, or ends with `+` and the suffix; both are in lower case. */
@@ -298,4 +323,17 @@ export function tryParseMediaType(text: string): MediaType | undefined {
  */
 export function isValidMediaType(text: string): boolean {
   return ANY.isValid(text);
+}
+
+/**
+ * Why and where {@link parseMediaType} would refuse `text`, as data and without an error made,
+ * or `undefined` where it would return a media type. The answer is frozen, and is what the
+ * `MediaTypeSyntaxError` of {@link parseMediaType} states: the same reason, the same index or
+ * none, and the same detail.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function mediaTypeRefusal(text: string): MediaTypeSyntaxRefusal | undefined {
+  const scanned = scanMediaType(string(text));
+  return isRefusal(scanned) ? syntaxRefusal(scanned.reason, scanned.index, text) : undefined;
 }
