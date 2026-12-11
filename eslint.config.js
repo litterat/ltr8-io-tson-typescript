@@ -107,6 +107,12 @@ export default defineConfig(
                 "number/ is a library, a number's text, its forms and its exact value; it must import nothing outside itself.",
             },
             {
+              target: './packages/tson/src/jsonpointer/**',
+              from: './packages/tson/src/!(jsonpointer)/**',
+              message:
+                'jsonpointer/ is a library, RFC 6901: a JSON Pointer read, written and evaluated; it must import nothing outside itself.',
+            },
+            {
               target: './packages/tson/src/internet/**',
               from: './packages/tson/src/!(internet)/**',
               message:
@@ -175,6 +181,7 @@ export default defineConfig(
       'packages/tson/src/http/**',
       'packages/tson/src/number/**',
       'packages/tson/src/internet/**',
+      'packages/tson/src/jsonpointer/**',
     ],
     rules: {
       'no-restricted-imports': [
@@ -214,6 +221,11 @@ export default defineConfig(
                 'Import number/ through number/index.js: it is the surface of a library, and the files behind it are its own.',
             },
             {
+              group: ['**/jsonpointer/*', '!**/jsonpointer/index.js'],
+              message:
+                'Import jsonpointer/ through jsonpointer/index.js: it is the surface of a library, and the files behind it are its own.',
+            },
+            {
               group: ['**/internet/*', '!**/internet/index.js'],
               message:
                 'Import internet/ through internet/index.js: it is the surface of a library, and the files behind it are its own.',
@@ -231,6 +243,7 @@ export default defineConfig(
       'packages/tson/src/datetime/**',
       'packages/tson/src/http/**',
       'packages/tson/src/number/**',
+      'packages/tson/src/jsonpointer/**',
     ],
     rules: {
       'no-restricted-imports': [
