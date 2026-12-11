@@ -51,6 +51,8 @@ describe('the surface of the library', () => {
         // A refusal.
         'DateTimeSyntaxError',
         'SpanSyntaxError',
+        'DateTimeTextError',
+        'SpanTextError',
         'DateConstraintError',
         'TimeConstraintError',
         'DateTimeConstraintError',

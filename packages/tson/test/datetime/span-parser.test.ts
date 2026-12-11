@@ -24,6 +24,7 @@ import {
   NANOS_PER_HOUR,
   NANOS_PER_MINUTE,
   NANOS_PER_SECOND,
+  NOT_A_TEXT,
   NOT_STRINGS,
   period,
 } from './values.js';
@@ -212,7 +213,7 @@ describe('a text a span parser with options reads', () => {
     const parsers = [durationParser({ max: HOUR }), periodParser()];
     for (const text of NOT_STRINGS) {
       for (const parser of parsers) {
-        expect(() => parser.parse(text as string)).toThrow(new TypeError('text must be a string'));
+        expect(() => parser.parse(text as string)).toThrow(new TypeError(NOT_A_TEXT));
         expect(parser.tryParse(text as string)).toBeUndefined();
         expect(parser.isValid(text as string)).toBe(false);
       }

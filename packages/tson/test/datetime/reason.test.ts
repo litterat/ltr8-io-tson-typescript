@@ -12,7 +12,7 @@ import {
   tryParseTime,
   type DateTimeSyntaxReason,
 } from '../../src/datetime/index.js';
-import { date, dateTime, isPrintableAscii, NOT_STRINGS, time } from './values.js';
+import { date, dateTime, isPrintableAscii, NOT_A_TEXT, NOT_STRINGS, time } from './values.js';
 
 type Format = 'DATE' | 'TIME' | 'DATE_TIME';
 
@@ -209,7 +209,7 @@ describe('a text that is not of the form', () => {
   it('is a TypeError where the text is not a string, and no value where nothing is thrown', () => {
     for (const text of NOT_STRINGS) {
       for (const format of ['DATE', 'TIME', 'DATE_TIME'] as const) {
-        expect(() => PARSE[format](text as string)).toThrow(new TypeError('text must be a string'));
+        expect(() => PARSE[format](text as string)).toThrow(new TypeError(NOT_A_TEXT));
         expect(TRY_PARSE[format](text as string)).toBeUndefined();
         expect(IS_VALID[format](text as string)).toBe(false);
       }

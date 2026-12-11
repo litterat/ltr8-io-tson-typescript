@@ -51,12 +51,46 @@ export interface Kind<T> {
 
 const NANO_DIGITS = 9;
 
-/** @throws TypeError if `text` is not a string */
-export function requireText(text: string): string {
-  if (typeof text !== 'string') {
-    throw new TypeError('text must be a string');
+/** The octets a call of `String.fromCharCode` is given at most. */
+const CHUNK = 4096;
+
+/**
+ * The text a scanner reads: a string as it is, and octets as the characters of their values, one
+ * a UTF-16 unit, so that an index into the one is the index into the other. Every character of
+ * every form is ASCII, where an octet of UTF-8 is its character; an octet past ASCII is a
+ * character past it, which no form holds, and is refused where it stands as any other is.
+ * Undefined for what is neither.
+ */
+function textOf(text: string | Uint8Array): string | undefined {
+  if (typeof text === 'string') {
+    return text;
   }
-  return text;
+  if (!(text instanceof Uint8Array)) {
+    return undefined;
+  }
+  let out = '';
+  for (let at = 0; at < text.length; at += CHUNK) {
+    out += String.fromCharCode(...text.subarray(at, at + CHUNK));
+  }
+  return out;
+}
+
+/** @throws TypeError if `text` is neither a string nor a `Uint8Array` */
+export function requireText(text: string | Uint8Array): string {
+  const read = textOf(text);
+  if (read === undefined) {
+    throw new TypeError('text must be a string or a Uint8Array');
+  }
+  return read;
+}
+
+/** What `scan` reads of `text` without refusing, or undefined for what is no text. */
+export function scanned<T>(
+  text: string | Uint8Array,
+  scan: (text: string, refuse: boolean) => T | undefined,
+): T | undefined {
+  const read = textOf(text);
+  return read === undefined ? undefined : scan(read, false);
 }
 
 /** @throws TypeError if `options` is not an object */

@@ -97,6 +97,20 @@ describe('§5.4 a host value read', () => {
     expect(Object.is(datetime.time.offset.totalMinutes, 0)).toBe(true);
   });
 
+  it('is the value Z reads to for -00:00, which the library tells from it, and is written Z', () => {
+    const time = createTimeParser('time', { kind: 'time_type' });
+    expect(time.read(token('12:00:00-00:00'))).toEqual(time.read(token('12:00:00Z')));
+    expect(time.write(time.read(token('12:00:00-00:00')))).toBe('12:00:00Z');
+    const datetime = createDateTimeParser('datetime', { kind: 'datetime_type' });
+    expect(datetime.read(token('2026-01-01T12:00:00-00:00'))).toEqual(
+      datetime.read(token('2026-01-01T12:00:00Z')),
+    );
+    expect(datetime.write(datetime.read(token('2026-01-01T12:00:00-00:00')))).toBe(
+      '2026-01-01T12:00:00Z',
+    );
+    expect(readTime('12:00:00-00:00')).toEqual(readTime('12:00:00Z'));
+  });
+
   it('is a fresh object, not frozen', () => {
     const date = createDateParser('date', { kind: 'date_type' }).read(token('2026-01-31'));
     const time = createTimeParser('time', { kind: 'time_type' }).read(token('12:00:00Z'));
@@ -159,11 +173,39 @@ describe('§5.4 a host value that is none of its atom is not written', () => {
   });
 });
 
+describe('§5.4 a T with no component after it, which the library reads after a day', () => {
+  const duration = createDurationParser('duration', { kind: 'duration_type' });
+
+  it.each(['P1DT', 'P0DT', '-P1DT', 'P106751DT'])('the duration %s is not of the atom', (text) => {
+    expect(() => duration.read(token(text))).toThrow(TsonAtomParseError);
+    expect(readDurationNanoseconds(text)).toBeUndefined();
+  });
+
+  it('is a parse error and not a magnitude refused, whatever the days', () => {
+    expect(() => duration.read(token('P400000DT'))).toThrow(TsonAtomParseError);
+    expect(() => duration.read(token('P400000D'))).toThrow(TsonAtomValidationError);
+  });
+
+  it('is a parse error and not a facet refused, whatever the facets', () => {
+    const bounded = createDurationParser('duration', {
+      kind: 'duration_type',
+      max: 3_600_000_000_000n,
+    });
+    expect(() => bounded.read(token('P1DT'))).toThrow(TsonAtomParseError);
+    expect(() => bounded.read(token('P1D'))).toThrow(TsonAtomValidationError);
+  });
+
+  it('a day with a component after its T is read', () => {
+    expect(duration.read(token('P1DT1H'))).toEqual({ nanoseconds: 90_000_000_000_000n });
+    expect(readDurationNanoseconds('P1DT0S')).toBe(86_400_000_000_000n);
+  });
+});
+
 describe('§5.4 a duration the library refuses', () => {
   const duration = createDurationParser('duration', { kind: 'duration_type' });
 
-  it('is a parse error where it is not of the form, a T with no component after it included', () => {
-    for (const text of ['P1DT', 'P0DT', '-P1DT', 'PT', 'P1M', 'PT1.5H', 'PT0.1234567890S']) {
+  it('is a parse error where it is not of the form', () => {
+    for (const text of ['PT', '-PT', 'P1WT', 'P1M', 'PT1.5H', 'PT0.1234567890S']) {
       expect(() => duration.read(token(text))).toThrow(TsonAtomParseError);
     }
   });

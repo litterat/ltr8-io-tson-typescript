@@ -64,8 +64,8 @@ export type DateTimeSyntaxReason =
  *   designator.
  * - `ORDER`: a designator of the span written after one that follows it in the form, or a second
  *   time: `PT1M1H`, `P1Y1Y`. The index is the designator.
- * - `END`: the text ends before its form is complete, a `T` with no component after it among
- *   them. The index is the length of the text.
+ * - `END`: the text ends before its form is complete: after a number with no designator, or
+ *   after the `.` of a fraction. The index is the length of the text.
  * - `TRAILING`: a character after the form is complete: after a duration's `W`, which stands
  *   alone, or its `S`, or a period's `M`. The index is that character.
  * - `EMPTY`: the text has no component: `P` or `PT`, with or without a sign. The index is the
@@ -126,6 +126,27 @@ export type DurationConstraint =
  */
 export type PeriodConstraint = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX' | 'MULTIPLE_OF';
 
+/**
+ * What keeps a date, a time or a date-time from having a text, where it holds what the form does
+ * not write, in the order a value is judged:
+ *
+ * - `YEAR`: a year that is an integer outside 0 to 9999, the form's four digits.
+ * - `OFFSET_SECONDS`: an offset of a number of minutes that is not whole, within a day either
+ *   way: an offset with seconds, where the form's is hours and minutes.
+ */
+export type DateTimeTextReason = 'YEAR' | 'OFFSET_SECONDS';
+
+/**
+ * What keeps a duration or a period from having a text, where it holds what the form does not
+ * write:
+ *
+ * - `MAGNITUDE`: a duration whose magnitude is past 2^63 - 1 nanoseconds, which no text reads
+ *   to.
+ * - `MONTHS_RANGE`: a period of a whole number of months outside -2147483648 to 2147483647,
+ *   which no text reads to.
+ */
+export type SpanTextReason = 'MAGNITUDE' | 'MONTHS_RANGE';
+
 /** The UTF-16 units of the text a message quotes at most. */
 const QUOTED = 40;
 
@@ -135,7 +156,8 @@ const QUOTED = 40;
  * in every port of this library. {@link detail} and the message are for reading and may change:
  * the message quotes at most the first 40 characters of the text, and shows each one outside
  * printable ASCII, and `"` and `\`, as `\uXXXX`, so that no text can break, forge or reorder a
- * line of a log.
+ * line of a log. Octets are quoted as the characters of their values, an octet past ASCII as
+ * `\u0080` to `\u00FF`.
  */
 export class DateTimeSyntaxError extends SyntaxError {
   override readonly name = 'DateTimeSyntaxError';
@@ -144,8 +166,10 @@ export class DateTimeSyntaxError extends SyntaxError {
   readonly reason: DateTimeSyntaxReason;
 
   /**
-   * The index, from 0, the {@link reason} names. Every character before it is ASCII, so it is the
-   * same counted in UTF-16 units, in code points or in UTF-8 octets.
+   * The index, from 0, the {@link reason} names: into the UTF-16 units of a string, as
+   * `String.prototype.charCodeAt` takes it, and into the octets of a `Uint8Array`. Every
+   * character before it is ASCII, so for a string it is also the index counted in code points
+   * and in the octets of its UTF-8.
    */
   readonly index: number;
 
@@ -176,8 +200,10 @@ export class SpanSyntaxError extends SyntaxError {
   readonly reason: SpanSyntaxReason;
 
   /**
-   * The index, from 0, the {@link reason} names. Every character before it is ASCII, so it is the
-   * same counted in UTF-16 units, in code points or in UTF-8 octets.
+   * The index, from 0, the {@link reason} names: into the UTF-16 units of a string, as
+   * `String.prototype.charCodeAt` takes it, and into the octets of a `Uint8Array`. Every
+   * character before it is ASCII, so for a string it is also the index counted in code points
+   * and in the octets of its UTF-8.
    */
   readonly index: number;
 
@@ -192,6 +218,45 @@ export class SpanSyntaxError extends SyntaxError {
     this.reason = reason;
     this.index = index;
     this.detail = detail;
+  }
+}
+
+/**
+ * Thrown by `dateText`, `timeText` and `dateTimeText` when the value's fields hold what RFC
+ * 3339's form does not write: it is refused, and not written as text `parse` would refuse or
+ * read to another value. {@link reason} says which part the form does not write. A value has no
+ * position, so there is no index. The message is for reading and may change.
+ *
+ * A value that is none of its type, month 13 or a field that is no integer, is no such refusal:
+ * it is a plain `RangeError`, or a `TypeError`.
+ */
+export class DateTimeTextError extends RangeError {
+  override readonly name = 'DateTimeTextError';
+
+  /** What the form does not write. */
+  readonly reason: DateTimeTextReason;
+
+  constructor(reason: DateTimeTextReason, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+/**
+ * Thrown by `durationText` and `periodText` when the value is past what the form reads: it is
+ * refused, and not written as text `parse` would refuse. {@link reason} says which range it is
+ * past. A value has no position, so there is no index. The message is for reading and may
+ * change.
+ */
+export class SpanTextError extends RangeError {
+  override readonly name = 'SpanTextError';
+
+  /** What the form does not write. */
+  readonly reason: SpanTextReason;
+
+  constructor(reason: SpanTextReason, message: string) {
+    super(message);
+    this.reason = reason;
   }
 }
 

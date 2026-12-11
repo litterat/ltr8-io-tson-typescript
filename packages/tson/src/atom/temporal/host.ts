@@ -3,9 +3,15 @@
  * (`datetime/index.ts`), which reads and writes every text of §5.4's `date`, `time`, `datetime`,
  * `duration` and `period`. Nothing here scans a token: the grammar is the library's.
  *
- * Three answers are this processor's and not the library's, each a step taken here on a value the
- * library has read:
+ * Five answers are this processor's and not the library's, each a step taken here on a text or
+ * on a value the library has read:
  *
+ * - **`-00:00` is the offset `Z` is.** §5.4 makes the offset a spelling and `-00:00` "the same
+ *   instant as `Z`", and `UtcOffset` has one zero: the library's `unknownOffset`, which tells the
+ *   two apart, is not carried, and a value read from `-00:00` is written `Z`.
+ * - **A `duration`'s `T` is followed by a component.** §5.4 names RFC 3339 Appendix A's
+ *   `dur-time`, `"T" (dur-hour / dur-minute / dur-second)`, so `P1DT` is no token of the atom,
+ *   where the library reads a `T` that ends the text after a day as the day alone.
  * - **An offset is within ±18:00.** `UtcOffset.totalMinutes` is -1080 to 1080, so a `time` or a
  *   `datetime` written in a wider offset, which the library reads as written, is no value here
  *   and its token is not of the atom.
@@ -215,11 +221,22 @@ export function epochSeconds(value: PlainDateTime): number {
 }
 
 /**
+ * Whether a token ends in the `T` of a duration's time part with no component after it, which no
+ * `duration` does (§5.4, RFC 3339 Appendix A `dur-time`). A text of the library's form that ends
+ * in `T` is a day and that `T`, `P1DT`, which the library reads as the day alone; every other
+ * text that ends in `T` the library refuses too.
+ */
+export function endsInBareT(text: string): boolean {
+  return text.endsWith('T');
+}
+
+/**
  * The nanoseconds a `duration` token names (§5.4), or undefined where it names none: one not of
- * the form, or one whose magnitude is past 2^63 - 1 nanoseconds.
+ * the form, a `T` with no component after it among them, or one whose magnitude is past 2^63 - 1
+ * nanoseconds.
  */
 export function readDurationNanoseconds(text: string): bigint | undefined {
-  return tryParseDuration(text)?.nanoseconds;
+  return endsInBareT(text) ? undefined : tryParseDuration(text)?.nanoseconds;
 }
 
 /**

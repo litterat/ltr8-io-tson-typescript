@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dateText,
   dateTimeText,
+  DateTimeTextError,
   durationText,
   parseDate,
   parseDateTime,
@@ -9,6 +10,7 @@ import {
   parsePeriod,
   parseTime,
   periodText,
+  SpanTextError,
   timeText,
   type Duration,
   type OffsetDateTime,
@@ -122,7 +124,7 @@ describe('the text of a value', () => {
 
   it('is the shortest spelling of a text read', () => {
     expect(timeText(parseTime('12:00:00.500z'))).toBe('12:00:00.5Z');
-    expect(timeText(parseTime('12:00:00.000000000-00:00'))).toBe('12:00:00Z');
+    expect(timeText(parseTime('12:00:00.000000000-00:00'))).toBe('12:00:00-00:00');
     expect(timeText(parseTime('12:00:00+00:00'))).toBe('12:00:00Z');
     expect(dateTimeText(parseDateTime('2026-01-01t20:00:00.10+00:00'))).toBe(
       '2026-01-01T20:00:00.1Z',
@@ -153,18 +155,127 @@ describe('the text of a value', () => {
   });
 });
 
-describe('a value the form cannot spell', () => {
+/** What `write` threw, which is the form's own refusal of a value: its class and its reason. */
+function unwritten(write: () => string): { type: unknown; reason: unknown; message: string } {
+  try {
+    write();
+  } catch (e) {
+    if (e instanceof DateTimeTextError || e instanceof SpanTextError) {
+      return { type: e.constructor, reason: e.reason, message: e.message };
+    }
+    throw e;
+  }
+  throw new Error('nothing was refused');
+}
+
+describe('a value whose fields hold what the form does not write', () => {
   it.each([
     [date(-1, 12, 31), 'date.year is -1, not an integer from 0 to 9999'],
     [date(10_000, 1, 1), 'date.year is 10000, not an integer from 0 to 9999'],
+    [date(-5, 13, 40), 'date.year is -5, not an integer from 0 to 9999'],
+  ])('refuses the date %j for its year', (value, message) => {
+    expect(unwritten(() => dateText(value))).toEqual({
+      type: DateTimeTextError,
+      reason: 'YEAR',
+      message,
+    });
+  });
+
+  it.each([
+    [time(12, 0, 0, 0, 0.5), 'time.offsetMinutes is 0.5, not an integer from -1439 to 1439'],
+    [time(10, 0, 0, 0, 60.5), 'time.offsetMinutes is 60.5, not an integer from -1439 to 1439'],
+    [
+      time(12, 0, 0, 0, -3601 / 60),
+      `time.offsetMinutes is ${String(-3601 / 60)}, not an integer from -1439 to 1439`,
+    ],
+  ])('refuses the time %j for the seconds of its offset', (value, message) => {
+    expect(unwritten(() => timeText(value))).toEqual({
+      type: DateTimeTextError,
+      reason: 'OFFSET_SECONDS',
+      message,
+    });
+  });
+
+  it('refuses a date-time for its year before the seconds of its offset', () => {
+    expect(unwritten(() => dateTimeText(dateTime(10_000, 1, 1, 12, 0, 0, 0, 0.5))).reason).toBe(
+      'YEAR',
+    );
+    expect(unwritten(() => dateTimeText(dateTime(-5, 1, 1, 12, 0, 0, 0, 0))).reason).toBe('YEAR');
+    expect(unwritten(() => dateTimeText(dateTime(2026, 1, 31, 12, 0, 0, 0, 0.5))).reason).toBe(
+      'OFFSET_SECONDS',
+    );
+  });
+
+  it.each([LONGEST + 1n, -LONGEST - 1n, 400_000n * NANOS_PER_DAY, -(2n ** 63n)])(
+    'refuses the duration of %d nanoseconds for its magnitude',
+    (nanoseconds) => {
+      expect(unwritten(() => durationText(duration(nanoseconds)))).toEqual({
+        type: SpanTextError,
+        reason: 'MAGNITUDE',
+        message: `duration.nanoseconds is ${nanoseconds.toString()}, of a magnitude past 2^63 - 1`,
+      });
+    },
+  );
+
+  it.each([2_147_483_648, -2_147_483_649, 2 ** 53])(
+    'refuses the period of %d months for their range',
+    (months) => {
+      expect(unwritten(() => periodText(period(months)))).toEqual({
+        type: SpanTextError,
+        reason: 'MONTHS_RANGE',
+        message: `period.months is ${String(months)}, not an integer from -2147483648 to 2147483647`,
+      });
+    },
+  );
+
+  it('is a RangeError, with a name of its own and no index', () => {
+    const year = (() => {
+      try {
+        return dateText(date(10_000, 1, 1));
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect(year).toBeInstanceOf(RangeError);
+    expect((year as Error).name).toBe('DateTimeTextError');
+    expect('index' in (year as object)).toBe(false);
+    const magnitude = (() => {
+      try {
+        return durationText(duration(LONGEST + 1n));
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect(magnitude).toBeInstanceOf(RangeError);
+    expect((magnitude as Error).name).toBe('SpanTextError');
+    expect('index' in (magnitude as object)).toBe(false);
+  });
+});
+
+/** What `write` threw, which is a plain `RangeError` and no refusal of the form's own. */
+function notAValue(write: () => string): string {
+  try {
+    write();
+  } catch (e) {
+    if (e instanceof RangeError && e.constructor === RangeError) {
+      return e.message;
+    }
+    throw e;
+  }
+  throw new Error('nothing was refused');
+}
+
+describe('a value that is none of its type', () => {
+  it.each([
     [date(2026, 13, 1), 'date.month is 13, not an integer from 1 to 12'],
     [date(2026, 0, 1), 'date.month is 0, not an integer from 1 to 12'],
     [date(2023, 2, 29), 'date.day is 29, not an integer from 1 to 28'],
     [date(2026, 4, 31), 'date.day is 31, not an integer from 1 to 30'],
     [date(2026, 1, 1.5), 'date.day is 1.5, not an integer from 1 to 31'],
     [date(Number.NaN, 1, 1), 'date.year is NaN, not an integer from 0 to 9999'],
+    [date(2026.5, 1, 1), 'date.year is 2026.5, not an integer from 0 to 9999'],
   ])('refuses the date %j', (value, message) => {
-    expect(() => dateText(value)).toThrow(new RangeError(message));
+    expect(notAValue(() => dateText(value))).toBe(message);
   });
 
   it.each([
@@ -184,41 +295,35 @@ describe('a value the form cannot spell', () => {
       'time.nanosecond is 500000000, not an integer from 0 to 999',
     ],
     [time(10, 0, 0, 0, 1440), 'time.offsetMinutes is 1440, not an integer from -1439 to 1439'],
-    [time(10, 0, 0, 0, 60.5), 'time.offsetMinutes is 60.5, not an integer from -1439 to 1439'],
+    [time(10, 0, 0, 0, 1439.5), 'time.offsetMinutes is 1439.5, not an integer from -1439 to 1439'],
+    [time(10, 0, 0, 0, Number.NaN), 'time.offsetMinutes is NaN, not an integer from -1439 to 1439'],
+    // An offset with seconds is the form's refusal only of a value that is otherwise a time.
+    [time(24, 0, 0, 0, 0.5), 'time.hour is 24, not an integer from 0 to 23'],
+    [
+      { ...time(10, 0, 0, 0, 60), unknownOffset: true },
+      'time.unknownOffset is set with offsetMinutes 60, where the unknown local offset, -00:00, is 0',
+    ],
   ])('refuses the time %j', (value, message) => {
-    expect(() => timeText(value)).toThrow(new RangeError(message));
+    expect(notAValue(() => timeText(value))).toBe(message);
   });
 
   it('refuses a date-time for its date before its time', () => {
-    expect(() => dateTimeText(dateTime(10_000, 1, 1, 24, 0, 0, 0, 0))).toThrow(
-      new RangeError('dateTime.year is 10000, not an integer from 0 to 9999'),
+    expect(notAValue(() => dateTimeText(dateTime(2026, 2, 30, 24, 0, 0, 0, 0)))).toBe(
+      'dateTime.day is 30, not an integer from 1 to 28',
     );
-    expect(() => dateTimeText(dateTime(-1, 12, 31, 4, 0, 0, 0, 0))).toThrow(
-      new RangeError('dateTime.year is -1, not an integer from 0 to 9999'),
+    expect(notAValue(() => dateTimeText(dateTime(2026, 2, 30, 12, 0, 0, 0, 0.5)))).toBe(
+      'dateTime.day is 30, not an integer from 1 to 28',
     );
-    expect(() => dateTimeText(dateTime(2026, 1, 1, 24, 0, 0, 0, 0))).toThrow(
-      new RangeError('dateTime.hour is 24, not an integer from 0 to 23'),
+    expect(notAValue(() => dateTimeText(dateTime(2026, 1, 1, 24, 0, 0, 0, 0)))).toBe(
+      'dateTime.hour is 24, not an integer from 0 to 23',
     );
   });
 
-  it.each([LONGEST + 1n, -LONGEST - 1n, 400_000n * NANOS_PER_DAY, -(2n ** 63n)])(
-    'refuses the duration of %d nanoseconds',
-    (nanoseconds) => {
-      expect(() => durationText(duration(nanoseconds))).toThrow(
-        new RangeError(
-          `duration.nanoseconds is ${nanoseconds.toString()}, of a magnitude past 2^63 - 1`,
-        ),
-      );
-    },
-  );
-
-  it.each([2_147_483_648, -2_147_483_649, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+  it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY])(
     'refuses the period of %d months',
     (months) => {
-      expect(() => periodText(period(months))).toThrow(
-        new RangeError(
-          `period.months is ${String(months)}, not an integer from -2147483648 to 2147483647`,
-        ),
+      expect(notAValue(() => periodText(period(months)))).toBe(
+        `period.months is ${String(months)}, not an integer from -2147483648 to 2147483647`,
       );
     },
   );
@@ -260,6 +365,9 @@ describe('a value the form cannot spell', () => {
     expect(() => periodText({ months: 1n } as unknown as Period)).toThrow(
       new TypeError('period.months must be a number'),
     );
+    expect(() =>
+      timeText({ ...time(1, 2, 3, 0, 0), unknownOffset: 'yes' } as unknown as OffsetTime),
+    ).toThrow(new TypeError('time.unknownOffset must be a boolean'));
   });
 });
 

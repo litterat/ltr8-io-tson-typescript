@@ -3,9 +3,11 @@
  * with its offset, a date-time, and a span cut in two as XML Schema 1.1 cuts it, a duration that
  * is an exact length of time and a period that is a number of calendar months.
  *
- * Each is read from its text to a frozen plain value and written back to it, by the strict form
- * and nothing wider, and a text refused says why and where. A parser made with options also
- * holds a value within bounds, on a grid of the fraction of a second, or to a step. Dates, times
+ * Each is read from its text, a string or the octets of one, to a frozen plain value and written
+ * back to it, by the strict form and nothing wider. A text refused says why and where, and a
+ * value whose fields hold what the form does not write says why it has no text. A parser made
+ * with options also holds a value within bounds, on a grid of the fraction of a second, or to a
+ * step. A time keeps its offset as it is written, the unknown local offset included. Dates, times
  * and date-times are ordered, and a date-time answers its instant. Nothing here reads a clock or
  * a time zone, and nothing adds a span to a date.
  *
@@ -89,20 +91,24 @@ export {
 // Options no parser can be built with.
 export { type OptionViolation } from './options.js';
 
-// Why and where a text was refused, and which option refused a value.
+// Why and where a text was refused, which option refused a value, and why a value has no text.
 export {
   DateConstraintError,
   DateTimeConstraintError,
   DateTimeSyntaxError,
+  DateTimeTextError,
   DurationConstraintError,
   PeriodConstraintError,
   SpanSyntaxError,
+  SpanTextError,
   TimeConstraintError,
   type DateConstraint,
   type DateTimeConstraint,
   type DateTimeSyntaxReason,
+  type DateTimeTextReason,
   type DurationConstraint,
   type PeriodConstraint,
   type SpanSyntaxReason,
+  type SpanTextReason,
   type TimeConstraint,
 } from './errors.js';
