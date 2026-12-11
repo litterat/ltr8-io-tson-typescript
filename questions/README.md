@@ -23,7 +23,7 @@ declares none there.
 | `number`      |    15 | 2,954 | all  |                     0 |
 | `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,665 | all  |                     0 |
-| `jsonpointer` |    17 | 2,941 | all  |                     0 |
+| `jsonpointer` |    17 | 2,957 | all  |                     0 |
 | `internet`    |    27 | 3,579 | all  |                     0 |
 
 No difference is listed, and that is not the same as no disagreement. Where a case and this

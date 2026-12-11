@@ -44,17 +44,32 @@ import {
  * A case's `input` is read as a string and, where it holds no lone surrogate, as its UTF-8
  * octets too, where a refusal's index counts octets. A case's `octets` are read as octets alone:
  * they are the UTF-8 of no string.
+ *
+ * Every pointer a case accepts or states is asked the questions the hub's README asks of every
+ * accepted case: the text written read back, the tokens of the pointer made from them, the
+ * parent and its child, the pointer of no token, and the fragment's pointer read against the one
+ * made.
  */
 
 const POINTER_REASONS = { START: true, ESCAPE: true, ENCODING: true };
 
+/** A token holding a lone surrogate is no token, and the writer is refused it. */
+const WRITER_REASONS = ['ENCODING'];
+
 const FORMATS: Readonly<Record<string, Format>> = {
-  pointer: { options: [], reasons: POINTER_REASONS, constraints: [], writes: true },
+  pointer: {
+    options: [],
+    reasons: POINTER_REASONS,
+    constraints: [],
+    writes: true,
+    writerReasons: WRITER_REASONS,
+  },
   fragment: {
     options: [],
     reasons: { CHARACTER: true, PERCENT: true, ...POINTER_REASONS },
     constraints: [],
     writes: true,
+    writerReasons: WRITER_REASONS,
   },
   'array-index': { options: [], reasons: {}, constraints: [], writes: false },
 };
@@ -131,39 +146,84 @@ function question(
   };
 }
 
-/** The pointer of `tokens`, as each way of making one makes it, and what it answers of them. */
-function made(tokens: readonly string[]): string[] {
-  const out: string[] = [];
-  const pointer = jsonPointerFromTokens(tokens);
-  let built = EMPTY_JSON_POINTER;
-  for (const token of tokens) built = jsonPointerChild(built, token);
-  if (built !== pointer) {
-    out.push(
-      `jsonPointerChild built ${JSON.stringify(built)}, and jsonPointerFromTokens ` +
-        JSON.stringify(pointer),
-    );
-  }
-  const read = jsonDiffers(jsonPointerTokens(pointer), tokens);
-  if (read !== undefined) out.push(`jsonPointerTokens of the pointer made read ${read}`);
-  const parent = jsonPointerParent(pointer);
-  const expected = tokens.length === 0 ? undefined : jsonPointerFromTokens(tokens.slice(0, -1));
-  if (parent !== expected) {
-    out.push(`jsonPointerParent answered ${JSON.stringify(parent)}`);
-  }
-  return out;
+/**
+ * The pointer of `tokens`, as each way of making one makes it: at once, and from the pointer of
+ * no token a child at a time.
+ */
+function madeEachWay(tokens: readonly string[]): Readonly<Record<string, () => JsonPointer>> {
+  return {
+    jsonPointerFromTokens: () => jsonPointerFromTokens(tokens),
+    jsonPointerChild: () =>
+      tokens.reduce<JsonPointer>(
+        (pointer, token) => jsonPointerChild(pointer, token),
+        EMPTY_JSON_POINTER,
+      ),
+  };
 }
 
-/** The form's text of `tokens` written, and that text read back to the same pointer. */
-function written(c: HubCase, reads: Reads, tokens: readonly string[]): string[] {
-  const pointer = jsonPointerFromTokens(tokens);
-  const out = judgeWrite(c, () => reads.write(pointer));
+/** Whether what was thrown is the library's refusal of a token to write. */
+function isTokenRefusal(thrown: unknown): boolean {
+  return thrown instanceof RangeError;
+}
+
+/**
+ * The questions the hub's README asks of every pointer a case accepts or states: `pointer` the
+ * pointer read, or made where the case states a value; `tokens` its tokens as the case states
+ * them.
+ */
+function derived(
+  c: HubCase,
+  reads: Reads,
+  pointer: JsonPointer,
+  tokens: readonly string[],
+): string[] {
+  const out: string[] = [];
+  for (const [name, make] of Object.entries(madeEachWay(tokens))) {
+    const made = make();
+    const read = jsonDiffers(jsonPointerTokens(made), tokens);
+    if (read !== undefined) out.push(`jsonPointerTokens of the pointer ${name} made read ${read}`);
+    // A pointer has one text, so the pointer read from either form is the pointer made.
+    if (made !== pointer) {
+      out.push(
+        `${name} made ${JSON.stringify(made)}, and the pointer is ${JSON.stringify(pointer)}`,
+      );
+    }
+  }
+  out.push(...judgeWrite(c, () => reads.write(pointer)));
   if (c.written !== undefined) {
     const back = reads.tryParse(c.written);
     if (back !== pointer) {
       out.push(`tryParse${reads.name} of the text written read ${JSON.stringify(back)}`);
     }
   }
+  const parent = jsonPointerParent(pointer);
+  const last = tokens.at(-1);
+  if (last === undefined) {
+    if (parent !== undefined) out.push(`jsonPointerParent answered ${JSON.stringify(parent)}`);
+  } else {
+    const expected = jsonPointerFromTokens(tokens.slice(0, -1));
+    if (parent !== expected) {
+      out.push(
+        `jsonPointerParent answered ${JSON.stringify(parent)}, expected ${JSON.stringify(expected)}`,
+      );
+    } else if (jsonPointerChild(parent, last) !== pointer) {
+      out.push('the parent with the last token as its child is not the pointer');
+    }
+  }
+  if (EMPTY_JSON_POINTER !== '' || jsonPointerFromTokens([]) !== '') {
+    out.push('the pointer of no token has a text that is not empty');
+  }
   return out;
+}
+
+/** A value the case states: written, or refused by each way of making the pointer. */
+function judgeValue(c: HubCase, reads: Reads, tokens: readonly string[]): string[] {
+  if (c.refused !== undefined) {
+    return Object.entries(madeEachWay(tokens)).flatMap(([name, make]) =>
+      judgeWrite(c, () => reads.write(make()), isTokenRefusal).map((said) => `${name}: ${said}`),
+    );
+  }
+  return derived(c, reads, jsonPointerFromTokens(tokens), tokens);
 }
 
 function judgeArrayIndex(c: HubCase): string[] {
@@ -189,7 +249,7 @@ function judge(c: HubCase): string[] {
   if (c.value !== undefined) {
     const tokens = tokensOf(c.value);
     if (tokens === undefined) return ['the value is no array of strings'];
-    return [...made(tokens), ...written(c, reads, tokens)];
+    return judgeValue(c, reads, tokens);
   }
 
   const out: string[] = [];
@@ -229,7 +289,9 @@ function judge(c: HubCase): string[] {
   if (c.accepted !== undefined) {
     const tokens = tokensOf(c.accepted);
     if (tokens === undefined) return [...out, 'accepted is no array of strings'];
-    out.push(...made(tokens), ...written(c, reads, tokens));
+    const read = reads.tryParse(text ?? c.octets ?? '');
+    if (read === undefined) return out;
+    out.push(...derived(c, reads, read, tokens));
   }
   return out;
 }
