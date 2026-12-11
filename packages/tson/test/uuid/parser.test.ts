@@ -16,8 +16,9 @@ import {
 } from '../../src/uuid/index.js';
 
 /**
- * `uuidParser`: its options, the order they are judged in, what each refuses, and the forms that
- * do not throw agreeing with `parse`, as `tryParseUuid` and `isValidUuid` agree with `parseUuid`.
+ * `uuidParser`: its options, the order they are judged in, what each refuses and that a refusal
+ * names the option that made it, and the forms that do not throw agreeing with `parse`, as
+ * `tryParseUuid` and `isValidUuid` agree with `parseUuid`.
  */
 const NIL = '00000000-0000-0000-0000-000000000000';
 const MAX = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
@@ -48,8 +49,8 @@ const V7_ONLY = uuidParser({ versions: [7] });
 const MICROSOFT_ONLY = uuidParser({ variants: ['MICROSOFT_COMPATIBLE'] });
 
 type Verdict = UuidConstraint | undefined;
-const variant: Verdict = 'VARIANT';
-const version: Verdict = 'VERSION';
+const variant: Verdict = 'VARIANTS';
+const version: Verdict = 'VERSIONS';
 const admitted: Verdict = undefined;
 
 /** What a developer writes, the parser, and its verdict on each of `UUIDS` in their order. */
@@ -78,12 +79,12 @@ const VERDICTS: readonly (readonly [string, UuidParser, readonly Verdict[]])[] =
   [
     'versions: [1, 6, 7]',
     TIME_BASED,
-    [variant, variant, admitted, version, admitted, admitted, variant, variant, variant, version],
+    [version, version, admitted, version, admitted, admitted, version, version, version, version],
   ],
   [
     'versions: [7]',
     V7_ONLY,
-    [variant, variant, version, version, version, admitted, variant, variant, variant, version],
+    [version, version, version, version, version, admitted, version, version, version, version],
   ],
   [
     'variants: [MICROSOFT_COMPATIBLE]',
@@ -157,13 +158,25 @@ describe('uuidParser', () => {
     expect(UUIDS.map((text) => parser.violation(parseUuid(text)))).toEqual(verdicts);
   });
 
-  it('the variant is judged before the version', () => {
+  it('variants is judged before versions, and a refusal names the option that made it', () => {
     const parser = uuidParser({ variants: ['IETF', 'NCS_COMPATIBLE'], versions: [7] });
+    // A variant `variants` does not list; one it lists, which has no version; a version
+    // `versions` does not list; and one it does.
     expect([MICROSOFT, NCS, V4, V7].map((text) => parser.violation(parseUuid(text)))).toEqual([
-      'VARIANT',
-      'VARIANT',
-      'VERSION',
+      'VARIANTS',
+      'VERSIONS',
+      'VERSIONS',
       undefined,
+    ]);
+  });
+
+  it('a variant refused by both options is refused by variants', () => {
+    const parser = uuidParser({ variants: ['IETF'], versions: [4] });
+    expect([NIL, MAX, NCS, V7].map((text) => outcome(parser, text))).toEqual([
+      `VARIANTS ${NIL}`,
+      `VARIANTS ${MAX}`,
+      `VARIANTS ${NCS}`,
+      `VERSIONS ${V7}`,
     ]);
   });
 
@@ -175,8 +188,8 @@ describe('uuidParser', () => {
       others.map((uuid) => withVariants.violation(uuid)),
       withVariants.isValid(V4),
     ]).toEqual([
-      ['VARIANT', 'VARIANT', 'VARIANT', 'VARIANT', 'VARIANT'],
-      ['VARIANT', 'VARIANT', 'VARIANT', 'VARIANT', 'VARIANT'],
+      ['VERSIONS', 'VERSIONS', 'VERSIONS', 'VERSIONS', 'VERSIONS'],
+      ['VERSIONS', 'VERSIONS', 'VERSIONS', 'VERSIONS', 'VERSIONS'],
       true,
     ]);
   });
@@ -239,7 +252,7 @@ describe('uuidParser', () => {
       V7,
       undefined,
       true,
-      'VERSION',
+      'VERSIONS',
     ]);
   });
 
@@ -304,22 +317,30 @@ describe('uuidParser', () => {
   });
 
   it('a refusal carries the constraint and the UUID', () => {
-    const ofVariant = refusalOf(() => V7_ONLY.parse(NIL));
+    const ofVariant = refusalOf(() => OF_THE_RFC.parse(NIL));
+    const ofNoVersion = refusalOf(() => V7_ONLY.parse(NIL));
     const ofVersion = refusalOf(() => V7_ONLY.parse(V4.toUpperCase()));
-    expect([ofVariant, ofVersion]).toEqual([
-      new UuidConstraintError('VARIANT', NIL_UUID),
-      new UuidConstraintError('VERSION', parseUuid(V4)),
+    expect([ofVariant, ofNoVersion, ofVersion]).toEqual([
+      new UuidConstraintError('VARIANTS', NIL_UUID),
+      new UuidConstraintError('VERSIONS', NIL_UUID),
+      new UuidConstraintError('VERSIONS', parseUuid(V4)),
     ]);
-    expect([ofVariant, ofVersion]).toEqual([
+    expect([ofVariant, ofNoVersion, ofVersion]).toEqual([
       expect.objectContaining({
         name: 'UuidConstraintError',
-        constraint: 'VARIANT',
+        constraint: 'VARIANTS',
         uuid: NIL,
         message: `${NIL} is of the variant NCS_COMPATIBLE, which is not admitted`,
       }),
       expect.objectContaining({
         name: 'UuidConstraintError',
-        constraint: 'VERSION',
+        constraint: 'VERSIONS',
+        uuid: NIL,
+        message: `${NIL} is of the variant NCS_COMPATIBLE and has no version, which is not admitted`,
+      }),
+      expect.objectContaining({
+        name: 'UuidConstraintError',
+        constraint: 'VERSIONS',
         uuid: V4,
         message: `${V4} is version 4, which is not admitted`,
       }),
@@ -355,14 +376,14 @@ describe('uuidParser', () => {
 
   const notStrings: readonly unknown[] = [undefined, null, 12345, {}, [V4]];
 
-  it.each(notStrings)('parse refuses %j, which is no string, with a TypeError', (value) => {
+  it.each(notStrings)('parse refuses %j, which is no text, with a TypeError', (value) => {
     expect(refusalOf(() => V7_ONLY.parse(value as string))).toEqual(
-      new TypeError('text must be a string'),
+      new TypeError('text must be a string or a Uint8Array'),
     );
   });
 
   it.each(notStrings)(
-    '%j, which is no string, is no UUID to the forms that do not throw',
+    '%j, which is no text, is no UUID to the forms that do not throw',
     (value) => {
       expect([V7_ONLY.tryParse(value as string), V7_ONLY.isValid(value as string)]).toEqual([
         undefined,

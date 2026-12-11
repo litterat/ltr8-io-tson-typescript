@@ -141,8 +141,10 @@ describe('parseUuid', () => {
     );
   });
 
-  it.each(NOT_STRINGS)('refuses %j, which is no string, with a TypeError', (value) => {
-    expect(() => parseUuid(value as string)).toThrow(new TypeError('text must be a string'));
+  it.each(NOT_STRINGS)('refuses %j, which is no text, with a TypeError', (value) => {
+    expect(() => parseUuid(value as string)).toThrow(
+      new TypeError('text must be a string or a Uint8Array'),
+    );
   });
 });
 
@@ -161,7 +163,7 @@ describe('tryParseUuid and isValidUuid', () => {
 
   // An array of one text reads as that text wherever a value is made into a string.
   it.each([...NOT_STRINGS, [VALID]])(
-    'answer nothing for %j, which is no string, and throw nothing',
+    'answer nothing for %j, which is no text, and throw nothing',
     (value) => {
       expect([tryParseUuid(value as string), isValidUuid(value as string)]).toEqual([
         undefined,
