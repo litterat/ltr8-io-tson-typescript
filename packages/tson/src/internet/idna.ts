@@ -68,13 +68,19 @@ export interface IdnaViolation {
   readonly rule: IdnaRule;
   /**
    * The index of the offending character in the label judged, counted in UTF-16 units as
-   * `String.prototype.codePointAt` takes it, or -1 where the refusal has no place.
+   * `String.prototype.codePointAt` takes it; absent where the refusal has no place.
    */
-  readonly index: number;
-  /** The offending code point, or -1 where the refusal has none. */
-  readonly codePoint: number;
+  readonly index?: number;
+  /** The offending code point; absent where the refusal has none. */
+  readonly codePoint?: number;
   /** The refusal in English. It names a code point as `U+XXXX` and quotes none of the label. */
   readonly message: string;
+}
+
+/** A violation by one character of a label, which has a place and a code point. */
+export interface IdnaCharacterViolation extends IdnaViolation {
+  readonly index: number;
+  readonly codePoint: number;
 }
 
 /**
@@ -279,7 +285,7 @@ export function idnaPermitted(label: string, index: number): boolean {
  *
  * @throws TypeError if `label` is not a string
  */
-export function idnaCharacterViolation(label: string): IdnaViolation | undefined {
+export function idnaCharacterViolation(label: string): IdnaCharacterViolation | undefined {
   requireString(label, 'label');
   for (let i = 0; i < label.length;) {
     const codePoint = label.codePointAt(i) ?? 0;

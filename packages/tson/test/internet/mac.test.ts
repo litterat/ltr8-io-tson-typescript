@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  eui48Text,
+  eui64Text,
   isValidEui48,
   isValidEui64,
   MacAddressSyntaxError,
@@ -150,5 +152,31 @@ describe('an EUI refusal', () => {
     const octets = parseEui48('00-1B-63-84-45-E6');
     octets.fill(0);
     expect(Array.from(parseEui48('00-1B-63-84-45-E6'))).toEqual([0, 0x1b, 0x63, 0x84, 0x45, 0xe6]);
+  });
+});
+
+describe('an EUI written', () => {
+  it("is RFC 9542's notation: upper case, a hyphen between octets", () => {
+    expect(eui48Text(Uint8Array.of(0x00, 0x00, 0x5e, 0x00, 0x53, 0x01))).toBe('00-00-5E-00-53-01');
+    expect(eui64Text(Uint8Array.of(0x02, 0x00, 0x5e, 0x10, 0, 0, 0, 0x01))).toBe(
+      '02-00-5E-10-00-00-00-01',
+    );
+    expect(eui48Text(new Uint8Array(6).fill(0xff))).toBe('FF-FF-FF-FF-FF-FF');
+  });
+
+  it.each(['00:1b:63:84:45:e6', '00-1B-63-84-45-E6', 'aa-bb-cc-dd-ee-ff'])(
+    'what is written of %s reads back to its octets',
+    (text) => {
+      const octets = parseEui48(text);
+      expect(Array.from(parseEui48(eui48Text(octets)))).toEqual(Array.from(octets));
+      expect(eui48Text(octets)).toBe(text.toUpperCase().replaceAll(':', '-'));
+    },
+  );
+
+  it('refuses octets of another count, and what is no array of octets', () => {
+    expect(() => eui48Text(new Uint8Array(8))).toThrow(RangeError);
+    expect(() => eui64Text(new Uint8Array(6))).toThrow(RangeError);
+    expect(() => eui48Text([0, 0, 0, 0, 0, 0] as unknown as Uint8Array)).toThrow(TypeError);
+    expect(() => eui64Text('02-00-5E-10-00-00-00-01' as unknown as Uint8Array)).toThrow(TypeError);
   });
 });

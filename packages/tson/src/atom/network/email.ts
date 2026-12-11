@@ -5,9 +5,9 @@
  * does not.
  *
  * **The format check is a documented subset of RFC 5322, not the whole grammar**, and it is the
- * internet library's mailbox. Accepted is the `dot-atom "@" dot-atom` core: one or
- * more dot-separated atoms of RFC 5322's `atext` on each side, no leading, trailing or doubled
- * dot. Deliberately *not* accepted, though RFC 5322's `addr-spec` admits them: a quoted-string
+ * internet library's mailbox with its domain any `dot-atom-text`, judged as no host name.
+ * Accepted is the `dot-atom "@" dot-atom` core: one or more dot-separated atoms of RFC 5322's
+ * `atext` on each side, no leading, trailing or doubled dot. Deliberately *not* accepted, though RFC 5322's `addr-spec` admits them: a quoted-string
  * local part (`"a b"@example.com`), a domain literal (`user@[192.0.2.1]`), and comments or
  * folding whitespace anywhere (`user(note)@example.com`). Those forms are legal, essentially
  * unused in the data-interchange setting TSON targets, and accepting them would mean admitting
@@ -27,9 +27,16 @@
 
 import { codePointLength } from '../text/codePointLength.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { isValidMailbox } from '../../internet/index.js';
+import { mailboxParser } from '../../internet/index.js';
 import type { EmailType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
+
+/**
+ * §5.5's `addr-spec`: RFC 5322's `dot-atom-text` on each side, with no length limit. The
+ * library's mailbox is otherwise RFC 5321's, whose domain is a host name and whose local part is
+ * at most 64 octets, which is narrower than §5.5.
+ */
+const ADDR_SPEC = mailboxParser({ allowDotAtomDomain: true });
 
 /**
  * Builds the `AtomType` for one fully-parameterised `email_type` instance. `typeRef` names the
@@ -38,7 +45,7 @@ import type { AtomToken, AtomType } from '../contract.js';
 export function createEmailParser(typeRef: string, constraints: EmailType): AtomType<string> {
   function read(token: AtomToken): string {
     const text = token.text;
-    if (!isValidMailbox(text)) {
+    if (!ADDR_SPEC.isValid(text)) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid email address -- expected RFC 5322's dot-atom form, ` +

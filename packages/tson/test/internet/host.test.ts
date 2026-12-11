@@ -182,7 +182,7 @@ describe('a host refusal', () => {
     form: 'name' | 'host',
     text: string,
     reason: HostSyntaxReason,
-    index: number,
+    index: number | undefined,
     rule?: IdnaRule,
   ];
 
@@ -211,7 +211,7 @@ describe('a host refusal', () => {
     ['name', 'a.1b', 'LAST_LABEL_DIGIT', 2],
     ['name', '192.0.2.1', 'LAST_LABEL_DIGIT', 8],
     ['name', `x.1abc.${ARABIC}`, 'BIDI_RULE', 2, 'BIDI_RULE_1'],
-    ['name', `${`${'a'.repeat(63)}.`.repeat(3)}${'a'.repeat(62)}`, 'NAME_TOO_LONG', -1],
+    ['name', `${`${'a'.repeat(63)}.`.repeat(3)}${'a'.repeat(62)}`, 'NAME_TOO_LONG', undefined],
     ['host', 'fe80::1%eth0', 'ZONE_IDENTIFIER', 7],
     ['host', '[fe80::1%25eth0]', 'ZONE_IDENTIFIER', 8],
     ['host', '1::2::3', 'NOT_IPV6', 5],
@@ -240,6 +240,9 @@ describe('a host refusal', () => {
       index,
       rule,
     ]);
+    // A refusal that names no place has no index, and never one of -1.
+    expect('index' in thrown).toBe(index !== undefined);
+    expect('idnaViolation' in thrown).toBe(rule !== undefined);
     expect(thrown.text).toBe(text);
     expect(thrown).toBeInstanceOf(SyntaxError);
     expect(form === 'host' ? isValidHost(text) : isValidHostName(text)).toBe(false);
