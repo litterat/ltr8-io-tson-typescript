@@ -22,7 +22,7 @@ export interface UuidParserOptions {
   readonly versions?: readonly number[];
 }
 
-/** An option of a parser, as a violation names it. */
+/** An option of a parser, as a violation of the options names it. */
 export type UuidOption = 'VARIANTS' | 'VERSIONS';
 
 /**
@@ -38,9 +38,9 @@ export type UuidOptionViolation =
   | { readonly option: UuidOption; readonly violation: 'CONFLICT'; readonly other: UuidOption };
 
 /**
- * Reads a UUID as `parseUuid` does and judges it against its options, in the order
- * `UuidConstraint` lists: the variant, then the version. It is frozen, and each function may be
- * taken from it and called alone.
+ * Reads a UUID as `parseUuid` does, from a string or from the octets of its text, and judges it
+ * against its options, in the order `UuidConstraint` lists: `variants`, then `versions`. It is
+ * frozen, and each function may be taken from it and called alone.
  */
 export interface UuidParser {
   /**
@@ -48,16 +48,16 @@ export interface UuidParser {
    *
    * @throws UuidSyntaxError if the text is not a UUID's 36-character form
    * @throws UuidConstraintError if it is one and an option refuses it
-   * @throws TypeError if `text` is not a string
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
    */
-  readonly parse: (text: string) => Uuid;
+  readonly parse: (text: string | Uint8Array) => Uuid;
   /**
    * The UUID the text names, or `undefined` where it is not one or an option refuses it. It
-   * throws nothing: a value that is no string is no UUID's text.
+   * throws nothing: a value that is neither a string nor a `Uint8Array` is no UUID's text.
    */
-  readonly tryParse: (text: string) => Uuid | undefined;
+  readonly tryParse: (text: string | Uint8Array) => Uuid | undefined;
   /** Whether `parse` would return a UUID. It throws nothing. */
-  readonly isValid: (text: string) => boolean;
+  readonly isValid: (text: string | Uint8Array) => boolean;
   /** The first option the UUID breaks, or `undefined` where every one admits it. */
   readonly violation: (uuid: Uuid) => UuidConstraint | undefined;
   /** The options as the parser holds them: each list as given, an unset one empty. Frozen. */
@@ -82,33 +82,51 @@ const VARIANTS: Readonly<Record<UuidVariant, true>> = {
  * cases may be mixed. Nothing else is accepted: no braces, no `urn:uuid:` prefix, no form
  * without hyphens, no space before or after, and no digit of another script.
  *
+ * The text is a string, or a `Uint8Array` of its octets as ASCII or UTF-8, which is read in
+ * place and not kept: no string is made of octets that are refused. Each octet is judged as it
+ * stands, so one beyond ASCII is never a digit nor a hyphen, and octets that are no UTF-8 are
+ * refused as any other text is. The octets of a text are refused exactly where the text is,
+ * for the same reason and at the same index, since every character before a refusal is ASCII.
+ * A range of a larger array is read as `octets.subarray(from, to)`, a view and no copy, and a
+ * refusal's index is then into that view.
+ *
  * @returns the UUID the text names, which is the text in lower case
  * @throws UuidSyntaxError if the text is not in that form, naming the first character that is
  *   out of place, or the length where every character up to the 36th is as the form requires
- * @throws TypeError if `text` is not a string
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
-export function parseUuid(text: string): Uuid {
-  if (typeof text !== 'string') {
-    throw new TypeError('text must be a string');
+export function parseUuid(text: string | Uint8Array): Uuid {
+  if (!isText(text)) {
+    throw new TypeError('text must be a string or a Uint8Array');
   }
   const index = faultIndex(text);
   if (index !== undefined) {
     throw new UuidSyntaxError(reasonAt(index, text), index, text);
   }
-  return minted(text.toLowerCase());
+  return lowerCase(text);
 }
 
 /**
  * The UUID the text names, or `undefined` where {@link parseUuid} would refuse it. It throws
- * nothing: a value that is no string is no UUID's text.
+ * nothing: a value that is neither a string nor a `Uint8Array` is no UUID's text.
  */
-export function tryParseUuid(text: string): Uuid | undefined {
-  return isValidUuid(text) ? minted(text.toLowerCase()) : undefined;
+export function tryParseUuid(text: string | Uint8Array): Uuid | undefined {
+  return isValidUuid(text) ? lowerCase(text) : undefined;
 }
 
 /** Whether {@link parseUuid} would return a UUID. It throws nothing. */
-export function isValidUuid(text: string): boolean {
-  return typeof text === 'string' && faultIndex(text) === undefined;
+export function isValidUuid(text: string | Uint8Array): boolean {
+  return isText(text) && faultIndex(text) === undefined;
+}
+
+/** Judged as `unknown`: a caller without types can pass anything. */
+function isText(text: unknown): text is string | Uint8Array {
+  return typeof text === 'string' || text instanceof Uint8Array;
+}
+
+/** The UUID of a text every character of which is in place: the text in lower case. */
+function lowerCase(text: string | Uint8Array): Uuid {
+  return minted((typeof text === 'string' ? text : String.fromCharCode(...text)).toLowerCase());
 }
 
 /**
@@ -116,12 +134,13 @@ export function isValidUuid(text: string): boolean {
  * first character out of place, and, where only the length is wrong, of the 37th character
  * where there are more and the end of the text where there are fewer.
  */
-function faultIndex(text: string): number | undefined {
+function faultIndex(text: string | Uint8Array): number | undefined {
   const end = Math.min(text.length, LENGTH);
   // Each character is judged before the length, so that the refusal names the same index in
-  // every port, whose strings count a character outside ASCII in units of their own.
+  // every port, whose strings count a character outside ASCII in units of their own, and the
+  // same index over a text's octets.
   for (let i = 0; i < end; i++) {
-    const unit = text.charCodeAt(i);
+    const unit = typeof text === 'string' ? text.charCodeAt(i) : (text[i] ?? 0);
     if (isSeparatorPlace(i) ? unit !== HYPHEN : !isHexDigit(unit)) {
       return i;
     }
@@ -130,7 +149,7 @@ function faultIndex(text: string): number | undefined {
 }
 
 /** The reason for a refusal at `index`: a character within the first 36 is judged before the length. */
-function reasonAt(index: number, text: string): UuidSyntaxReason {
+function reasonAt(index: number, text: string | Uint8Array): UuidSyntaxReason {
   if (index === Math.min(text.length, LENGTH)) {
     return 'LENGTH';
   }
@@ -141,7 +160,7 @@ function isSeparatorPlace(index: number): boolean {
   return index === 8 || index === 13 || index === 18 || index === 23;
 }
 
-/** By code unit and not by the host's own conversion, which takes the digits of every script. */
+/** By unit and not by the host's own conversion, which takes the digits of every script. */
 function isHexDigit(unit: number): boolean {
   return (
     (unit >= 0x30 && unit <= 0x39) ||
@@ -172,10 +191,11 @@ export function uuidOptionViolations(
  * every UUID, and its `parse`, `tryParse` and `isValid` answer as {@link parseUuid},
  * {@link tryParseUuid} and {@link isValidUuid} do.
  *
- * A UUID is judged in the order `UuidConstraint` lists. Its variant must be one of `variants`
- * where that is set, and, where `versions` is set, must be `IETF`; then its version must be
- * one of `versions`. So `versions` refuses a UUID of any other variant whether or not `variants`
- * is set, the all-zero and the all-one UUIDs among them.
+ * A UUID is judged in the order `UuidConstraint` lists, and a refusal names the option that
+ * refused it. Its variant must be one of `variants` where that is set. Then, where `versions`
+ * is set, its variant must be `IETF` and its version one of `versions`. So `versions` refuses a
+ * UUID of any other variant whether or not `variants` is set, the all-zero and the all-one
+ * UUIDs among them.
  *
  * @throws RangeError for options no parser can be made with, at the first violation
  *   {@link uuidOptionViolations} lists
@@ -190,17 +210,19 @@ export function uuidParser(options: UuidParserOptions = {}): UuidParser {
   const { variants, versions } = held;
 
   function violation(uuid: Uuid): UuidConstraint | undefined {
+    if (variants.length > 0 && !variants.includes(uuidVariant(uuid))) {
+      return 'VARIANTS';
+    }
     if (versions.length > 0) {
       const version = uuidVersion(uuid);
-      if (version === undefined) {
-        return 'VARIANT';
+      if (version === undefined || !versions.includes(version)) {
+        return 'VERSIONS';
       }
-      return versions.includes(version) ? undefined : 'VERSION';
     }
-    return variants.length === 0 || variants.includes(uuidVariant(uuid)) ? undefined : 'VARIANT';
+    return undefined;
   }
 
-  function parse(text: string): Uuid {
+  function parse(text: string | Uint8Array): Uuid {
     const uuid = parseUuid(text);
     const broken = violation(uuid);
     if (broken !== undefined) {
@@ -209,12 +231,12 @@ export function uuidParser(options: UuidParserOptions = {}): UuidParser {
     return uuid;
   }
 
-  function tryParse(text: string): Uuid | undefined {
+  function tryParse(text: string | Uint8Array): Uuid | undefined {
     const uuid = tryParseUuid(text);
     return uuid !== undefined && violation(uuid) === undefined ? uuid : undefined;
   }
 
-  function isValid(text: string): boolean {
+  function isValid(text: string | Uint8Array): boolean {
     return tryParse(text) !== undefined;
   }
 

@@ -50,6 +50,15 @@ describe('the message of a refusal', () => {
       `${'x'.repeat(39)}𝟏`,
       `expected a hexadecimal digit at index 0 in "${'x'.repeat(39)}\\uD835..."`,
     ],
+    // The length found counts characters: a pair is one, and so is a surrogate alone.
+    [
+      'f81d4fae-7dec-11d0-a765-00a0c91e6bf6𝟏',
+      'expected 36 characters, found 37 in "f81d4fae-7dec-11d0-a765-00a0c91e6bf6\\uD835\\uDFCF"',
+    ],
+    [
+      'f81d4fae-7dec-11d0-a765-00a0c91e6bf6\ud835',
+      'expected 36 characters, found 37 in "f81d4fae-7dec-11d0-a765-00a0c91e6bf6\\uD835"',
+    ],
   ];
 
   it.each(messages)('for %j names the fault and quotes the text safely', (text, message) => {

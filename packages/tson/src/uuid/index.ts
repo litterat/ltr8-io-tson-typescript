@@ -2,10 +2,10 @@
  * UUIDs, the Universally Unique Identifiers of RFC 9562: values of 128 bits, written as 32
  * hexadecimal digits in five groups, whose version says how they were made.
  *
- * A UUID is read from its text and from its 16 octets, converted back to each, ordered, and
- * asked what its bits mean: the variant, the version, and for the time-based versions the time
- * it carries. A parser made with options admits only some variants or versions. No UUID is
- * made: there is no clock, no randomness and no hashing here.
+ * A UUID is read from its text, a string or the text's octets, and from its 16 octets,
+ * converted back to each, ordered, and asked what its bits mean: the variant, the version, and
+ * for the time-based versions the time it carries. A parser made with options admits only some
+ * variants or versions. No UUID is made: there is no clock, no randomness and no hashing here.
  *
  * This is the whole surface, an explicit list.
  */
