@@ -22,6 +22,21 @@
  */
 export type JsonPointerSyntaxReason = 'CHARACTER' | 'PERCENT' | 'ENCODING' | 'START' | 'ESCAPE';
 
+/**
+ * Why and where a text is not a JSON Pointer in the form read, as data: what
+ * `jsonPointerRefusal` and `jsonPointerFragmentRefusal` answer and a
+ * {@link JsonPointerSyntaxError} states.
+ */
+export interface JsonPointerSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: JsonPointerSyntaxReason;
+  /**
+   * The index, from 0, of what the {@link reason} names, in the unit of the text given: UTF-16
+   * units of a string and octets of a `Uint8Array`. Every reason names an index.
+   */
+  readonly index: number;
+}
+
 /** The units of the text a message quotes at most; past that, the index shows the fault. */
 const QUOTED = 40;
 

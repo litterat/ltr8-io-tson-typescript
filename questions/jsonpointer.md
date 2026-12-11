@@ -43,6 +43,7 @@ this port's, in the form the other six libraries use.
 | Whether a token is `-`                    | `JsonPointer.isAfterLast(token)`                                         | `isJsonPointerAfterLast(token)`                                            |
 | Text that is no pointer is refused        | `JsonPointerSyntaxException`                                             | `JsonPointerSyntaxError`, a `SyntaxError`                                  |
 | Why, and where                            | `reason()`, `index()`                                                    | `error.reason`, `error.index`                                              |
+| Why, and where, with no exception made    | `parse(text, start, value, refusal)`, with a `JsonPointerRefusal`        | `jsonPointerRefusal(text)`, `jsonPointerFragmentRefusal(text)` → data      |
 | The five reasons                          | `CHARACTER`, `PERCENT`, `ENCODING`, `START`, `ESCAPE`                    | the same, as strings (`JsonPointerSyntaxReason`)                           |
 | A token that is no string of code points  | `IllegalArgumentException`                                               | `RangeError`                                                               |
 | An argument of the wrong type             | `NullPointerException` for null                                          | `TypeError`                                                                |
@@ -55,7 +56,8 @@ this port's, in the form the other six libraries use.
   ends (`text.test.ts`, `fragment.test.ts`).
 - **The caller's value and refusal functions, and the reader bound once** (`JsonPointerValue`,
   `JsonPointerRefusal`, `JsonPointerReader`, `parse(text, start, value, refusal)`, `reader`,
-  `fragmentReader`). Not ported: they exist for the JVM's allocation.
+  `fragmentReader`). Not ported: they exist for the JVM's allocation. What the refusal function
+  carries is answered as data. See "A refusal is answered as data, with no exception made".
 - **The writers into a buffer, and their counts** (`writeText(StringBuilder)`,
   `writeText(byte[], offset)`, `textOctets()`, `writeFragment(byte[], offset)`,
   `fragmentOctets()`). Not ported. See "Are the octets of a pointer written".
@@ -118,6 +120,33 @@ this port's, in the form the other six libraries use.
 - **Why:** an index a caller cannot hand to its own string is of no use to it, and the hub's
   contract lets a port count its own unit and convert.
 - **Needs:** nothing, unless the family comes to state code points itself.
+
+## A refusal is answered as data, with no exception made
+
+- **Java:** `parse(text, start, value, refusal)` and `parseFragment(text, start, value, refusal)`
+  call the caller's `JsonPointerRefusal` in place of throwing, with the text, its range, the
+  reason and the index, and `reader(value, refusal)` and `fragmentReader(value, refusal)` bind
+  the two functions once. `JsonPointerRefusal.throwing()` is the one `parse` uses.
+- **Here:** `jsonPointerRefusal(text)` beside `parseJsonPointer` and
+  `jsonPointerFragmentRefusal(text)` beside `parseJsonPointerFragment`, each given a string or a
+  `Uint8Array` as its read is. Each answers `undefined` where the read would return a pointer,
+  and otherwise a frozen `JsonPointerSyntaxRefusal`, `{ reason, index }`: what the read's
+  `JsonPointerSyntaxError` states, the index counting UTF-16 units of a string and octets of a
+  `Uint8Array`. Every reason names an index, so `index` is never absent. A value that is no text
+  is a `TypeError`, as the read's is. The read and its refusal function are the one scan
+  (`scan.ts`), and `refusal.test.ts` holds each to the other over 40,000 texts; the hub test
+  asks every case of both, as a string and as octets. The library has no options, so there is
+  no parser's `refusal`, no `JsonPointerConstraintRefusal` and no union of the two named
+  `JsonPointerRefusal`, which is also the Java's name for the caller's function. The value
+  function and the reader bound once are not ported.
+- **Why:** the family's shape, as the owner ruled it for the seven: what the caller's refusal
+  function carries that a caller here wants is the reason and the index with no error made and
+  no stack captured. A caller that words a refusal itself asks `tryParseJsonPointer`, and the
+  refusal only where that answers `undefined`, which scans a refused text twice and a text read
+  once. A token with a lone surrogate, refused by `jsonPointerFromTokens` and
+  `jsonPointerChild`, is a writer's refusal and has no such function.
+- **Needs:** the hub's `docs/surface.md` to name the question when it names any. Nothing of TSON
+  asks it, as no atom reads through the library.
 
 ## The parent of the pointer of no token is `undefined`, where the Java throws
 

@@ -10,6 +10,20 @@ export function ascii(text: string): Uint8Array {
   return Uint8Array.from(text, (character) => character.charCodeAt(0));
 }
 
+/** A generator of whole numbers below a bound, the same sequence on every run and every host. */
+export function generator(seed: number): (bound: number) => number {
+  let state = seed >>> 0;
+  return (bound) => {
+    // xorshift32.
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state % bound;
+  };
+}
+
 /** What a read did, as `REASON index`, or `accepted`. Anything else it threw is thrown. */
 export function refusal(read: () => unknown): string {
   try {
