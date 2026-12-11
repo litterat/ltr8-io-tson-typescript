@@ -362,14 +362,14 @@ export function asDouble(value: JsonValue): number {
  * Parses an RFC 8259 number lexeme into `{ unscaled, exponent }` such that
  * `value = unscaled * 10^exponent` — no floating-point intermediate, so `199.90` and
  * `1234567890123456789012345.6789` both survive exactly, and the exponent is the number library's,
- * read through `bigint` and never `Number()`, so an exponent run too long to fit a JS number errors
+ * read through `bigint` and never `Number()`, so an exponent past the library's scale errors
  * rather than silently rounding or overflowing to `Infinity` (§3.1: "an implementation that
  * cannot represent the digits MUST error, never round silently" — this is that rule applied to
  * the exponent, not only the mantissa). This is the read half of §5.3's "digits and scale are
  * preserved", shared by every caller that needs the exact numeric value rather than the lexeme
  * ({@link toBigDecimal}, {@link asBigInt}, {@link asInt} above).
- * @throws TsonJsonValueError when `literal` is not a well-formed RFC 8259 number, or its exponent
- * does not fit exactly in a JS safe integer.
+ * @throws TsonJsonValueError when `literal` is not a well-formed RFC 8259 number, or its scale, the
+ * count of its fraction digits less its exponent, is outside -2^31 to 2^31 - 1.
  */
 export function parseJsonNumberLiteral(literal: string): { unscaled: bigint; exponent: number } {
   const form = JSON_NUMBER_GRAMMAR.tryParse(literal);
@@ -380,10 +380,10 @@ export function parseJsonNumberLiteral(literal: string): { unscaled: bigint; exp
     try {
       return numberFormToDecimal(form);
     } catch (error) {
-      // The one refusal of a form the grammar gave: an exponent no safe integer holds.
+      // The one refusal of a form the grammar gave: a scale outside -2^31 to 2^31 - 1.
       if (!(error instanceof RangeError)) throw error;
       throw new TsonJsonValueError(
-        `'${literal}' has an exponent too large to represent exactly as a safe integer (§3.1 ` +
+        `'${literal}' has a scale outside -2^31 to 2^31 - 1, which this processor does not hold (§3.1 ` +
           `requires an error here, never a silently rounded scale)`,
       );
     }

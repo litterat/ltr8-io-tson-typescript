@@ -24,34 +24,32 @@ export interface NumberConstraintOptions {
 }
 
 /**
- * Why options make no parser, as {@link numberOptionViolations} reports it:
+ * What is wrong with options that make no parser, as {@link numberOptionViolations} reports it:
  *
- * - `MIN_AND_EXCLUSIVE_MIN`: `min` and `exclusiveMin` are both set, and a lower bound is one or
- *   the other.
- * - `MAX_AND_EXCLUSIVE_MAX`: `max` and `exclusiveMax` are both set.
- * - `MULTIPLE_OF_NOT_POSITIVE`: `multipleOf` is zero or less.
- * - `LOWER_ABOVE_UPPER`: the lower bound is greater than the upper.
- * - `BOUNDS_EXCLUDE_THEIR_VALUE`: the two bounds are one value, and either is exclusive.
- * - `NO_MULTIPLE_BETWEEN_BOUNDS`: no integer multiple of `multipleOf` lies within the bounds.
+ * - `OUT_OF_RANGE`: `multipleOf` is zero or less, and a step is greater than zero.
+ * - `CONFLICT`: {@link NumberOptionViolation.option} and {@link NumberOptionViolation.other}
+ *   admit no value between them: `exclusiveMin` set with `min` or `exclusiveMax` with `max`, a
+ *   lower bound is one or the other; the lower bound greater than the upper; the two bounds one
+ *   value that the exclusive one excludes; or no integer multiple of `multipleOf` within the
+ *   bounds, where `other` is the lower bound.
  */
-export type NumberOptionRule =
-  | 'MIN_AND_EXCLUSIVE_MIN'
-  | 'MAX_AND_EXCLUSIVE_MAX'
-  | 'MULTIPLE_OF_NOT_POSITIVE'
-  | 'LOWER_ABOVE_UPPER'
-  | 'BOUNDS_EXCLUDE_THEIR_VALUE'
-  | 'NO_MULTIPLE_BETWEEN_BOUNDS';
+export type NumberOptionRule = 'OUT_OF_RANGE' | 'CONFLICT';
 
-/** One reason options admit no value. */
+/** One reason options make no parser, as frozen plain data. */
 export interface NumberOptionViolation {
   /** What is wrong. */
   readonly rule: NumberOptionRule;
   /**
-   * The option at fault: the exclusive bound of a side set twice, `multipleOf` where it is not
-   * positive or has no multiple within the bounds, the lower bound found above the upper, and
-   * the exclusive bound that excludes the one value the bounds are.
+   * The option at fault, named as the options object spells it: the exclusive bound of a side
+   * set twice, `multipleOf` where it is not positive or has no multiple within the bounds, the
+   * lower bound found above the upper, and the exclusive bound that excludes the one value the
+   * bounds are.
    */
   readonly option: keyof NumberConstraintOptions;
+  /** For `CONFLICT`: the option it admits no value with. Absent otherwise. */
+  readonly other?: keyof NumberConstraintOptions;
+  /** The index of a list entry at fault: never present, no option being a list. */
+  readonly index?: number;
   /** The violation in words, for reading: it may change. */
   readonly message: string;
 }
@@ -106,7 +104,7 @@ function shown(value: Decimal): string {
  * No power of ten an option's exponent states is multiplied out, so options of any exponent are
  * judged at the cost of their digits.
  *
- * @returns a new array, which the caller may change
+ * @returns a new array of frozen violations, which the caller may change
  * @throws TypeError if `options` is not an object, or a bound is set and is not a decimal: a
  *   `bigint` and an exponent that is a safe integer
  */
@@ -116,26 +114,34 @@ export function numberOptionViolations(
   const { min, exclusiveMin, max, exclusiveMax, multipleOf } = settledBounds(options);
   const violations: NumberOptionViolation[] = [];
   if (min !== undefined && exclusiveMin !== undefined) {
-    violations.push({
-      rule: 'MIN_AND_EXCLUSIVE_MIN',
-      option: 'exclusiveMin',
-      message: `min ${shown(min)} and exclusiveMin ${shown(exclusiveMin)} are both set, and a lower bound is one or the other`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: 'exclusiveMin',
+        other: 'min',
+        message: `min ${shown(min)} and exclusiveMin ${shown(exclusiveMin)} are both set, and a lower bound is one or the other`,
+      }),
+    );
   }
   if (max !== undefined && exclusiveMax !== undefined) {
-    violations.push({
-      rule: 'MAX_AND_EXCLUSIVE_MAX',
-      option: 'exclusiveMax',
-      message: `max ${shown(max)} and exclusiveMax ${shown(exclusiveMax)} are both set, and an upper bound is one or the other`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: 'exclusiveMax',
+        other: 'max',
+        message: `max ${shown(max)} and exclusiveMax ${shown(exclusiveMax)} are both set, and an upper bound is one or the other`,
+      }),
+    );
   }
   const positive = multipleOf !== undefined && multipleOf.unscaled > 0n;
   if (multipleOf !== undefined && !positive) {
-    violations.push({
-      rule: 'MULTIPLE_OF_NOT_POSITIVE',
-      option: 'multipleOf',
-      message: `multipleOf ${shown(multipleOf)} is not greater than zero, and a step is`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'OUT_OF_RANGE',
+        option: 'multipleOf',
+        message: `multipleOf ${shown(multipleOf)} is not greater than zero, and a step is`,
+      }),
+    );
   }
   // A side set twice has no one bound to hold against the other side.
   const lowerOption = exclusiveMin === undefined ? 'min' : 'exclusiveMin';
@@ -150,17 +156,23 @@ export function numberOptionViolations(
   const upperExclusive = upperOption === 'exclusiveMax';
   const order = compareExact(exactOf(lower), exactOf(upper));
   if (order > 0) {
-    violations.push({
-      rule: 'LOWER_ABOVE_UPPER',
-      option: lowerOption,
-      message: `${bounds} leave nothing between them: the lower is greater than the upper`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: lowerOption,
+        other: upperOption,
+        message: `${bounds} leave nothing between them: the lower is greater than the upper`,
+      }),
+    );
   } else if (order === 0 && (lowerExclusive || upperExclusive)) {
-    violations.push({
-      rule: 'BOUNDS_EXCLUDE_THEIR_VALUE',
-      option: lowerExclusive ? lowerOption : upperOption,
-      message: `${bounds} leave nothing between them: they are one value, which an exclusive bound excludes`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: lowerExclusive ? lowerOption : upperOption,
+        other: lowerExclusive ? upperOption : lowerOption,
+        message: `${bounds} leave nothing between them: they are one value, which an exclusive bound excludes`,
+      }),
+    );
   } else if (
     multipleOf !== undefined &&
     positive &&
@@ -172,11 +184,14 @@ export function numberOptionViolations(
       stepOf(multipleOf),
     )
   ) {
-    violations.push({
-      rule: 'NO_MULTIPLE_BETWEEN_BOUNDS',
-      option: 'multipleOf',
-      message: `${bounds} leave no multiple of multipleOf ${shown(multipleOf)} between them`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: 'multipleOf',
+        other: lowerOption,
+        message: `${bounds} leave no multiple of multipleOf ${shown(multipleOf)} between them`,
+      }),
+    );
   }
   return violations;
 }

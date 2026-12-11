@@ -1,7 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   type ComplexForm,
   type Decimal,
   floatText,
+  hexFloatFormToNumber,
   JSON_NUMBER_GRAMMAR,
   NumberConstraintError,
   type NumberConstraintOptions,
@@ -25,6 +29,7 @@ import {
   describeHubSuite,
   describeThrown,
   type Format,
+  hubCases,
   type HubCase,
   type Json,
   jsonDiffers,
@@ -36,10 +41,14 @@ import {
 
 /**
  * ltr8-number's stated cases, each asked of every entry point of `src/number` that answers its
- * format: a grammar's three reads of each form and its two scans, a parser's two reads of each
- * target with `violation` beside them, the refusal answered as data beside each raising read,
- * the writer of a binary64, and the two judges of a parser's options.
+ * format: a grammar's three reads of each form, of a hex float's value and of a binary32, and its
+ * two scans; a parser's two reads of each target with `violation` beside them; the refusal
+ * answered as data beside each raising read; the writer of a binary64; and the two judges of a
+ * parser's options. A case with no options is asked of the grammar of JSON and a parser of it
+ * too, the reads the port has with no option given.
  */
+
+const HUB = 'ltr8-number';
 
 const SWITCHES = [
   'allow_plus_sign',
@@ -68,14 +77,28 @@ const FORMATS: Readonly<Record<string, Format>> = {
   scan: FORM,
   rational: FORM,
   complex: FORM,
-  // The hub names the one reason itself, for a port that answers only whether.
-  'hex-float': { options: SWITCHES, reasons: { SYNTAX: false }, constraints: [], writes: false },
-  long: typed(true),
-  'big-integer': typed(true),
-  double: typed(false),
-  'big-decimal': typed(false),
-  'float-token': { options: [], reasons: {}, constraints: [], writes: false },
+  'hex-float': FORM,
+  binary32: FORM,
+  int64: typed(true),
+  integer: typed(true),
+  binary64: typed(false),
+  decimal: typed(false),
+  'binary64-text': { options: [], reasons: {}, constraints: [], writes: false },
 };
+
+/**
+ * Whether the hub's `docs/differences.md` lists this port as rounding a binary32 twice, which
+ * its README's Allowed differences then holds it to on a `binary32` case that accepts a text.
+ */
+const ROUNDS_BINARY32_TWICE = ((): boolean => {
+  const where = hubCases(HUB);
+  if ('missing' in where) return false;
+  const path = join(where.directory, '..', '..', 'docs', 'differences.md');
+  return (
+    existsSync(path) &&
+    readFileSync(path, 'utf8').includes('**The TypeScript port rounds a binary32 twice.**')
+  );
+})();
 
 /** Text before a scan's start, none of it a character a number continues with at its end. */
 const BEFORE = 'x9.';
@@ -204,7 +227,17 @@ function numberOfBits(bits: string): number {
 }
 
 function decimalJson(value: Decimal): Json {
-  return { scale: 0 - value.exponent, unscaled: value.unscaled.toString() };
+  return { exponent: String(value.exponent), unscaled: value.unscaled.toString() };
+}
+
+/** The bits a case states for a binary32 held in `value`, NaN as the one the hub states. */
+function bits32Of(value: number): string {
+  if (Number.isNaN(value)) {
+    return '7fc00000';
+  }
+  const view = new DataView(new ArrayBuffer(4));
+  view.setFloat32(0, value);
+  return view.getUint32(0).toString(16).padStart(8, '0');
 }
 
 /**
@@ -240,90 +273,172 @@ function refusedOf(text: string, offset = 0): (answer: NumberRefusal) => CaseRef
       : stated(text, offset, answer);
 }
 
-/**
- * A hex float's refusal as the hub states one, with no reason of the library's and no index:
- * the library's own are held to `END` exactly where the index is the end of the text.
- */
-function hexFloatRefused(text: string, refusal: NumberSyntaxRefusal): SyntaxRefusal | undefined {
-  return (refusal.reason === 'END' || refusal.reason === 'CHARACTER') &&
-    (refusal.reason === 'END') === (refusal.index === text.length) &&
-    refusal.index >= 0 &&
-    refusal.index <= text.length
-    ? { reason: 'SYNTAX', index: undefined }
-    : undefined;
-}
-
 // ── the forms a grammar reads ───────────────────────────────────────────────────────────────
+
+/** The four entry points of one read of a grammar. */
+interface Reads<F> {
+  readonly parse: (text: string) => F;
+  readonly tryParse: (text: string) => F | undefined;
+  readonly is: (text: string) => boolean;
+  readonly refusal: (text: string) => NumberSyntaxRefusal | undefined;
+}
 
 /**
  * The three reads of one form and its refusal as data, of the case's grammar and, with no
- * option, of JSON's too.
+ * option, of JSON's too. `name` is the form's in the names of its entry points, `''` for
+ * `number`.
  */
 function judgeForm<F>(
   c: HubCase,
   text: string,
   name: string,
-  reads: (grammar: NumberGrammar) => {
-    readonly parse: (text: string) => F;
-    readonly tryParse: (text: string) => F | undefined;
-    readonly is: (text: string) => boolean;
-    readonly refusal: (text: string) => NumberSyntaxRefusal | undefined;
-  },
-  json: (form: F) => Json,
+  reads: (grammar: NumberGrammar) => Reads<F>,
+  differs: (form: F, accepted: Json) => string | undefined,
 ): string[] {
-  const made = reads(grammarOf(c));
-  const plain = c.options === undefined ? reads(JSON_NUMBER_GRAMMAR) : undefined;
+  const grammars: [string, Reads<F>][] = [['grammar', reads(grammarOf(c))]];
+  if (c.options === undefined) grammars.push(['JSON_NUMBER_GRAMMAR', reads(JSON_NUMBER_GRAMMAR)]);
   const refusal =
     name === '' ? 'refusal' : `${name.charAt(0).toLowerCase()}${name.slice(1)}Refusal`;
+  const each = <T>(entry: string, ask: (made: Reads<F>) => () => T): Record<string, () => T> =>
+    Object.fromEntries(grammars.map(([of, made]) => [`${of}.${entry}`, ask(made)]));
   return judgeRead<F, NumberSyntaxRefusal>(c, {
-    raising: {
-      [`grammar.parse${name}`]: () => made.parse(text),
-      ...(plain === undefined
-        ? {}
-        : { [`JSON_NUMBER_GRAMMAR.parse${name}`]: () => plain.parse(text) }),
-    },
-    optional: {
-      [`grammar.tryParse${name}`]: () => made.tryParse(text),
-      ...(plain === undefined
-        ? {}
-        : { [`JSON_NUMBER_GRAMMAR.tryParse${name}`]: () => plain.tryParse(text) }),
-    },
-    boolean: {
-      [`grammar.is${name === '' ? 'Valid' : name}`]: () => made.is(text),
-      ...(plain === undefined
-        ? {}
-        : { [`JSON_NUMBER_GRAMMAR.is${name === '' ? 'Valid' : name}`]: () => plain.is(text) }),
-    },
+    raising: each(`parse${name}`, (made) => () => made.parse(text)),
+    optional: each(`tryParse${name}`, (made) => () => made.tryParse(text)),
+    boolean: each(`is${name === '' ? 'Valid' : name}`, (made) => () => made.is(text)),
     syntax: syntaxOf(text),
-    differs: (form, accepted) => jsonDiffers(json(form), accepted),
-    refusal: {
-      [`grammar.${refusal}`]: () => made.refusal(text),
-      ...(plain === undefined
-        ? {}
-        : { [`JSON_NUMBER_GRAMMAR.${refusal}`]: () => plain.refusal(text) }),
-    },
+    differs,
+    refusal: each(refusal, (made) => () => made.refusal(text)),
     refused: refusedOf(text),
   });
 }
 
+// ── a binary32's value, rounded by the reader ───────────────────────────────────────────────
+
+/** The exact value of a text a `binary32` case accepts, or the special value it names. */
+type ExactText =
+  | { readonly special: 'nan' }
+  | { readonly special: 'infinity'; readonly negative: boolean }
+  | {
+      readonly negative: boolean;
+      /** The value is `mantissa` times `base` to the power `exponent`. */
+      readonly mantissa: bigint;
+      readonly base: 2n | 10n;
+      readonly exponent: bigint;
+    };
+
+/** The exact value of a text the grammar reads as a `number` or a `hex-float`. */
+function exactOfText(text: string): ExactText {
+  let t = text.replaceAll('_', '');
+  const negative = t.startsWith('-');
+  if (negative || t.startsWith('+')) t = t.slice(1);
+  if (t === '.nan') return { special: 'nan' };
+  if (t === '.inf' || t === '.infinity') return { special: 'infinity', negative };
+  const integer = (digits: string): bigint =>
+    BigInt(digits.startsWith('+') ? digits.slice(1) : digits);
+  if (t.startsWith('0x') && /[pP]/u.test(t)) {
+    const [significand = '', exponent = '0'] = t.slice(2).split(/[pP]/u);
+    const [whole = '', fraction = ''] = significand.split('.');
+    return {
+      negative,
+      mantissa: BigInt(`0x${whole + fraction}`),
+      base: 2n,
+      exponent: integer(exponent) - 4n * BigInt(fraction.length),
+    };
+  }
+  if (t.startsWith('0x') || t.startsWith('0o') || t.startsWith('0b')) {
+    return { negative, mantissa: BigInt(t), base: 2n, exponent: 0n };
+  }
+  const [significand = '', exponent = '0'] = t.split(/[eE]/u);
+  const [whole = '', fraction = ''] = significand.split('.');
+  return {
+    negative,
+    mantissa: BigInt(whole + fraction === '' ? '0' : whole + fraction),
+    base: 10n,
+    exponent: integer(exponent) - BigInt(fraction.length),
+  };
+}
+
+/** A binary format: its significand's bits, its smallest quantum, and its largest exponent. */
+interface Binary {
+  readonly precision: bigint;
+  readonly minQuantum: bigint;
+  readonly maxExponent: bigint;
+}
+
+const BINARY64: Binary = { precision: 53n, minQuantum: -1074n, maxExponent: 1023n };
+const BINARY32: Binary = { precision: 24n, minQuantum: -149n, maxExponent: 127n };
+
 /**
- * A hex float. The hub states no reason and no index for one, for a port that answers only
- * whether; this library's raising read refuses with a reason and an index, and its refusal as
- * data answers them, which are held to the rule the hub gives every other form: `END` exactly
- * where the index is the end of the text.
+ * The value of `format` nearest the finite exact value of a text, rounded once, ties to even, as
+ * the `number` that holds it: an infinity past the largest finite value and a zero at or below
+ * half the smallest, each of the text's sign. This is the reader's own rounding, in integers.
  */
-function judgeHexFloat(c: HubCase, text: string): string[] {
-  const grammar = grammarOf(c);
-  return judgeRead<unknown, NumberSyntaxRefusal>(c, {
-    raising: { 'grammar.parseHexFloat': () => grammar.parseHexFloat(text) },
-    optional: { 'grammar.tryParseHexFloat': () => grammar.tryParseHexFloat(text) },
-    boolean: { 'grammar.isHexFloat': () => grammar.isHexFloat(text) },
-    syntax: (thrown) =>
-      thrown instanceof NumberSyntaxError ? hexFloatRefused(text, thrown) : undefined,
-    differs: () => undefined,
-    refusal: { 'grammar.hexFloatRefusal': () => grammar.hexFloatRefusal(text) },
-    refused: (answer) => hexFloatRefused(text, answer),
-  });
+function nearest(value: Extract<ExactText, { readonly mantissa: bigint }>, format: Binary): number {
+  const sign = value.negative ? -1 : 1;
+  if (value.mantissa === 0n) return sign * 0;
+  // Far past either end of both formats, no power as long as the exponent is made.
+  const digits = BigInt(value.mantissa.toString(Number(value.base)).length);
+  const lead = digits + value.exponent;
+  const far = value.base === 10n ? 400n : 1200n;
+  if (lead > far) return sign * Number.POSITIVE_INFINITY;
+  if (lead < -far) return sign * 0;
+  const power = value.base ** (value.exponent < 0n ? -value.exponent : value.exponent);
+  const [numerator, denominator] =
+    value.exponent < 0n ? [value.mantissa, power] : [value.mantissa * power, 1n];
+  // 2^k <= numerator / denominator < 2^(k + 1)
+  let k = BigInt(numerator.toString(2).length - denominator.toString(2).length);
+  if (k >= 0n ? numerator < denominator << k : numerator << -k < denominator) k -= 1n;
+  let quantum = k - (format.precision - 1n);
+  if (quantum < format.minQuantum) quantum = format.minQuantum;
+  const [a, b] =
+    quantum >= 0n ? [numerator, denominator << quantum] : [numerator << -quantum, denominator];
+  let count = a / b;
+  const twice = 2n * (a - count * b);
+  if (twice > b || (twice === b && (count & 1n) === 1n)) count += 1n;
+  if (count === 1n << format.precision) {
+    count >>= 1n;
+    quantum += 1n;
+  }
+  if (quantum + format.precision - 1n > format.maxExponent) {
+    return sign * Number.POSITIVE_INFINITY;
+  }
+  return sign * Number(count) * 2 ** Number(quantum);
+}
+
+/**
+ * A `binary32` case's value as the reader holds the port to it: the case's own, or, where the
+ * hub lists this port as rounding twice, the binary32 nearest the binary64 nearest the text's
+ * exact value. The case's own is first held to the reader's rounding once, so that the rounding
+ * twice is the reader's arithmetic, checked against the hub's, and not the port's.
+ */
+function binary32Expected(text: string, accepted: Json): string | { readonly fault: string } {
+  if (typeof accepted !== 'string') return { fault: 'the case accepts no string of bits' };
+  const exact = exactOfText(text);
+  if ('special' in exact) return accepted;
+  const once = bits32Of(nearest(exact, BINARY32));
+  if (once !== accepted) {
+    return { fault: `the reader rounds the text once to ${once}, and the case states ${accepted}` };
+  }
+  return ROUNDS_BINARY32_TWICE ? bits32Of(Math.fround(nearest(exact, BINARY64))) : accepted;
+}
+
+function judgeBinary32(c: HubCase, text: string): string[] {
+  return judgeForm(
+    c,
+    text,
+    'Binary32',
+    (g) => ({
+      parse: g.parseBinary32,
+      tryParse: g.tryParseBinary32,
+      is: g.isBinary32,
+      refusal: g.binary32Refusal,
+    }),
+    (value, accepted) => {
+      const expected = binary32Expected(text, accepted);
+      if (typeof expected !== 'string') return expected.fault;
+      return jsonDiffers(bits32Of(value), expected);
+    },
+  );
 }
 
 /** A scan from the start of the text, and one from a place in a larger text. */
@@ -362,6 +477,13 @@ function judgeScan(c: HubCase, text: string): string[] {
 
 // ── the typed reads ─────────────────────────────────────────────────────────────────────────
 
+/** The three entry points of one read of a parser. */
+interface TypedReads<V> {
+  readonly parse: (text: string) => V;
+  readonly tryParse: (text: string) => V | undefined;
+  readonly refusal: (text: string) => NumberRefusal | undefined;
+}
+
 function judgeTyped(c: HubCase): string[] {
   const grammar = grammarOf(c);
   const bounds = boundsOf(c);
@@ -388,63 +510,77 @@ function judgeTyped(c: HubCase): string[] {
     out.push('numberOptionViolations found one, and the case builds a parser');
   }
   const parser = numberParser(options);
-  const syntax = syntaxOf(text);
-  const refused = refusedOf(text);
+  const parsers: [string, NumberParser][] = [['parser', parser]];
+  if (c.options === undefined) {
+    parsers.push(['the parser of JSON', numberParser({ grammar: JSON_NUMBER_GRAMMAR })]);
+  }
+  /** One read of each parser, by the name of its `parse...` less the `parse`. */
+  const read = <V>(
+    target: string,
+    reads: (made: NumberParser) => TypedReads<V>,
+    differs: (value: V, accepted: Json) => string | undefined,
+  ): string[] => {
+    const each = <T>(entry: string, ask: (made: TypedReads<V>) => T): Record<string, T> =>
+      Object.fromEntries(parsers.map(([of, made]) => [`${of}.${entry}`, ask(reads(made))]));
+    return judgeRead<V, NumberRefusal>(c, {
+      raising: each(`parse${target}`, (made) => () => made.parse(text)),
+      optional: each(`tryParse${target}`, (made) => () => made.tryParse(text)),
+      syntax: syntaxOf(text),
+      constraint: constraintOf,
+      refusal: each(
+        `${target.charAt(0).toLowerCase()}${target.slice(1)}Refusal`,
+        (made) => () => made.refusal(text),
+      ),
+      refused: refusedOf(text),
+      differs,
+    });
+  };
+  const integer = (value: bigint, accepted: Json): string | undefined =>
+    jsonDiffers(value.toString(), accepted);
   switch (c.format) {
-    case 'long':
+    case 'int64':
       return [
         ...out,
-        ...judgeRead<bigint, NumberRefusal>(c, {
-          raising: { 'parser.parseInt64': () => parser.parseInt64(text) },
-          optional: { 'parser.tryParseInt64': () => parser.tryParseInt64(text) },
-          syntax,
-          constraint: constraintOf,
-          refusal: { 'parser.int64Refusal': () => parser.int64Refusal(text) },
-          refused,
-          differs: (value, accepted) => jsonDiffers(value.toString(), accepted),
-        }),
+        ...read(
+          'Int64',
+          (p) => ({ parse: p.parseInt64, tryParse: p.tryParseInt64, refusal: p.int64Refusal }),
+          integer,
+        ),
         ...judgeSafeInteger(c, parser, text),
         ...judgeViolation(c, parser, text),
       ];
-    case 'big-integer':
+    case 'integer':
       return [
         ...out,
-        ...judgeRead<bigint, NumberRefusal>(c, {
-          raising: { 'parser.parseBigInt': () => parser.parseBigInt(text) },
-          optional: { 'parser.tryParseBigInt': () => parser.tryParseBigInt(text) },
-          syntax,
-          constraint: constraintOf,
-          refusal: { 'parser.bigIntRefusal': () => parser.bigIntRefusal(text) },
-          refused,
-          differs: (value, accepted) => jsonDiffers(value.toString(), accepted),
-        }),
+        ...read(
+          'BigInt',
+          (p) => ({ parse: p.parseBigInt, tryParse: p.tryParseBigInt, refusal: p.bigIntRefusal }),
+          integer,
+        ),
         ...judgeViolation(c, parser, text),
       ];
-    case 'double':
+    case 'binary64':
       return [
         ...out,
-        ...judgeRead<number, NumberRefusal>(c, {
-          raising: { 'parser.parseNumber': () => parser.parseNumber(text) },
-          optional: { 'parser.tryParseNumber': () => parser.tryParseNumber(text) },
-          syntax,
-          constraint: constraintOf,
-          refusal: { 'parser.numberRefusal': () => parser.numberRefusal(text) },
-          refused,
-          differs: (value, accepted) => jsonDiffers(bitsOf(value), accepted),
-        }),
+        ...read(
+          'Number',
+          (p) => ({ parse: p.parseNumber, tryParse: p.tryParseNumber, refusal: p.numberRefusal }),
+          (value, accepted) => jsonDiffers(bitsOf(value), accepted),
+        ),
+        ...judgeViolation(c, parser, text),
       ];
     default:
       return [
         ...out,
-        ...judgeRead<Decimal, NumberRefusal>(c, {
-          raising: { 'parser.parseDecimal': () => parser.parseDecimal(text) },
-          optional: { 'parser.tryParseDecimal': () => parser.tryParseDecimal(text) },
-          syntax,
-          constraint: constraintOf,
-          refusal: { 'parser.decimalRefusal': () => parser.decimalRefusal(text) },
-          refused,
-          differs: (value, accepted) => jsonDiffers(decimalJson(value), accepted),
-        }),
+        ...read(
+          'Decimal',
+          (p) => ({
+            parse: p.parseDecimal,
+            tryParse: p.tryParseDecimal,
+            refusal: p.decimalRefusal,
+          }),
+          (value, accepted) => jsonDiffers(decimalJson(value), accepted),
+        ),
         ...judgeViolation(c, parser, text),
       ];
   }
@@ -534,20 +670,66 @@ function judgeSafeInteger(c: HubCase, parser: NumberParser, text: string): strin
 }
 
 /**
- * `parser.violation`, asked of the exact value the text writes: none for a text the case
- * accepts, and the case's constraint for one it refuses for a constraint. The value is the
- * integer the case states, and otherwise the decimal a parser of the same grammar with no bound
- * reads, which multiplies no exponent out.
+ * The exact value `form` writes, its exponent of any size the decimals hold: a `bigint` for an
+ * integer, a decimal for a float, and the binary64 a special value is.
+ */
+function exactOfForm(form: NumberForm): bigint | Decimal | number {
+  switch (form.kind) {
+    case 'INTEGER':
+    case 'BASED_INTEGER':
+      return numberFormToBigInt(form);
+    case 'SPECIAL_VALUE':
+      return form.special === 'NAN'
+        ? Number.NaN
+        : form.sign === 'MINUS'
+          ? Number.NEGATIVE_INFINITY
+          : Number.POSITIVE_INFINITY;
+    case 'FLOAT': {
+      const plain = (digits: string | undefined): string => (digits ?? '').replaceAll('_', '');
+      const fraction = plain(form.fractionDigits);
+      const magnitude = BigInt(plain(form.integerPart) + fraction);
+      const exponent =
+        (form.exponent === undefined
+          ? 0
+          : Number(plain(form.exponent.digits)) * (form.exponent.sign === 'MINUS' ? -1 : 1)) -
+        fraction.length;
+      return { unscaled: form.sign === 'MINUS' ? -magnitude : magnitude, exponent };
+    }
+  }
+}
+
+/**
+ * `parser.violation`, asked of the value the case's read answers under no bound: none for a
+ * text the case accepts, and the case's constraint for one it refuses for a constraint. That
+ * value is read by a parser of the same grammar and the same `allowIntegralDecimals`, with no
+ * bound.
+ *
+ * Where that value is not the exact value the text writes, which is what the hub's README has
+ * every bound judge ("not the value read"), the exact value is asked in its place: a `binary64`
+ * of a finite text, rounded from it, and an `integer` the read refuses as `RANGE` for its zeros,
+ * which a bound it breaks is named before.
  */
 function judgeViolation(c: HubCase, parser: NumberParser, text: string): string[] {
   const expected = c.refused === undefined ? undefined : c.refused.constraint;
   if (c.refused !== undefined && expected === undefined) return [];
+  const unbounded = numberParser({
+    grammar: parser.options.grammar,
+    allowIntegralDecimals: parser.options.allowIntegralDecimals,
+  });
+  const form = unbounded.options.grammar.tryParse(text);
+  if (form === undefined) return ['the text the case judges by its value is no number'];
   const value =
-    typeof c.accepted === 'string'
-      ? BigInt(c.accepted)
-      : numberParser({ grammar: parser.options.grammar }).tryParseDecimal(text);
-  if (value === undefined) return ['the text the case judges by its value reads as no decimal'];
-  const broken = outcomeOf(() => parser.violation(value));
+    c.format === 'int64'
+      ? unbounded.tryParseInt64(text)
+      : c.format === 'integer'
+        ? unbounded.tryParseBigInt(text)
+        : c.format === 'decimal'
+          ? unbounded.tryParseDecimal(text)
+          : form.kind === 'SPECIAL_VALUE'
+            ? unbounded.tryParseNumber(text)
+            : undefined;
+  const judged = value ?? exactOfForm(form);
+  const broken = outcomeOf(() => parser.violation(judged));
   if ('thrown' in broken) return [`parser.violation threw ${describeThrown(broken.thrown)}`];
   return broken.value?.toLowerCase() === expected
     ? []
@@ -566,8 +748,9 @@ const EVERY_SWITCH = numberParser({
   }),
 });
 
-function judgeFloatToken(c: HubCase): string[] {
-  if (typeof c.value !== 'string') return ['the value of a float-token case is no string of bits'];
+function judgeBinary64Text(c: HubCase): string[] {
+  if (typeof c.value !== 'string')
+    return ['the value of a binary64-text case is no string of bits'];
   const value = numberOfBits(c.value);
   const out = judgeWrite(c, () => floatText(value));
   const back = outcomeOf(() => EVERY_SWITCH.parseNumber(floatText(value)));
@@ -580,7 +763,7 @@ function judgeFloatToken(c: HubCase): string[] {
 }
 
 function judge(c: HubCase): string[] {
-  if (c.format === 'float-token') return judgeFloatToken(c);
+  if (c.format === 'binary64-text') return judgeBinary64Text(c);
   if (FORMATS[c.format]?.reasons === TYPED) return judgeTyped(c);
   const text = c.input;
   if (text === undefined) return ['the case holds no input, and the format reads a text'];
@@ -591,7 +774,7 @@ function judge(c: HubCase): string[] {
         text,
         '',
         (g) => ({ parse: g.parse, tryParse: g.tryParse, is: g.isValid, refusal: g.refusal }),
-        formJson,
+        (form, accepted) => jsonDiffers(formJson(form), accepted),
       );
     case 'rational':
       return judgeForm(
@@ -604,7 +787,7 @@ function judge(c: HubCase): string[] {
           is: g.isRational,
           refusal: g.rationalRefusal,
         }),
-        rationalJson,
+        (form, accepted) => jsonDiffers(rationalJson(form), accepted),
       );
     case 'complex':
       return judgeForm(
@@ -617,10 +800,24 @@ function judge(c: HubCase): string[] {
           is: g.isComplex,
           refusal: g.complexRefusal,
         }),
-        complexJson,
+        (form, accepted) => jsonDiffers(complexJson(form), accepted),
       );
     case 'hex-float':
-      return judgeHexFloat(c, text);
+      // The value is the binary64 `hexFloatFormToNumber` reads the form to.
+      return judgeForm(
+        c,
+        text,
+        'HexFloat',
+        (g) => ({
+          parse: g.parseHexFloat,
+          tryParse: g.tryParseHexFloat,
+          is: g.isHexFloat,
+          refusal: g.hexFloatRefusal,
+        }),
+        (form, accepted) => jsonDiffers(bitsOf(hexFloatFormToNumber(form)), accepted),
+      );
+    case 'binary32':
+      return judgeBinary32(c, text);
     case 'scan':
       return judgeScan(c, text);
     default:
@@ -628,4 +825,4 @@ function judge(c: HubCase): string[] {
   }
 }
 
-describeHubSuite('ltr8-number', FORMATS, judge);
+describeHubSuite(HUB, FORMATS, judge);

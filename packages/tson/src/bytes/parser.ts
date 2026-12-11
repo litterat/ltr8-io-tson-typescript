@@ -25,25 +25,24 @@ export interface BytesParserOptions {
 }
 
 /**
- * Why options make no parser, as {@link bytesOptionViolations} reports it:
+ * What is wrong with options that make no parser, as {@link bytesOptionViolations} reports it:
  *
- * - `NEGATIVE`: {@link BytesOptionViolation.option} is negative, and no number of octets is.
- * - `MIN_LENGTH_ABOVE_MAX_LENGTH`: `minLength` is above `maxLength`.
- * - `LENGTH_BELOW_MIN_LENGTH`: `length` is below `minLength`.
- * - `LENGTH_ABOVE_MAX_LENGTH`: `length` is above `maxLength`.
+ * - `OUT_OF_RANGE`: {@link BytesOptionViolation.option} is negative, and no number of octets is.
+ * - `CONFLICT`: the option and {@link BytesOptionViolation.other} admit no number between them:
+ *   `minLength` above `maxLength`, or `length` below `minLength` or above `maxLength`.
  */
-export type BytesOptionRule =
-  | 'NEGATIVE'
-  | 'MIN_LENGTH_ABOVE_MAX_LENGTH'
-  | 'LENGTH_BELOW_MIN_LENGTH'
-  | 'LENGTH_ABOVE_MAX_LENGTH';
+export type BytesOptionRule = 'OUT_OF_RANGE' | 'CONFLICT';
 
-/** One reason options admit no number of octets. */
+/** One reason options make no parser, as frozen plain data. */
 export interface BytesOptionViolation {
   /** What is wrong. */
   readonly rule: BytesOptionRule;
-  /** The option that is negative, or the one found below or above another. */
+  /** The option at fault, named as the options object spells it. */
   readonly option: keyof BytesParserOptions;
+  /** For `CONFLICT`: the option it admits no number with. Absent otherwise. */
+  readonly other?: keyof BytesParserOptions;
+  /** The index of a list entry at fault: never present, no option being a list. */
+  readonly index?: number;
   /** The violation in words, for reading: it may change. */
   readonly message: string;
 }
@@ -116,7 +115,7 @@ const OPTIONS = Object.freeze(['minLength', 'maxLength', 'length'] as const);
  * below `minLength`, `length` above `maxLength`. Empty where {@link bytesParser} makes a parser
  * of them.
  *
- * @returns a new array, which the caller may change
+ * @returns a new array of frozen violations, which the caller may change
  * @throws TypeError if `options` is not an object, or an option is set and is not an integer
  */
 export function bytesOptionViolations(options: BytesParserOptions = {}): BytesOptionViolation[] {
@@ -124,45 +123,42 @@ export function bytesOptionViolations(options: BytesParserOptions = {}): BytesOp
   const violations: BytesOptionViolation[] = [];
   const negative = (option: keyof BytesParserOptions, value: number | undefined): void => {
     if (value !== undefined && value < 0) {
-      violations.push({
-        rule: 'NEGATIVE',
-        option,
-        message: `${option} is ${String(value)}, and no number of octets is negative`,
-      });
+      violations.push(
+        Object.freeze({
+          rule: 'OUT_OF_RANGE',
+          option,
+          message: `${option} is ${String(value)}, and no number of octets is negative`,
+        }),
+      );
     }
   };
   const admitsNothing = (
-    rule: BytesOptionRule,
     option: keyof BytesParserOptions,
     value: number,
     relation: string,
     other: keyof BytesParserOptions,
     limit: number,
   ): void => {
-    violations.push({
-      rule,
-      option,
-      message: `${option} ${String(value)} is ${relation} ${other} ${String(limit)}, so the parser would admit nothing`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option,
+        other,
+        message: `${option} ${String(value)} is ${relation} ${other} ${String(limit)}, so the parser would admit nothing`,
+      }),
+    );
   };
   negative('minLength', minLength);
   negative('maxLength', maxLength);
   if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    admitsNothing(
-      'MIN_LENGTH_ABOVE_MAX_LENGTH',
-      'minLength',
-      minLength,
-      'above',
-      'maxLength',
-      maxLength,
-    );
+    admitsNothing('minLength', minLength, 'above', 'maxLength', maxLength);
   }
   negative('length', length);
   if (length !== undefined && minLength !== undefined && length < minLength) {
-    admitsNothing('LENGTH_BELOW_MIN_LENGTH', 'length', length, 'below', 'minLength', minLength);
+    admitsNothing('length', length, 'below', 'minLength', minLength);
   }
   if (length !== undefined && maxLength !== undefined && length > maxLength) {
-    admitsNothing('LENGTH_ABOVE_MAX_LENGTH', 'length', length, 'above', 'maxLength', maxLength);
+    admitsNothing('length', length, 'above', 'maxLength', maxLength);
   }
   return violations;
 }

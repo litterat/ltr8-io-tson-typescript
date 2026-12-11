@@ -4,11 +4,14 @@
  * applies IDNA's rules -- `xn--`, validity, case -- which are a host name's. Basic code points
  * are copied as given, so a caller folds case before decoding.
  *
- * Both directions answer `undefined` and throw nothing where the arithmetic overflows (RFC 3492
- * section 6.4) or the input is not Punycode. The arithmetic is held to 31 bits, the integer a port
- * with a signed 32-bit `int` computes in, so that the same labels overflow in every port.
+ * A text that is no Punycode is refused with a reason and an index, as every format of the
+ * library is, and the encoder answers `undefined` where its arithmetic overflows (RFC 3492
+ * section 6.4). The arithmetic is held to 2^31 - 1, the integer a port with a signed 32-bit `int`
+ * computes in, so that the same texts overflow in every port, and a code point decoded past
+ * U+10FFFF, or a surrogate, is refused, no text holding one.
  */
 
+import { PunycodeSyntaxError, type PunycodeSyntaxRefusal } from './errors.js';
 import { requireString } from './quote.js';
 
 const BASE = 36;
@@ -107,54 +110,105 @@ export function encodePunycode(text: string): string | undefined {
   return output;
 }
 
+/** What a decoding answers: the code points decoded, or why and where the text is refused. */
+type Decoded = { readonly codePoints: readonly number[] } | PunycodeSyntaxRefusal;
+
 /**
- * The text `encoded` decodes to, or `undefined` where it is not Punycode: a non-basic code point
- * before the last delimiter, a character that is not a digit after it, a truncated integer, or
- * overflow. `encoded` is the part of an A-label after its `xn--` prefix, and the answer the
- * U-label. Given the whole A-label it decodes the prefix as basic code points like any other, so
- * `xn--bcher-kva` answers `xn--b`, U+00CA, `cher`: defined, and another text. Text with no
- * delimiter is read as digits alone, so `abc` decodes to U+0082 U+0081 U+0080.
- *
- * @throws TypeError if `encoded` is not a string
+ * RFC 3492 section 6.2's decoding, read from the left: the basic code points before the last
+ * `-`, where it is not the first character, then each integer's digits. Every index is in UTF-16
+ * units.
  */
-export function decodePunycode(encoded: string): string | undefined {
-  requireString(encoded, 'encoded');
+function scan(encoded: string): Decoded {
   const delimiter = encoded.lastIndexOf('-');
   const result: number[] = [];
   for (let i = 0; i < Math.max(delimiter, 0); i++) {
     const code = encoded.charCodeAt(i);
-    if (code >= 0x80) return undefined;
+    if (code >= 0x80) return { reason: 'NOT_BASIC', index: i };
     result.push(code);
   }
   let n = INITIAL_N;
   let i = 0;
   let bias = INITIAL_BIAS;
   for (let read = delimiter > 0 ? delimiter + 1 : 0; read < encoded.length;) {
+    const first = read;
     const oldI = i;
     let w = 1;
     for (let k = BASE; ; k += BASE) {
-      if (read >= encoded.length) return undefined;
+      if (read >= encoded.length) return { reason: 'TRUNCATED', index: encoded.length };
       const value = digitValue(encoded.charCodeAt(read));
+      if (value < 0) return { reason: 'DIGIT', index: read };
       read += 1;
-      if (value < 0 || value > Math.floor((MAX_INT - i) / w)) return undefined;
+      if (value > Math.floor((MAX_INT - i) / w)) return { reason: 'OVERFLOW', index: first };
       i += value * w;
       const t = threshold(k, bias);
       if (value < t) break;
-      if (w > Math.floor(MAX_INT / (BASE - t))) return undefined;
+      if (w > Math.floor(MAX_INT / (BASE - t))) return { reason: 'OVERFLOW', index: first };
       w *= BASE - t;
     }
     const length = result.length;
     bias = adapt(i - oldI, length + 1, oldI === 0);
-    if (Math.floor(i / (length + 1)) > MAX_INT - n) return undefined;
+    if (Math.floor(i / (length + 1)) > MAX_INT - n) return { reason: 'OVERFLOW', index: first };
     n += Math.floor(i / (length + 1));
     i %= length + 1;
-    if (n > MAX_CODE_POINT || (n >= 0xd800 && n <= 0xdfff)) return undefined;
+    if (n > MAX_CODE_POINT || (n >= 0xd800 && n <= 0xdfff)) {
+      return { reason: 'CODE_POINT', index: first };
+    }
     result.splice(i, 0, n);
     i += 1;
   }
+  return { codePoints: result };
+}
+
+function textOf(codePoints: readonly number[]): string {
   let text = '';
-  for (let start = 0; start < result.length; start += 4096) {
-    text += String.fromCodePoint(...result.slice(start, start + 4096));
+  for (let start = 0; start < codePoints.length; start += 4096) {
+    text += String.fromCodePoint(...codePoints.slice(start, start + 4096));
   }
   return text;
+}
+
+/**
+ * Reads Punycode: the part of an A-label after its `xn--` prefix, decoded to the U-label it
+ * carries. Basic code points are copied as given, in whatever case, and the digits are read in
+ * either. Given the whole A-label it decodes the prefix as basic code points like any other, so
+ * `xn--bcher-kva` reads to `xn--b`, U+00CA, `cher`: another text. Text with no delimiter is read
+ * as digits alone, so `abc` reads to U+0082 U+0081 U+0080, and a text whose only `-` is its first
+ * reads it as a digit. Nothing of IDNA2008 is judged of the text read, which is a host name's.
+ *
+ * @returns the text decoded
+ * @throws PunycodeSyntaxError if `encoded` is not Punycode
+ * @throws TypeError if `encoded` is not a string
+ */
+export function parsePunycode(encoded: string): string {
+  requireString(encoded, 'encoded');
+  const decoded = scan(encoded);
+  if ('reason' in decoded) {
+    throw new PunycodeSyntaxError(decoded.reason, decoded.index, encoded);
+  }
+  return textOf(decoded.codePoints);
+}
+
+/**
+ * The text `encoded` decodes to as {@link parsePunycode} reads it, or `undefined` where it is not
+ * Punycode; throws nothing but for what is no string.
+ *
+ * @throws TypeError if `encoded` is not a string
+ */
+export function decodePunycode(encoded: string): string | undefined {
+  requireString(encoded, 'encoded');
+  const decoded = scan(encoded);
+  return 'reason' in decoded ? undefined : textOf(decoded.codePoints);
+}
+
+/**
+ * Why and where {@link parsePunycode} would refuse `encoded`, as data and without an error made,
+ * or `undefined` where it would return the text. The answer is frozen, and is what the
+ * `PunycodeSyntaxError` of {@link parsePunycode} states: the same reason and index.
+ *
+ * @throws TypeError if `encoded` is not a string
+ */
+export function punycodeRefusal(encoded: string): PunycodeSyntaxRefusal | undefined {
+  requireString(encoded, 'encoded');
+  const decoded = scan(encoded);
+  return 'reason' in decoded ? Object.freeze(decoded) : undefined;
 }

@@ -11,7 +11,9 @@
  * §2.2 defines a group as "one to four hexadecimal digits" -- a digit-*count* restriction, not a
  * leading-zero prohibition the way RFC 3986's decimal `dec-octet` has one -- so
  * `"0000:0000:0000:0000:0000:0000:0000:0001"` is exactly as valid as `"::1"`, just not the
- * canonical spelling (RFC 5952 governs canonical *output*, not input acceptance).
+ * canonical spelling: RFC 5952 governs canonical *output*, which is what `write` gives -- lower
+ * case, no leading zero in a group, the longest run of two or more zero groups (the first, on a
+ * tie) compressed to `::`, and an IPv4-mapped address with its dotted tail.
  *
  * **Zone identifiers (`%eth0`, RFC 4007) need no special-case rejection.** `%` is simply not in
  * this grammar's character set at all, so a zone suffix fails as an ordinary malformed group --
@@ -22,13 +24,15 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import { ipv6AddressToBytes, tryParseIpv6Address } from '../../internet/index.js';
+import {
+  ipv6AddressFromBytes,
+  ipv6AddressToBytes,
+  tryParseIpv6Address,
+} from '../../internet/index.js';
 import type { Ipv6Type } from '../../schema/meta/atoms-network.js';
 import type { Ipv6Address } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { addressBlock, checkNetworkAdmitted, isSubnetOf, parseNetworkList } from './cidrParsing.js';
-
-const GROUP_COUNT = 8;
+import { checkNetworkAdmitted, parseNetworkList } from './cidrParsing.js';
 
 /**
  * RFC 4291 §2.2's full text representation. Returns the 16 address bytes, or `undefined` if
@@ -40,45 +44,30 @@ export function parseIpv6Bytes(text: string): Uint8Array | undefined {
 }
 
 /**
- * `read`'s inverse: the uncompressed, full 8-group form, each group's leading zeros stripped, so
- * `"2001:db8::1"` writes back as `"2001:db8:0:0:0:0:0:1"`. It is this atom's own spelling and not
- * the library's, which writes RFC 5952's: still valid per {@link parseIpv6Bytes}'s grammar, just
- * not the shortest legal spelling, and a value reads back to the same sixteen octets either way.
- */
-export function formatIpv6(bytes: Uint8Array): string {
-  const groups: string[] = [];
-  for (let i = 0; i < GROUP_COUNT; i += 1) {
-    const pair = bytes.subarray(i * 2, i * 2 + 2);
-    const value = pair.reduce((accumulator, byte) => (accumulator << 8) | byte, 0);
-    groups.push(value.toString(16));
-  }
-  return groups.join(':');
-}
-
-/**
  * Builds the `AtomType` for one fully-parameterised `ipv6_type` instance. `typeRef` names the
  * type for error reporting, e.g. `'ipv6'` for §5.5's unconstrained `ipv6 => !ipv6_type {}`.
  */
 export function createIpv6Parser(typeRef: string, constraints: Ipv6Type): AtomType<Ipv6Address> {
-  const within = parseNetworkList(constraints.within, parseIpv6Bytes);
-  const excluding = parseNetworkList(constraints.excluding, parseIpv6Bytes);
+  const within = parseNetworkList(constraints.within, 128);
+  const excluding = parseNetworkList(constraints.excluding, 128);
 
   function read(token: AtomToken): Ipv6Address {
     const text = token.text;
-    const octets = parseIpv6Bytes(text);
-    if (octets === undefined) {
+    const address = tryParseIpv6Address(text);
+    if (address === undefined) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid IPv6 address -- expected RFC 4291 §2.2's text representation (§5.5)`,
         'an IPv6 address',
       );
     }
-    checkNetworkAdmitted(typeRef, text, addressBlock(octets), within, excluding, 128, isSubnetOf);
-    return { kind: 'ipv6', octets };
+    checkNetworkAdmitted(typeRef, text, address, within, excluding);
+    return { kind: 'ipv6', octets: ipv6AddressToBytes(address) };
   }
 
+  /** RFC 5952's form, as `!host` writes an IPv6 address: one text for each value. */
   function write(value: Ipv6Address): string {
-    return formatIpv6(value.octets);
+    return ipv6AddressFromBytes(value.octets);
   }
 
   return { read, write };

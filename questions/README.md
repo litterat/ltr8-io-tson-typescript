@@ -12,19 +12,19 @@ rules" in an entry are the rules of a library here: `CLAUDE.md`, Layering, its l
 
 Each library answers every case of its hub, through every entry point it gives the format
 (`packages/tson/test/hub/`). The hubs are read at the commits `scripts/fetch-references.sh`
-pins. `datetime`'s is at its contract's later form, which the others have yet to take: a
-port declares each capability it lacks, and its reader skips the cases those mark. This port
-declares none there.
+pins. `datetime`'s and `internet`'s are at their contract's later form: a port declares each
+capability it lacks, and its reader skips the cases those mark. This port declares none in
+either.
 
 | Library       | Files | Cases | Hold | Listed as differences |
 | ------------- | ----: | ----: | ---- | --------------------: |
 | `bytes`       |    11 | 2,757 | all  |                     0 |
-| `uuid`        |    17 | 1,686 | all  |                     0 |
-| `number`      |    15 | 2,954 | all  |                     0 |
+| `uuid`        |    17 | 1,690 | all  |                     0 |
+| `number`      |    16 | 3,104 | all  |                     0 |
 | `datetime`    |    22 | 3,297 | all  |                     0 |
-| `http`        |    13 | 2,660 | all  |                     0 |
-| `jsonpointer` |    17 | 2,941 | all  |                     0 |
-| `internet`    |    27 | 3,579 | all  |                     0 |
+| `http`        |    13 | 2,665 | all  |                     0 |
+| `jsonpointer` |    17 | 2,957 | all  |                     0 |
+| `internet`    |    29 | 3,721 | all  |                     0 |
 
 No difference is listed, and that is not the same as no disagreement. Where a case and this
 port disagreed the library was aligned, and each file says where: what changed, the standard
@@ -34,48 +34,30 @@ host's limit. The entries that argue against a case are the ones to read first:
 - `http.md`: a quoted value beyond ASCII is refused, where RFC 9110 admits `obs-text`; a
   parameter's name is RFC 9110's `token`, where RFC 6838 says `restricted-name`, in a family not
   named a choice.
-- `number.md`: a decimal's scale is held to 32 bits and an integer's zeros to 2^31 - 1, which
-  are `BigDecimal`'s and `int`'s.
-- `uuid.md`: a refusal by an option is named by the option (`VARIANTS`), where the Java says
-  `VARIANT` under an allowance that lists the Java alone.
+- `number.md`: a binary32 is rounded twice, through the nearest binary64, the one difference
+  the hub lists for this port; and `violation` of a `binary64` read is asked of the text's
+  exact value, the hub's README and its contract naming two values.
 - `internet.md`: a reason and its index are one scan's order of judging, which no RFC names.
 
 ## What the cases' contract leaves to a second reader
 
 This reader was written from the contract (`ltr8-io-standards`' `docs/case-format.md` and each
-hub's `conformance/cases/README.md`) by someone who did not write the cases. Each of these was
-decided by reading the Java's `HubVectorsTest`, which the contract should make unnecessary. Each
-file states its own instances.
+hub's `conformance/cases/README.md`) by someone who did not write the cases. Version 2 of the
+case format states what version 1 left to reading the Java's `HubVectorsTest`: a constraint is
+named in the port's own casing, the questions a port answers are listed (the judgement of a value
+by the options and the refusal answered without raising among them), an empty admitting list
+makes no parser, a text holding a lone surrogate has no octets, a read of a range counts its end
+from the larger text's start, and a writer's refusal is a verdict alone. What it still leaves:
 
-- **A port's names for a constraint and an option are stated nowhere.** A case names a
-  constraint by the option's name (`variants`, `allow_parameters`, `allow_idn`) or by a rule
-  (`zero_host_bits`); the ports' refusals say `VARIANT`, `PARAMETERS`, `IDN`, `HOST_BITS`. Every
-  hub's `docs/surface.md`, where the contract says the mapping is, is an empty table.
-- **Which function answers each entry point is not said**, and `parser.violation`, the judge of
-  a value by its options, is no entry point of the contract, though both readers ask it.
-- **A port with no octet read has no rule** for a case that states `octets`, but in
-  `datetime`'s contract, where `octets` is a capability a port declares it lacks and its reader
-  then skips. `uuid`, `datetime` and `jsonpointer` read octets here; an input holding a lone
-  surrogate has no octets at all, and JavaScript's `TextEncoder` writes U+FFFD for it silently,
-  so a reader has to know to skip that read.
-- **A read of a range of a larger text is an entry point**, and a port without one (this one,
-  but `number`'s `scan`) is told nothing. Where a range is read, only a refusal's index is said
-  to count from the larger text's start.
-- **An option's empty list has no case** in any hub (`versions: []`, `types: []`,
-  `within: []`). Both ports read it as no restriction, by coincidence of two sources.
-- **A `value` case assumes a host value wider than the form.** `datetime`'s contract answers it
-  with capabilities: a port whose value cannot hold what a writer refuses declares that it lacks
-  the reason, and its reader skips the cases the reason marks. The other six hubs' contracts do
-  not yet.
-- **An allowed difference is to be in a hub's `docs/differences.md`.** `datetime`'s lists the
-  Java's value at UTC for an offset beyond ±18:00; the constraint names are in `uuid`'s alone,
-  listing one port.
-- **No case tells the index's units apart in `http`**: none has an index after a character
-  beyond ASCII, so a port that never converts from UTF-16 units passes.
-- **Entry points no case reaches** exist in every library, and each file lists its own: a
-  pointer's parent and child, an EUI's writer, a hex float's value, a network's algebra.
-- **A family named `module-tables` is the Java module's own test tables**, in hubs whose rule is
-  that no port is the reference. Its answers agreed everywhere; the lean is in the source.
+- **A hub's `docs/surface.md` leaves some of this port's cells empty**: the refusal answered
+  without raising in `uuid`, `http` and `jsonpointer`, the binary32 read in `number`, and in
+  `internet` Punycode's raising read and a reference's judge of its options
+  (`uriOptionViolations`, `iriOptionViolations`). The reader asks them all, under the names this
+  port gives them.
+- **Which value a rounding read's options judge is said two ways** in `number`: the contract
+  judges "the value read", the hub's README "the exact value the text writes". No binary64 gives
+  `0.1` and `0.10000000000000001` the answers their cases state, so the judge asks `violation` of
+  the text's exact value (`number.md`).
 - **The hubs' own documents are behind their cases**: several root `README.md` and `CLAUDE.md`
   files say the suite is not written.
 
@@ -109,9 +91,28 @@ Each library answers these the same way, and each file states its own case.
   cases stating a position for every reason.
 - **Text is a `string`, and in three libraries a `Uint8Array` of its octets** (`uuid`,
   `datetime`, `jsonpointer`), by the same functions and not a second set of names.
-- **A violation of the options is data.** `<x>OptionViolations` lists every one; where the
-  reference has no `validate` to copy (bytes, the media type), the shape and the names are this
-  port's.
+- **A violation of the options is data, in one shape.** `<x>OptionViolations` lists every one,
+  in the order the factory judges them, and the factory throws a `RangeError` in the words of
+  the first. Each is frozen plain data, `{ rule, option, other?, index?, message }`: `option`
+  and `other` named as the options object spells them, `index` the place of the entry at fault
+  where that is one entry of a list, `message` for reading and free to change. Three rules, the
+  same in every library:
+  - `EMPTY`: an admitting list holds nothing, so the parser would admit nothing (`variants`,
+    `versions`, `types`, `suffixes`, `within`, `schemes`).
+  - `OUT_OF_RANGE`: the option's value, or the entry at `index`, is not one the option can have:
+    a negative length, a version outside 0 to 15, `fractionDigits` outside 0 to 9, a step not
+    above zero, a bound that is no value of the format, a media type entry that is no name, a
+    network of the other family, a prefix length outside the family's.
+  - `CONFLICT`: the option and `other` admit no value between them: both forms of one bound, a
+    lower bound above the upper, two bounds one value that an exclusive one excludes, no
+    multiple of `multipleOf` between the bounds (`other` the lower bound), a length outside
+    `minLength` and `maxLength`, `versions` beside `variants` without `IETF`, `minPrefix` above
+    `maxPrefix`.
+
+  The rule names are the reference's UUID `validate`'s, the one list the reference has; the
+  shape is the owner's ruling for the seven. A hub case states only `{"options": true}`, so no
+  case holds a violation's fields.
+
 - **A newer host type would change a value.** `Temporal` for the dates, times and the time a
   UUID carries; `Uint8Array.fromBase64` and its kin for octets. Neither is on the oldest runtime
   admitted.

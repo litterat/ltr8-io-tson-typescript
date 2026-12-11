@@ -26,9 +26,9 @@ port is written against:
   port target cannot move underneath the work. Its `spec/` holds the spec snapshots, the six
   live bundled schemas `spec/m/{meta,numeric,temporal,net,core,policy}.tn` (`meta.tn` is the kernel)
   and the `*-resolved.tn` resolver-output fixtures of the first five, under `spec/fixtures/`.
-- `.references/ltr8-io-tson-test-suite` — the shared, language-agnostic conformance corpus, 1485
-  subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (325: `lexer`, `parser`, `reader`,
-  `resolver`, `vocabulary` and `identity`) and Class 2 (1160: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
+- `.references/ltr8-io-tson-test-suite` — the shared, language-agnostic conformance corpus, 1497
+  subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (329: `lexer`, `parser`, `reader`,
+  `resolver`, `vocabulary` and `identity`) and Class 2 (1168: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
 - `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under
@@ -137,7 +137,8 @@ weight:
   or throws; `tryParse<X>` and `isValid<X>` throw nothing, a non-string included; `<x>Text`
   writes the canonical text. `<x>Parser(options)` is a frozen parser of some values only, with
   `violation(value)` and the options as resolved, and `<x>OptionViolations(options)` judges
-  options no parser can be made with. Text not of the form is an `<X>SyntaxError`, a
+  options no parser can be made with, each violation `{ rule, option, other?, index?, message }`
+  under the rules `EMPTY`, `OUT_OF_RANGE` and `CONFLICT`. Text not of the form is an `<X>SyntaxError`, a
   `SyntaxError` with `reason` and `index`; a value the options refuse is an
   `<X>ConstraintError`, a `RangeError` with `constraint`. `<x>Refusal(text)`, beside each
   `parse<X>` and on each parser, answers the same refusal as frozen data and makes no error,

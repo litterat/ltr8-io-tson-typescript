@@ -4,10 +4,10 @@
  * library, whose address half is RFC 3986's strict `dec-octet` grammar: a network's address is an
  * address.
  *
- * **Host value is a decoded network, not retained text** -- see `value/types.ts`'s {@link Cidr}
- * for the shape and why it still keeps the authored address spelling alongside the decoded bytes.
- * Becoming a network value is what lets `within`/`excluding` and the prefix facets all judge the
- * same parsed `address`/`prefixLength` pair rather than each re-parsing the token's text.
+ * **Host value is a decoded network, not retained text** -- see `value/types.ts`'s {@link Cidr}.
+ * `within`/`excluding` and the prefix facets all judge the one network read rather than each
+ * re-parsing the token's text, and `write` gives the address's one dotted-quad text, so a value
+ * is written as it was read.
  *
  * `minPrefix`/`maxPrefix` narrow the prefix length; `within`/`excluding` are enforced against the
  * value as a network block -- a subnet of at least one `within` entry when the field is present,
@@ -20,11 +20,14 @@ import { TsonAtomParseError } from '../../core/errors.js';
 import type { Cidr4Type } from '../../schema/meta/atoms-network.js';
 import type { Cidr } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { parseIpv4Octets } from './ipv4.js';
+import {
+  ipv4AddressFromBytes,
+  ipv4AddressToBytes,
+  networkPrefix,
+  networkPrefixLength,
+} from '../../internet/index.js';
 import {
   checkNetworkAdmitted,
-  networkBlock,
-  overlaps,
   parseNetworkList,
   readNetworkText,
   validateNetwork,
@@ -44,34 +47,29 @@ function malformed(typeRef: string, text: string): TsonAtomParseError {
  * type for error reporting, e.g. `'cidr4'` for §5.5's unconstrained `cidr4 => !cidr4_type {}`.
  */
 export function createCidr4Parser(typeRef: string, constraints: Cidr4Type): AtomType<Cidr> {
-  const within = parseNetworkList(constraints.within, parseIpv4Octets);
-  const excluding = parseNetworkList(constraints.excluding, parseIpv4Octets);
+  const within = parseNetworkList(constraints.within, 32);
+  const excluding = parseNetworkList(constraints.excluding, 32);
 
   function read(token: AtomToken): Cidr {
     const text = token.text;
-    const { addressText, address, prefixLength } = readNetworkText(typeRef, text, 32, malformed);
+    const network = readNetworkText(typeRef, text, 32, malformed);
     validateNetwork(
       typeRef,
       text,
-      address,
-      prefixLength,
+      network,
       constraints.minPrefix === undefined ? undefined : Number(constraints.minPrefix),
       constraints.maxPrefix === undefined ? undefined : Number(constraints.maxPrefix),
     );
-    checkNetworkAdmitted(
-      typeRef,
-      text,
-      networkBlock(address, prefixLength),
-      within,
-      excluding,
-      32,
-      overlaps,
-    );
-    return { kind: 'cidr4', addressText, address, prefixLength };
+    checkNetworkAdmitted(typeRef, text, network, within, excluding);
+    return {
+      kind: 'cidr4',
+      address: ipv4AddressToBytes(networkPrefix(network)),
+      prefixLength: networkPrefixLength(network),
+    };
   }
 
   function write(value: Cidr): string {
-    return `${value.addressText}/${String(value.prefixLength)}`;
+    return `${ipv4AddressFromBytes(value.address)}/${String(value.prefixLength)}`;
   }
 
   return { read, write };

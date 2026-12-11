@@ -187,13 +187,14 @@ encoding)`, `bytesParser(encoding, options)`. The encoding is a string, last in 
 ## Are the reasons options admit nothing a list?
 
 - **Java:** `Builder.build()` throws at the first, with a message; there is no list.
-- **Here:** `bytesOptionViolations(options)` returns every reason, each a `{ rule, option,
-message }`, in the order `build()` judges; `bytesParser` throws `RangeError` with the first's
-  message, which is the Java's message. `BytesOptionRule` is `NEGATIVE`,
-  `MIN_LENGTH_ABOVE_MAX_LENGTH`, `LENGTH_BELOW_MIN_LENGTH`, `LENGTH_ABOVE_MAX_LENGTH`.
-- **Why:** the port's rules ask it of every library. The rule names are this port's own, there being no
-  Java name to take.
-- **Needs:** a ruling on the four rule names, if the Java is to gain the same list.
+- **Here:** `bytesOptionViolations(options)` returns every reason, each a frozen
+  `{ rule, option, other?, message }`, in the order `build()` judges; `bytesParser` throws
+  `RangeError` with the first's message, which is the Java's message. `BytesOptionRule` is
+  `OUT_OF_RANGE`, an option that is negative, or `CONFLICT`, with `other`: `minLength` above
+  `maxLength`, `length` below `minLength` or above `maxLength`. No option is a list, so no
+  violation has an `index`.
+- **Why:** the one shape and the three rules of the seven libraries (`README.md`).
+- **Needs:** nothing of this library; the Java has no list to match.
 
 ## What the Java has that is not here
 

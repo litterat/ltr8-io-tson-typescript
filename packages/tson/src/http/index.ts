@@ -29,6 +29,8 @@ export {
   mediaTypeRefusal,
   parseMediaType,
   tryParseMediaType,
+  type MediaTypeOption,
+  type MediaTypeOptionRule,
   type MediaTypeOptionViolation,
   type MediaTypeParser,
   type MediaTypeParserOptions,

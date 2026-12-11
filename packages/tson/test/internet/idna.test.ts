@@ -12,9 +12,14 @@ import {
   idnaHasRightToLeft,
   idnaPermitted,
   idnaProperty,
+  parsePunycode,
+  punycodeRefusal,
+  PunycodeSyntaxError,
   type IdnaProperty,
   type IdnaRule,
+  type PunycodeSyntaxReason,
 } from '../../src/internet/index.js';
+import { judgesAt, unassignedViolation } from '../../src/internet/idna.js';
 
 /** Arabic for "example". */
 const ARABIC = 'مثال';
@@ -66,9 +71,38 @@ describe('Punycode (RFC 3492)', () => {
     expect(decodePunycode('bcher-kv')).toBeUndefined();
   });
 
+  it('refuses a text with the reason and the place, as data and as an error made from it', () => {
+    const cases: readonly (readonly [string, PunycodeSyntaxReason, number])[] = [
+      ['bücher-kva', 'NOT_BASIC', 1],
+      ['bcher-kv!', 'DIGIT', 8],
+      ['-', 'DIGIT', 0],
+      ['bcher-kv', 'TRUNCATED', 8],
+      ['99999999999999', 'OVERFLOW', 0],
+      ['a-qo7g', 'CODE_POINT', 2],
+    ];
+    for (const [text, reason, index] of cases) {
+      const refusal = punycodeRefusal(text);
+      expect(refusal).toEqual({ reason, index });
+      expect(Object.isFrozen(refusal)).toBe(true);
+      expect(decodePunycode(text)).toBeUndefined();
+      let thrown: unknown;
+      try {
+        parsePunycode(text);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(PunycodeSyntaxError);
+      expect(thrown).toMatchObject({ reason, index });
+    }
+    expect(punycodeRefusal('bcher-kva')).toBeUndefined();
+    expect(parsePunycode('bcher-kva')).toBe('bücher');
+  });
+
   it('refuses what is not a string', () => {
     expect(() => encodePunycode(undefined as unknown as string)).toThrow(TypeError);
     expect(() => decodePunycode(null as unknown as string)).toThrow(TypeError);
+    expect(() => parsePunycode(1 as unknown as string)).toThrow(TypeError);
+    expect(() => punycodeRefusal(1 as unknown as string)).toThrow(TypeError);
   });
 });
 
@@ -359,5 +393,24 @@ describe('text that is not in Normalization Form C', () => {
       expect(() => idnaCharacterViolation(text)).not.toThrow();
       expect(() => idnaBidiViolation(text)).not.toThrow();
     }
+  });
+});
+
+describe('the one Unicode version a host name is judged by', () => {
+  it("judges on a host of the tables' version or later, and on no older one", () => {
+    expect(judgesAt({ version: IDNA_UNICODE_VERSION, carried: true })).toBe(true);
+    expect(judgesAt({ version: '18.0', carried: true })).toBe(true);
+    expect(judgesAt({ version: IDNA_UNICODE_VERSION, carried: false })).toBe(false);
+    expect(judgesAt({ version: '15.1', carried: true })).toBe(false);
+  });
+
+  it('finds a code point the tables do not assign before anything the host answers', () => {
+    expect(unassignedViolation('a\u0378b')).toMatchObject({
+      rule: 'UNASSIGNED_CHARACTER',
+      index: 1,
+      codePoint: 0x0378,
+    });
+    expect(unassignedViolation('\u{1F600}\u{2FFFD}')).toMatchObject({ index: 2 });
+    expect(unassignedViolation('bücher')).toBeUndefined();
   });
 });

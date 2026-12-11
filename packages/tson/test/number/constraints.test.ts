@@ -390,7 +390,11 @@ describe('violation', () => {
 
 describe('options that cannot hold together', () => {
   function rules(options: NumberConstraintOptions): string[] {
-    return numberOptionViolations(options).map((v) => `${v.rule} of ${v.option}`);
+    return numberOptionViolations(options).map((v) =>
+      v.other === undefined
+        ? `${v.rule} of ${v.option}`
+        : `${v.rule} of ${v.option} with ${v.other}`,
+    );
   }
 
   function refusal(options: NumberConstraintOptions): string {
@@ -406,13 +410,13 @@ describe('options that cannot hold together', () => {
 
   it('are a bound of one side set twice', () => {
     expect(rules({ min: d('1'), exclusiveMin: d('0') })).toEqual([
-      'MIN_AND_EXCLUSIVE_MIN of exclusiveMin',
+      'CONFLICT of exclusiveMin with min',
     ]);
     expect(refusal({ min: d('1'), exclusiveMin: d('0') })).toBe(
       'min 1 and exclusiveMin 0 are both set, and a lower bound is one or the other',
     );
     expect(rules({ max: d('1'), exclusiveMax: d('2') })).toEqual([
-      'MAX_AND_EXCLUSIVE_MAX of exclusiveMax',
+      'CONFLICT of exclusiveMax with max',
     ]);
     expect(refusal({ max: d('1'), exclusiveMax: d('2') })).toBe(
       'max 1 and exclusiveMax 2 are both set, and an upper bound is one or the other',
@@ -420,27 +424,27 @@ describe('options that cannot hold together', () => {
   });
 
   it('are a step that is not greater than zero', () => {
-    expect(rules({ multipleOf: d('0') })).toEqual(['MULTIPLE_OF_NOT_POSITIVE of multipleOf']);
-    expect(rules({ multipleOf: d('-0.5') })).toEqual(['MULTIPLE_OF_NOT_POSITIVE of multipleOf']);
+    expect(rules({ multipleOf: d('0') })).toEqual(['OUT_OF_RANGE of multipleOf']);
+    expect(rules({ multipleOf: d('-0.5') })).toEqual(['OUT_OF_RANGE of multipleOf']);
     expect(refusal({ multipleOf: d('-0.5') })).toBe(
       'multipleOf -5e-1 is not greater than zero, and a step is',
     );
-    expect(rules({ multipleOf: d('0.000') })).toEqual(['MULTIPLE_OF_NOT_POSITIVE of multipleOf']);
+    expect(rules({ multipleOf: d('0.000') })).toEqual(['OUT_OF_RANGE of multipleOf']);
   });
 
   it('are bounds that leave nothing between them', () => {
-    expect(rules({ min: d('2'), max: d('1.5') })).toEqual(['LOWER_ABOVE_UPPER of min']);
+    expect(rules({ min: d('2'), max: d('1.5') })).toEqual(['CONFLICT of min with max']);
     expect(refusal({ min: d('2'), max: d('1.5') })).toBe(
       'min 2 and max 15e-1 leave nothing between them: the lower is greater than the upper',
     );
     expect(rules({ exclusiveMin: d('2'), exclusiveMax: d('1') })).toEqual([
-      'LOWER_ABOVE_UPPER of exclusiveMin',
+      'CONFLICT of exclusiveMin with exclusiveMax',
     ]);
     expect(rules({ exclusiveMin: d('1'), max: d('1.0') })).toEqual([
-      'BOUNDS_EXCLUDE_THEIR_VALUE of exclusiveMin',
+      'CONFLICT of exclusiveMin with max',
     ]);
     expect(rules({ min: d('1'), exclusiveMax: d('1') })).toEqual([
-      'BOUNDS_EXCLUDE_THEIR_VALUE of exclusiveMax',
+      'CONFLICT of exclusiveMax with min',
     ]);
     expect(refusal({ min: d('1'), exclusiveMax: d('1') })).toBe(
       'min 1 and exclusiveMax 1 leave nothing between them: they are one value, which an exclusive bound excludes',
@@ -452,21 +456,26 @@ describe('options that cannot hold together', () => {
   });
 
   it('are bounds that hold no multiple of the step', () => {
-    const none = ['NO_MULTIPLE_BETWEEN_BOUNDS of multipleOf'];
+    const none = ['CONFLICT of multipleOf with min'];
+    const noneExclusive = ['CONFLICT of multipleOf with exclusiveMin'];
     expect(rules({ min: d('0.1'), max: d('0.9'), multipleOf: d('1') })).toEqual(none);
     expect(refusal({ min: d('0.1'), max: d('0.9'), multipleOf: d('1') })).toBe(
       'min 1e-1 and max 9e-1 leave no multiple of multipleOf 1 between them',
     );
-    expect(rules({ exclusiveMin: d('0'), exclusiveMax: d('1'), multipleOf: d('1') })).toEqual(none);
+    expect(rules({ exclusiveMin: d('0'), exclusiveMax: d('1'), multipleOf: d('1') })).toEqual(
+      noneExclusive,
+    );
     expect(rules({ min: d('-0.9'), max: d('-0.1'), multipleOf: d('1') })).toEqual(none);
     expect(rules({ min: d('1'), max: d('1'), multipleOf: d('1') })).toEqual([]);
     expect(rules({ exclusiveMin: d('0'), exclusiveMax: d('1'), multipleOf: d('0.5') })).toEqual([]);
     expect(rules({ min: d('-1'), max: d('-0.5'), multipleOf: d('1') })).toEqual([]);
     expect(rules({ exclusiveMin: d('-1'), exclusiveMax: d('1'), multipleOf: d('7') })).toEqual([]);
     expect(rules({ exclusiveMin: d('0'), max: d('7'), multipleOf: d('7') })).toEqual([]);
-    expect(rules({ exclusiveMin: d('0'), exclusiveMax: d('7'), multipleOf: d('7') })).toEqual(none);
+    expect(rules({ exclusiveMin: d('0'), exclusiveMax: d('7'), multipleOf: d('7') })).toEqual(
+      noneExclusive,
+    );
     expect(rules({ exclusiveMin: d('7'), exclusiveMax: d('14'), multipleOf: d('7') })).toEqual(
-      none,
+      noneExclusive,
     );
     expect(rules({ exclusiveMin: d('7'), max: d('14'), multipleOf: d('7') })).toEqual([]);
   });
@@ -481,13 +490,15 @@ describe('options that cannot hold together', () => {
         multipleOf: d('0'),
       }),
     ).toEqual([
-      'MIN_AND_EXCLUSIVE_MIN of exclusiveMin',
-      'MAX_AND_EXCLUSIVE_MAX of exclusiveMax',
-      'MULTIPLE_OF_NOT_POSITIVE of multipleOf',
+      'CONFLICT of exclusiveMin with min',
+      'CONFLICT of exclusiveMax with max',
+      'OUT_OF_RANGE of multipleOf',
     ]);
+    const found = numberOptionViolations({ min: d('5'), max: d('1'), multipleOf: d('-1') });
+    expect(found.every((violation) => Object.isFrozen(violation))).toBe(true);
     expect(rules({ min: d('5'), max: d('1'), multipleOf: d('-1') })).toEqual([
-      'MULTIPLE_OF_NOT_POSITIVE of multipleOf',
-      'LOWER_ABOVE_UPPER of min',
+      'OUT_OF_RANGE of multipleOf',
+      'CONFLICT of min with max',
     ]);
   });
 
@@ -537,7 +548,7 @@ describe('options that cannot hold together', () => {
 
   // No quotient of these is ever formed: each is of more digits than a host holds.
   it('are judged whatever the exponents, at the cost of the digits', () => {
-    const none = ['NO_MULTIPLE_BETWEEN_BOUNDS of multipleOf'];
+    const none = ['CONFLICT of multipleOf with min'];
     const far = 9_000_000_000_000_000;
     const at = (unscaled: bigint, exponent: number): Decimal => ({ unscaled, exponent });
     expect(rules({ min: at(1n, far), max: at(1n, far), multipleOf: d('3') })).toEqual(none);
@@ -554,7 +565,7 @@ describe('options that cannot hold together', () => {
     expect(rules({ min: at(1n, -far), max: at(2n, -far), multipleOf: at(7n, -far) })).toEqual(none);
     expect(rules({ min: at(1n, -far), max: at(7n, -far), multipleOf: at(7n, -far) })).toEqual([]);
     expect(rules({ min: at(1n, -far), max: at(1n, far) })).toEqual([]);
-    expect(rules({ min: at(1n, far), max: at(1n, -far) })).toEqual(['LOWER_ABOVE_UPPER of min']);
+    expect(rules({ min: at(1n, far), max: at(1n, -far) })).toEqual(['CONFLICT of min with max']);
   });
 
   it('refuse a bound that is no decimal', () => {

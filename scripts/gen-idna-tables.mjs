@@ -3,15 +3,17 @@
  * Generates the checked-in IDNA2008 table:
  *
  *   packages/tson/src/internet/idna-tables.ts   RFC 5892's derived property, per code point,
- *                                                    and the three general-category classes
- *                                                    IDNA's own label checks ask about
+ *                                                    the three general-category classes IDNA's
+ *                                                    own label checks ask about, and the five
+ *                                                    scripts RFC 5892 Appendix A's rules name
  *
  * RFC 5892 §3 defines the derived property (PVALID, CONTEXTJ, CONTEXTO, DISALLOWED, UNASSIGNED) as
  * an algorithm over Unicode properties, not a table, and IANA stopped publishing the table after
  * Unicode 12.0. A host name is compared, stored and hashed as its text, so two runtimes must never
  * disagree about whether a U-label is valid: the algorithm is therefore run here, once, over this
- * Node build's character data, and its result is checked in.
- * The host is never consulted at runtime. The file records `IDNA_UNICODE_VERSION`.
+ * Node build's character data, and its result is checked in. Every property a host name's verdict
+ * reads but NFC is of this one version, which the file records as `IDNA_UNICODE_VERSION`; NFC is
+ * the host's, and the library refuses to judge on a host older than the tables.
  *
  * **Derivation, in RFC 5892 §3's own order** (the first category a code point falls in decides):
  * Exceptions (§2.6) -> Unassigned (§2.8: `Cn` and not a noncharacter) -> the join controls ->
@@ -32,6 +34,10 @@
  * and §5.4's label checks and the host-name grammar ask about: a
  * combining mark (`Mn`, `Mc`, `Me`), a decimal digit (`Nd`) and an uppercase letter (`Uppercase`,
  * for a refusal's message).
+ *
+ * **The scripts.** RFC 5892 Appendix A's contextual rules ask whether a code point's `Script` is
+ * Greek (A.4), Hebrew (A.5 and A.6), or Hiragana, Katakana or Han (A.7). Those five are carried
+ * as one partition, so that a contextual rule answers as this version does on every host.
  *
  * Encoding: a list of `(gap, width, value)` varint triples over inclusive code-point ranges, gap
  * measured from the previous range's end, base64-wrapped. Value 0 is the default and is not
@@ -75,6 +81,20 @@ const LETTER_DIGIT = /^[\p{Ll}\p{Lu}\p{Lo}\p{Nd}\p{Lm}\p{Mn}\p{Mc}]$/u;
 const MARK = /^[\p{Mn}\p{Mc}\p{Me}]$/u;
 const DECIMAL_DIGIT = /^\p{Nd}$/u;
 const UPPERCASE = /^\p{Uppercase}$/u;
+
+/** The scripts Appendix A's rules name, by their values in the table; 0 is "none of them". */
+/** @type {Array<[number, string]>} */
+const SCRIPTS = [
+  [1, 'Greek'],
+  [2, 'Hebrew'],
+  [3, 'Hiragana'],
+  [4, 'Katakana'],
+  [5, 'Han'],
+];
+const SCRIPT_PATTERNS = SCRIPTS.map(([value, name]) => [
+  value,
+  new RegExp(`^\\p{Script=${name}}$`, 'u'),
+]);
 
 /* ------------------------------------------------------------------ the derivation ------ */
 
@@ -194,6 +214,15 @@ function nameClass(cp) {
   return 0;
 }
 
+/** @param {number} cp */
+function contextScript(cp) {
+  const ch = String.fromCodePoint(cp);
+  for (const [value, pattern] of SCRIPT_PATTERNS) {
+    if (/** @type {RegExp} */ (pattern).test(ch)) return /** @type {number} */ (value);
+  }
+  return 0;
+}
+
 /**
  * Runs `valueAt` over every scalar value and collects maximal runs of one non-zero value.
  *
@@ -281,6 +310,7 @@ function buildSource() {
 
   const propertyRuns = collect(property);
   const classRuns = collect(nameClass);
+  const scriptRuns = collect(contextScript);
   const counts = new Map();
   for (const [start, end, value] of propertyRuns) {
     counts.set(value, (counts.get(value) ?? 0) + (end - start + 1));
@@ -293,7 +323,8 @@ function buildSource() {
   );
 
   return `/**
- * IDNA2008's derived property (RFC 5892 §3) for every code point, generated from Unicode ${unicodeVersion}.
+ * IDNA2008's derived property (RFC 5892 §3) for every code point, and the general-category
+ * classes and scripts a host name's checks read, generated from Unicode ${unicodeVersion}.
  *
  * GENERATED FILE — do not edit by hand. Regenerate with \`npm run gen:idna\`.
  *
@@ -305,7 +336,10 @@ function buildSource() {
  * 12.0's value.
  */
 
-/** The Unicode version {@link idnaPropertyCode} and {@link nameClassOf} describe. */
+/**
+ * The Unicode version {@link idnaPropertyCode}, {@link nameClassOf} and {@link contextScriptOf}
+ * describe: the version a host name is judged by.
+ */
 export const IDNA_UNICODE_VERSION = '${unicodeVersion}';
 
 /** {@link idnaPropertyCode}'s result: \`DISALLOWED\` is zero, so a code point in no range. */
@@ -326,6 +360,12 @@ export const CLASS_DECIMAL_DIGIT = ${String(CLASS_DIGIT)};
 /** {@link nameClassOf}'s result for a code point with the \`Uppercase\` property. */
 export const CLASS_UPPERCASE = ${String(CLASS_UPPERCASE)};
 
+${SCRIPTS.map(
+  ([value, name]) =>
+    `/** {@link contextScriptOf}'s result for \`Script=${name}\`. */\n` +
+    `export const SCRIPT_${name.toUpperCase()} = ${String(value)};`,
+).join('\n')}
+
 ${EMITTED_RUNTIME}
 
 ${emitTable({
@@ -339,6 +379,11 @@ ${emitTable({
   label:
     'Combining marks (Mn, Mc, Me), decimal digits (Nd) and Uppercase code points, as one partition',
   runs: classRuns,
+})}
+${emitTable({
+  constant: 'CONTEXT_SCRIPT',
+  label: 'The Greek, Hebrew, Hiragana, Katakana and Han scripts, as one partition',
+  runs: scriptRuns,
 })}
 /**
  * RFC 5892's derived property of \`codePoint\`: one of the \`IDNA_*\` constants. Total over every
@@ -354,6 +399,14 @@ export function idnaPropertyCode(codePoint: number): number {
  */
 export function nameClassOf(codePoint: number): number {
   return valueAt(NAME_CLASS, codePoint);
+}
+
+/**
+ * Which of the five scripts RFC 5892 Appendix A's contextual rules name \`codePoint\`'s \`Script\`
+ * is: one of the \`SCRIPT_*\` constants, or zero for any other.
+ */
+export function contextScriptOf(codePoint: number): number {
+  return valueAt(CONTEXT_SCRIPT, codePoint);
 }
 `;
 }

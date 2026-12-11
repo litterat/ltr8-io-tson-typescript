@@ -429,7 +429,11 @@ function judgeWith<V>(c: HubCase, kit: Kit<V>): string[] {
   if (c.value !== undefined) {
     const fields = c.value;
     if (!isFields(fields)) return ['the value is no object of fields'];
-    return judgeWrite(c, () => kit.text(kit.value(fields)), kit.writerReason);
+    return judgeWrite(
+      c,
+      () => kit.text(kit.value(fields)),
+      (thrown) => kit.writerReason(thrown) !== undefined,
+    );
   }
 
   const options = c.options ?? {};

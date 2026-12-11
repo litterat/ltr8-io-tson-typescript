@@ -20,7 +20,6 @@ import {
   resolvedBounds,
   type Kind,
   type OptionViolation,
-  type Refusal,
 } from './options.js';
 import { scanDuration } from './spanGrammar.js';
 import { requireDurationText, writeDuration } from './text.js';
@@ -170,21 +169,22 @@ export function durationText(duration: Duration): string {
   return writeDuration(duration);
 }
 
-function refusals(options: DurationOptions): Refusal<DurationConstraint>[] {
+function violationsOf(options: DurationOptions): OptionViolation<keyof DurationOptions>[] {
   requireOptions(options);
   const step = options.multipleOf;
   const stepFault = step === undefined ? undefined : durationFault(step, 'multipleOf');
   // Judged first, though listed last, so that a bound of another type is a TypeError before any
   // is compared.
   const outOfRange = boundsOutOfRange(options, DURATION);
-  const out: Refusal<DurationConstraint>[] = [
+  const out: OptionViolation<keyof DurationOptions>[] = [
     ...boundConflicts(options, DURATION),
     ...fractionDigitsOutOfRange(options.fractionDigits),
   ];
   const notPositive = step !== undefined && step.nanoseconds <= 0n;
   if (notPositive) {
     out.push({
-      violation: { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      rule: 'OUT_OF_RANGE',
+      option: 'multipleOf',
       message:
         stepFault ?? `multipleOf ${writeDuration(step)} is not greater than zero, and a step is`,
     });
@@ -192,7 +192,8 @@ function refusals(options: DurationOptions): Refusal<DurationConstraint>[] {
   out.push(...outOfRange);
   if (stepFault !== undefined && !notPositive) {
     out.push({
-      violation: { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      rule: 'OUT_OF_RANGE',
+      option: 'multipleOf',
       message: stepFault,
     });
   }
@@ -202,17 +203,19 @@ function refusals(options: DurationOptions): Refusal<DurationConstraint>[] {
 /**
  * Every option of `options` that no duration parser can be built with, none where one can:
  * first the bounds that conflict, both forms of the lower side, both of the upper, then a range
- * left empty; then `FRACTION_DIGITS` out of its range; then `MULTIPLE_OF` not greater than zero;
- * then each duration whose magnitude is past 2^63 - 1 nanoseconds, in the order `MIN`,
- * `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`, `MULTIPLE_OF`. An option is listed once.
+ * left empty; then `fractionDigits` out of its range; then `multipleOf` not greater than zero;
+ * then each duration whose magnitude is past 2^63 - 1 nanoseconds, in the order `min`,
+ * `exclusiveMin`, `max`, `exclusiveMax`, `multipleOf`. An option is listed once.
+ *
+ * Each violation is frozen.
  *
  * @throws TypeError if `options` is not an object, a bound or `multipleOf` is not a duration by
  *   its types, or `fractionDigits` is not a number
  */
 export function durationOptionViolations(
   options: DurationOptions,
-): readonly OptionViolation<DurationConstraint>[] {
-  return refusals(options).map((refused) => refused.violation);
+): readonly OptionViolation<keyof DurationOptions>[] {
+  return violationsOf(options).map((violation) => Object.freeze(violation));
 }
 
 /**
@@ -224,7 +227,7 @@ export function durationOptionViolations(
  *   its types, or `fractionDigits` is not a number
  */
 export function durationParser(options: DurationOptions = {}): DurationParser {
-  requireNone(refusals(options));
+  requireNone(violationsOf(options));
   const bounds = resolvedBounds(options, DURATION);
   const fractionDigits = options.fractionDigits;
   const grid = BigInt(fractionStep(fractionDigits));

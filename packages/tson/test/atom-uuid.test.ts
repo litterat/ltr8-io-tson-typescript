@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { TsonAtomParseError, TsonAtomValidationError } from '../src/core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../src/core/errors.js';
 import { createUuidParser } from '../src/atom/network/uuid.js';
 import type { AtomToken, AtomType } from '../src/atom/contract.js';
 import type { UuidType } from '../src/schema/meta/atoms-text.js';
@@ -191,31 +195,22 @@ describe('§5.5 !uuid -- version admits only the variant in which a UUID has a v
   });
 });
 
-describe('§5.5 !uuid -- a version no UUID can have admits no value', () => {
-  // The field is four bits. Such an instance is built, and refuses every UUID it reads.
-  const versions = [16n, 99n, 2n ** 64n];
+describe('§5.5 !uuid -- a version no UUID can have is an invariant broken', () => {
+  // The field is four bits, and §7.4's coherence check refuses such a body when its schema
+  // loads, so a reader is never built from one.
+  const versions = [16n, 99n, 2n ** 64n, -1n];
 
-  it.each(versions)('version %d refuses a UUID of the RFC variant by its own version', (wrong) => {
-    const v4 = '9f1c8e2a-4b7d-4e6f-9a3b-2c5d8e7f1a09';
-    const parser = createUuidParser('uuid', { kind: 'uuid_type', version: wrong });
-    expect(validationRefusal(parser, v4)).toEqual({
-      message: `'${v4}' is version 4, expected version ${wrong.toString()}`,
-      expected: `version ${wrong.toString()}`,
-    });
-  });
-
-  it.each(versions)('version %d refuses a UUID of another variant as having none', (wrong) => {
-    const nil = '00000000-0000-0000-0000-000000000000';
-    const parser = createUuidParser('uuid', { kind: 'uuid_type', version: wrong });
-    expect(validationRefusal(parser, nil)).toEqual({
-      message: `'${nil}' is not of RFC 9562's variant and has no version, expected version ${wrong.toString()}`,
-      expected: `version ${wrong.toString()}`,
-    });
-  });
-
-  it.each(versions)('version %d still refuses a malformed UUID as a parse error', (wrong) => {
-    const parser = createUuidParser('uuid', { kind: 'uuid_type', version: wrong });
-    expect(() => parser.read(token('not-a-uuid'))).toThrow(TsonAtomParseError);
+  it.each(versions)('version %d is an invariant broken, not a parser', (wrong) => {
+    let thrown: unknown;
+    try {
+      createUuidParser('uuid', { kind: 'uuid_type', version: wrong });
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(TsonInternalError);
+    expect((thrown as TsonInternalError).message).toContain(
+      'reached a reader without its coherence check',
+    );
   });
 });
 

@@ -64,9 +64,7 @@ import type {
   UriType,
   UuidType,
 } from '../schema/meta/atoms-text.js';
-import { parseNetworkBlock, whyNoValue } from '../atom/network/cidrParsing.js';
-import { parseIpv4Octets } from '../atom/network/ipv4.js';
-import { parseIpv6Bytes } from '../atom/network/ipv6.js';
+import { parseNetwork, whyNoValue } from '../atom/network/cidrParsing.js';
 import { createUriParser } from '../atom/network/uri.js';
 import { createEmailParser } from '../atom/network/email.js';
 import {
@@ -96,6 +94,7 @@ import {
 } from '@ltr8/unicode-identifier';
 import { identifierMessage } from '../core/identifierMessage.js';
 import { isMediaTypeName } from '../http/index.js';
+import type { CidrNetwork } from '../internet/index.js';
 import { parseRegex } from '../pattern/index.js';
 import {
   checkNonNegative,
@@ -1210,9 +1209,11 @@ function complexNarrows(source: ComplexType, refined: ComplexType): string[] {
  * §5.5's schema-load network obligation, common to all four families: `within` and `excluding`
  * MUST between them admit at least one value, decided exactly rather than pairwise
  * (`cidrParsing.ts`'s own `admitsSomeValue` walks a prefix tree rather than comparing each
- * pair in isolation, for the reason its own doc states). A `within`/`excluding` entry that isn't
- * itself a valid network in the family's own CIDR notation is reported and stops the question
- * there — admission can't be judged over an entry that couldn't be parsed as a network at all.
+ * pair in isolation, for the reason its own doc states). A list is the set it holds, so an empty
+ * `within` admits nothing and is reported as that, as an empty `schemes` is. A
+ * `within`/`excluding` entry that isn't itself a valid network in the family's own CIDR notation
+ * is reported and stops the question there — admission can't be judged over an entry that
+ * couldn't be parsed as a network at all.
  *
  * `lowPrefix`/`highPrefix` bound the candidate's own prefix length: an address family calls this
  * with both equal to `addressBits` (an address is a single-point block, §5.5's ADDRESS rule), a
@@ -1221,26 +1222,35 @@ function complexNarrows(source: ComplexType, refined: ComplexType): string[] {
  */
 function networkCoherence(
   out: string[],
-  within: readonly string[],
+  within: readonly string[] | undefined,
   excluding: readonly string[],
-  parseAddress: (text: string) => Uint8Array | undefined,
-  addressBits: number,
+  addressBits: 32 | 128,
   lowPrefix: number,
   highPrefix: number,
 ): void {
+  if (within?.length === 0) {
+    out.push(
+      "'within' is empty, so the body admits no value -- an absent 'within' admits every " +
+        'network, and a list admits only what it holds (§5.5)',
+    );
+    return;
+  }
   const before = out.length;
-  const withinBlocks = [];
-  for (const text of within) {
-    const block = parseNetworkBlock(text, parseAddress);
-    if (block === undefined) {
-      out.push(`'within' entry '${text}' is not a valid network in CIDR notation (§5.5)`);
-    } else {
-      withinBlocks.push(block);
+  let withinBlocks: CidrNetwork[] | undefined;
+  if (within !== undefined) {
+    withinBlocks = [];
+    for (const text of within) {
+      const block = parseNetwork(text, addressBits);
+      if (block === undefined) {
+        out.push(`'within' entry '${text}' is not a valid network in CIDR notation (§5.5)`);
+      } else {
+        withinBlocks.push(block);
+      }
     }
   }
-  const excludingBlocks = [];
+  const excludingBlocks: CidrNetwork[] = [];
   for (const text of excluding) {
-    const block = parseNetworkBlock(text, parseAddress);
+    const block = parseNetwork(text, addressBits);
     if (block === undefined) {
       out.push(`'excluding' entry '${text}' is not a valid network in CIDR notation (§5.5)`);
     } else {
@@ -1267,13 +1277,13 @@ function networkCoherence(
 
 function ipv4Coherence(t: Ipv4Type): string[] {
   const out: string[] = [];
-  networkCoherence(out, t.within, t.excluding, parseIpv4Octets, 32, 32, 32);
+  networkCoherence(out, t.within, t.excluding, 32, 32, 32);
   return out;
 }
 
 function ipv6Coherence(t: Ipv6Type): string[] {
   const out: string[] = [];
-  networkCoherence(out, t.within, t.excluding, parseIpv6Bytes, 128, 128, 128);
+  networkCoherence(out, t.within, t.excluding, 128, 128, 128);
   return out;
 }
 
@@ -1288,10 +1298,10 @@ function ipv6Coherence(t: Ipv6Type): string[] {
  */
 function networkNarrows(
   out: string[],
-  source: { readonly within: readonly string[]; readonly excluding: readonly string[] },
-  refined: { readonly within: readonly string[]; readonly excluding: readonly string[] },
+  source: { readonly within?: readonly string[]; readonly excluding: readonly string[] },
+  refined: { readonly within?: readonly string[]; readonly excluding: readonly string[] },
 ): void {
-  checkSubset(out, 'within', source.within, refined.within);
+  checkSubset(out, 'within', source.within ?? [], refined.within ?? []);
   checkSuperset(out, 'excluding', source.excluding, refined.excluding);
 }
 
@@ -1324,11 +1334,10 @@ function cidrCoherence(t: Cidr4Type | Cidr6Type, prefixBits: bigint): string[] {
   // asking it against a bound already reported above would only produce a second, redundant
   // complaint about the same mistake.
   if (out.length === 0) {
-    const addressBits = Number(prefixBits);
-    const parseAddress = addressBits === 32 ? parseIpv4Octets : parseIpv6Bytes;
+    const addressBits = prefixBits === 32n ? 32 : 128;
     const lowPrefix = t.minPrefix === undefined ? 0 : Number(t.minPrefix);
     const highPrefix = t.maxPrefix === undefined ? addressBits : Number(t.maxPrefix);
-    networkCoherence(out, t.within, t.excluding, parseAddress, addressBits, lowPrefix, highPrefix);
+    networkCoherence(out, t.within, t.excluding, addressBits, lowPrefix, highPrefix);
   }
   return out;
 }

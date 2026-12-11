@@ -263,7 +263,13 @@ describe('options no span parser can be built with', () => {
   it('are bounds that admit nothing', () => {
     const both: DurationOptions = { min: HOUR, exclusiveMin: HOUR };
     expect(durationOptionViolations(both)).toEqual([
-      { option: 'MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MIN' },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'exclusiveMin',
+        message:
+          'min PT1H and exclusiveMin PT1H are both set, and a lower bound is one or the other',
+      },
     ]);
     expect(messageOf(() => durationParser(both))).toBe(
       'min PT1H and exclusiveMin PT1H are both set, and a lower bound is one or the other',
@@ -273,7 +279,13 @@ describe('options no span parser can be built with', () => {
     );
     const one: PeriodOptions = { exclusiveMin: period(12), max: period(12) };
     expect(periodOptionViolations(one)).toEqual([
-      { option: 'EXCLUSIVE_MIN', violation: 'CONFLICT', other: 'MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'exclusiveMin',
+        other: 'max',
+        message:
+          'exclusiveMin P1Y and max P1Y leave nothing between them: they are one value, which an exclusive bound excludes',
+      },
     ]);
     expect(messageOf(() => periodParser(one))).toBe(
       'exclusiveMin P1Y and max P1Y leave nothing between them: they are one value, which an exclusive bound excludes',
@@ -284,13 +296,22 @@ describe('options no span parser can be built with', () => {
 
   it('are a grid or a step that is none', () => {
     expect(durationOptionViolations({ fractionDigits: 10 })).toEqual([
-      { option: 'FRACTION_DIGITS', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'fractionDigits',
+        message:
+          'fractionDigits is 10, outside 0 to 9, the fractional-second digits of a nanosecond',
+      },
     ]);
     expect(messageOf(() => durationParser({ fractionDigits: 10 }))).toBe(
       'fractionDigits is 10, outside 0 to 9, the fractional-second digits of a nanosecond',
     );
     expect(durationOptionViolations({ multipleOf: duration(0n) })).toEqual([
-      { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'multipleOf',
+        message: 'multipleOf PT0S is not greater than zero, and a step is',
+      },
     ]);
     expect(messageOf(() => durationParser({ multipleOf: duration(0n) }))).toBe(
       'multipleOf PT0S is not greater than zero, and a step is',
@@ -299,7 +320,11 @@ describe('options no span parser can be built with', () => {
       'multipleOf -PT1H is not greater than zero, and a step is',
     );
     expect(periodOptionViolations({ multipleOf: period(-3) })).toEqual([
-      { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'multipleOf',
+        message: 'multipleOf -P3M is not more than zero months, and a step is',
+      },
     ]);
     expect(messageOf(() => periodParser({ multipleOf: period(-3) }))).toBe(
       'multipleOf -P3M is not more than zero months, and a step is',
@@ -311,19 +336,31 @@ describe('options no span parser can be built with', () => {
 
   it('are a value outside the range of the span', () => {
     expect(durationOptionViolations({ min: duration(-(2n ** 63n)) })).toEqual([
-      { option: 'MIN', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'min',
+        message: 'min.nanoseconds is -9223372036854775808, of a magnitude past 2^63 - 1',
+      },
     ]);
     expect(messageOf(() => durationParser({ min: duration(-(2n ** 63n)) }))).toBe(
       'min.nanoseconds is -9223372036854775808, of a magnitude past 2^63 - 1',
     );
     expect(durationOptionViolations({ multipleOf: duration(LONGEST + 1n) })).toEqual([
-      { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'multipleOf',
+        message: 'multipleOf.nanoseconds is 9223372036854775808, of a magnitude past 2^63 - 1',
+      },
     ]);
     expect(messageOf(() => durationParser({ multipleOf: duration(LONGEST + 1n) }))).toBe(
       'multipleOf.nanoseconds is 9223372036854775808, of a magnitude past 2^63 - 1',
     );
     expect(periodOptionViolations({ min: period(0.5) })).toEqual([
-      { option: 'MIN', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'min',
+        message: 'min.months is 0.5, not an integer from -2147483648 to 2147483647',
+      },
     ]);
     expect(messageOf(() => periodParser({ exclusiveMax: period(2 ** 31) }))).toBe(
       'exclusiveMax.months is 2147483648, not an integer from -2147483648 to 2147483647',
@@ -342,11 +379,35 @@ describe('options no span parser can be built with', () => {
       multipleOf: duration(-LONGEST - 1n),
     };
     expect(durationOptionViolations(durations)).toEqual([
-      { option: 'MAX', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
-      { option: 'MIN', violation: 'CONFLICT', other: 'MAX' },
-      { option: 'FRACTION_DIGITS', violation: 'OUT_OF_RANGE' },
-      { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
-      { option: 'EXCLUSIVE_MAX', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'CONFLICT',
+        option: 'max',
+        other: 'exclusiveMax',
+        message:
+          'max PT1H and exclusiveMax a value out of its range are both set, and an upper bound is one or the other',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'max',
+        message: 'min PT2H and max PT1H leave nothing between them: the lower is after the upper',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'fractionDigits',
+        message:
+          'fractionDigits is -1, outside 0 to 9, the fractional-second digits of a nanosecond',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'multipleOf',
+        message: 'multipleOf.nanoseconds is -9223372036854775808, of a magnitude past 2^63 - 1',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'exclusiveMax',
+        message: 'exclusiveMax.nanoseconds is 9223372036854775808, of a magnitude past 2^63 - 1',
+      },
     ]);
     expect(messageOf(() => durationParser(durations))).toBe(
       'max PT1H and exclusiveMax a value out of its range are both set, and an upper bound is one or the other',
@@ -358,10 +419,29 @@ describe('options no span parser can be built with', () => {
       multipleOf: period(0),
     };
     expect(periodOptionViolations(periods)).toEqual([
-      { option: 'EXCLUSIVE_MIN', violation: 'OUT_OF_RANGE' },
-      { option: 'MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MIN' },
-      { option: 'MIN', violation: 'CONFLICT', other: 'MAX' },
-      { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'exclusiveMin',
+        message: 'exclusiveMin.months is 1.5, not an integer from -2147483648 to 2147483647',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'exclusiveMin',
+        message:
+          'min P2Y and exclusiveMin a value out of its range are both set, and a lower bound is one or the other',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'max',
+        message: 'min P2Y and max P1Y leave nothing between them: the lower is after the upper',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'multipleOf',
+        message: 'multipleOf P0M is not more than zero months, and a step is',
+      },
     ]);
     expect(messageOf(() => periodParser(periods))).toBe(
       'exclusiveMin.months is 1.5, not an integer from -2147483648 to 2147483647',

@@ -131,9 +131,10 @@ describe('numberFormToDecimal', () => {
     ['0.000', 0n, -3],
     ['1e0000000000000000000000000000000000001', 1n, 1],
     ['1234567890123456789012345.6789', 12345678901234567890123456789n, -4],
-    ['1e9007199254740991', 1n, 9007199254740991],
-    ['0.1e9007199254740992', 1n, 9007199254740991],
-    ['1e-9007199254740991', 1n, -9007199254740991],
+    ['1e2147483648', 1n, 2147483648],
+    ['0.1e2147483649', 1n, 2147483648],
+    ['1e-2147483647', 1n, -2147483647],
+    ['0.0e2147483649', 0n, 2147483648],
   ];
 
   it.each(values)('reads %s exactly, with its digits', (text, unscaled, exponent) => {
@@ -144,13 +145,15 @@ describe('numberFormToDecimal', () => {
     expect(Object.isFrozen(numberFormToDecimal(float('1.5')))).toBe(true);
   });
 
-  // An exponent a number cannot hold exactly is refused, and not rounded to one it can.
+  // A scale past 32 bits is refused, and not rounded to one within them.
   it.each([
-    '1e9007199254740992',
+    '1e2147483649',
+    '1e-2147483648',
+    '1.5e-2147483647',
+    '0e9999999999',
     '1e9007199254740993',
-    '1.5e-9007199254740991',
     '1e-99999999999999999999',
-  ])('refuses %s, whose exponent is not a safe integer', (text) => {
+  ])('refuses %s, whose scale is outside -2^31 to 2^31 - 1', (text) => {
     expect(() => numberFormToDecimal(float(text))).toThrow(RangeError);
   });
 

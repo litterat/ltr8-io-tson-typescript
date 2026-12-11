@@ -48,9 +48,9 @@ function verdict(parser: MediaTypeParser, text: string): MediaTypeConstraint | u
 }
 
 describe('a parser with options', () => {
-  const p = 'PARAMETERS';
-  const t = 'TYPE';
-  const s = 'SUFFIX';
+  const p = 'ALLOW_PARAMETERS';
+  const t = 'TYPES';
+  const s = 'SUFFIXES';
   const _ = undefined;
   // One verdict for each of MEDIA_TYPES, in its order.
   const judged: readonly (readonly [string, readonly (MediaTypeConstraint | undefined)[]])[] = [
@@ -75,9 +75,9 @@ describe('a parser with options', () => {
   });
 
   it('judges the parameters, then the type, then the suffix', () => {
-    expect(ALL.violation(parseMediaType('text/plain;a=b'))).toBe('PARAMETERS');
-    expect(ALL.violation(parseMediaType('text/plain'))).toBe('TYPE');
-    expect(ALL.violation(parseMediaType('application/plain'))).toBe('SUFFIX');
+    expect(ALL.violation(parseMediaType('text/plain;a=b'))).toBe('ALLOW_PARAMETERS');
+    expect(ALL.violation(parseMediaType('text/plain'))).toBe('TYPES');
+    expect(ALL.violation(parseMediaType('application/plain'))).toBe('SUFFIXES');
     expect(ALL.violation(parseMediaType('application/xml'))).toBeUndefined();
   });
 
@@ -104,7 +104,7 @@ describe('a parser with options', () => {
   it('counts as parameters only parameters: a semicolon alone is none', () => {
     expect(NO_PARAMETERS.isValid('text/html;')).toBe(true);
     expect(NO_PARAMETERS.isValid('text/html ; ;')).toBe(true);
-    expect(verdict(NO_PARAMETERS, 'text/html;a=""')).toBe('PARAMETERS');
+    expect(verdict(NO_PARAMETERS, 'text/html;a=""')).toBe('ALLOW_PARAMETERS');
   });
 
   it('refuses a text that is no media type as that, before any option is judged', () => {
@@ -127,7 +127,7 @@ describe('a parser with options', () => {
     expect(refusal).toBeInstanceOf(RangeError);
     const error = refusal as MediaTypeConstraintError;
     expect(error.name).toBe('MediaTypeConstraintError');
-    expect(error.constraint).toBe('SUFFIX');
+    expect(error.constraint).toBe('SUFFIXES');
     expect(error.mediaType).toEqual(parseMediaType('application/ld+yaml'));
     expect(Object.isFrozen(error.mediaType)).toBe(true);
   });
@@ -185,38 +185,52 @@ describe('the forms of a parser that do not throw', () => {
 });
 
 describe('the options of a parser', () => {
-  it('are each at a default that refuses nothing', () => {
-    expect(ANY.options).toEqual({ allowParameters: true, types: [], suffixes: [] });
+  it('are each unset where not given, which refuses nothing', () => {
+    expect(ANY.options).toStrictEqual({ allowParameters: true });
     expect(mediaTypeParser({}).options).toEqual(ANY.options);
     for (const text of MEDIA_TYPES) {
       expect(mediaTypeText(ANY.parse(text))).toBe(mediaTypeText(parseMediaType(text)));
     }
   });
 
-  it('are at their default where given as undefined', () => {
+  it('are unset where given as undefined', () => {
     const options = {
       allowParameters: undefined,
       types: undefined,
       suffixes: undefined,
     } as unknown as MediaTypeParserOptions;
-    expect(mediaTypeParser(options).options).toEqual(ANY.options);
+    expect(mediaTypeParser(options).options).toStrictEqual(ANY.options);
     expect(mediaTypeOptionViolations(options)).toEqual([]);
   });
 
-  it('admit every media type by an empty list', () => {
-    const parser = mediaTypeParser({ types: [], suffixes: [] });
-    for (const text of MEDIA_TYPES) {
-      expect(parser.isValid(text)).toBe(true);
+  it('make no parser of an empty list, which admits no media type', () => {
+    expect(mediaTypeOptionViolations({ types: [] })).toEqual([
+      { rule: 'EMPTY', option: 'types', message: 'types is empty, and admits no media type' },
+    ]);
+    expect(mediaTypeOptionViolations({ suffixes: [], types: [] }).map((v) => v.option)).toEqual([
+      'types',
+      'suffixes',
+    ]);
+    expect(() => mediaTypeParser({ suffixes: [] })).toThrow(
+      new RangeError('suffixes is empty, and admits no media type'),
+    );
+    expect(() => mediaTypeParser({ types: [], suffixes: ['json'] })).toThrow(RangeError);
+  });
+
+  it('read a list as the set it holds: its order and a name twice change nothing', () => {
+    const once = mediaTypeParser({ types: ['image', 'text'] });
+    const twice = mediaTypeParser({ types: ['text', 'Text', 'image', 'text'] });
+    for (const text of [...MEDIA_TYPES, 'image/png', 'audio/ogg']) {
+      expect(twice.isValid(text), text).toBe(once.isValid(text));
     }
   });
 
-  it('are answered as given, each one stated', () => {
-    expect(TEXT_OR_IMAGE.options).toEqual({
+  it('are answered as given, allowParameters stated', () => {
+    expect(TEXT_OR_IMAGE.options).toStrictEqual({
       allowParameters: true,
       types: ['Text', 'image'],
-      suffixes: [],
     });
-    expect(JSON_SUFFIX.options).toEqual({ allowParameters: true, types: [], suffixes: ['JSON'] });
+    expect(JSON_SUFFIX.options).toStrictEqual({ allowParameters: true, suffixes: ['JSON'] });
     expect(ALL.options).toEqual({
       allowParameters: false,
       types: ['application'],
@@ -229,7 +243,6 @@ describe('the options of a parser', () => {
     expect(Object.isFrozen(ALL.options)).toBe(true);
     expect(Object.isFrozen(ALL.options.types)).toBe(true);
     expect(Object.isFrozen(ALL.options.suffixes)).toBe(true);
-    expect(Object.isFrozen(ANY.options.types)).toBe(true);
     expect(() => {
       (TEXT_OR_IMAGE.options.types as string[]).push('audio');
     }).toThrow(TypeError);
@@ -248,7 +261,7 @@ describe('the options of a parser', () => {
     expect(mediaTypeText(parse('application/json'))).toBe('application/json');
     expect(tryParse('text/html')).toBeUndefined();
     expect(isValid('application/ld+json')).toBe(true);
-    expect(violation(parseMediaType('text/html'))).toBe('TYPE');
+    expect(violation(parseMediaType('text/html'))).toBe('TYPES');
     expect(['application/json', 'text/html'].map(isValid)).toEqual([true, false]);
   });
 
@@ -281,10 +294,20 @@ describe('options no parser is made with', () => {
 
   it.each(notNames)('are a type or a suffix that is no name: %j', (name) => {
     expect(mediaTypeOptionViolations({ types: ['text', name] })).toEqual([
-      expect.objectContaining({ option: 'types', index: 1, name, reason: 'NOT_A_NAME' }),
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'types',
+        index: 1,
+        message: expect.stringMatching(/, which is not an RFC 6838 name$/) as unknown,
+      },
     ]);
     expect(mediaTypeOptionViolations({ suffixes: [name] })).toEqual([
-      expect.objectContaining({ option: 'suffixes', index: 0, name, reason: 'NOT_A_NAME' }),
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'suffixes',
+        index: 0,
+        message: expect.stringMatching(/, which is not an RFC 6838 name$/) as unknown,
+      },
     ]);
     expect(() => mediaTypeParser({ types: ['text', name] })).toThrow(RangeError);
     expect(() => mediaTypeParser({ suffixes: [name] })).toThrow(RangeError);
@@ -295,10 +318,9 @@ describe('options no parser is made with', () => {
     (suffix) => {
       expect(mediaTypeOptionViolations({ suffixes: [suffix] })).toEqual([
         {
+          rule: 'OUT_OF_RANGE',
           option: 'suffixes',
           index: 0,
-          name: suffix,
-          reason: 'SUFFIX_HOLDS_PLUS',
           message: `suffixes holds "${suffix}", and a suffix is the text after a subtype's last '+'`,
         },
       ]);
@@ -318,38 +340,33 @@ describe('options no parser is made with', () => {
     });
     expect(violations).toEqual([
       {
+        rule: 'OUT_OF_RANGE',
         option: 'types',
         index: 1,
-        name: '*',
-        reason: 'NOT_A_NAME',
         message: 'types holds "*", which is not an RFC 6838 name',
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'types',
         index: 3,
-        name: '',
-        reason: 'NOT_A_NAME',
         message: 'types holds "", which is not an RFC 6838 name',
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'suffixes',
         index: 1,
-        name: 'ld+json',
-        reason: 'SUFFIX_HOLDS_PLUS',
         message: "suffixes holds \"ld+json\", and a suffix is the text after a subtype's last '+'",
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'suffixes',
         index: 2,
-        name: '-xml',
-        reason: 'NOT_A_NAME',
         message: 'suffixes holds "-xml", which is not an RFC 6838 name',
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'suffixes',
         index: 4,
-        name: '+',
-        reason: 'SUFFIX_HOLDS_PLUS',
         message: "suffixes holds \"+\", and a suffix is the text after a subtype's last '+'",
       },
     ]);

@@ -4,19 +4,27 @@
 RFC 6901. Two sources state what it answers:
 
 - **the hub**, `ltr8-jsonpointer`, whose `conformance/cases/README.md` is the contract for the
-  2,941 stated cases, and whose `docs/surface.md` and `docs/differences.md` name no question and
-  no difference yet;
+  2,957 stated cases, whose `docs/surface.md` names each question in each port, and whose
+  `docs/differences.md` lists the two differences of the ports that change no answer;
 - **the reference**, `ltr8-io-tson-java`'s `ltr8-jsonpointer` (`JsonPointer`,
   `JsonPointerSyntaxException`, `JsonPointerValue`, `JsonPointerRefusal`, `JsonPointerReader`).
 
 The library answers every case of the hub (`packages/tson/test/hub/jsonpointer.test.ts`: 17
-files, 2,941 cases, none listed as a difference), and nothing in it was changed to make a case
-hold: it was written to the hub's README and the reference, and held on its first run.
+files, 2,957 cases at the hub's commit `8b405e2`, none listed as a difference and no capability
+declared), and nothing in it was changed to make a case hold: it was written to the hub's README
+and the reference, and held on its first run.
+
+Beside the reads, the test asks every accepted case of `pointer` and `fragment`, and every
+`value` written, the questions the hub's README asks of each: the text written read back to the
+same pointer, the tokens of the pointer made from the case's tokens (by `jsonPointerFromTokens`
+and a child at a time by `jsonPointerChild`), the pointer read equal to the pointer made, the
+parent's text that of all the tokens but the last and its child with the last token the pointer,
+and the pointer of no token the empty text. A `value` holding a token with a lone surrogate is
+refused by both ways of making the pointer, held to the verdict.
 
 ## The questions, and their names
 
-No name is fixed at the hub: `docs/surface.md` holds an empty table. The TypeScript names are
-this port's, in the form the other six libraries use.
+The names are the hub's `docs/surface.md`'s, which this table restates with what it leaves out.
 
 | Question                                  | Java                                                                     | TypeScript, here                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
@@ -72,7 +80,6 @@ this port's, in the form the other six libraries use.
 - **Run on one host only**: Node 24.3.0, which carries Unicode 16.0. Nothing in the library reads
   a Unicode property, so no answer depends on the host's version, but the newest Node 24 was not
   run.
-- **The hub's `docs/surface.md` is not changed.** It is the hub's, and names nothing yet.
 
 ## A pointer is its text under a branded type, where the Java's is a class of tokens
 
@@ -106,8 +113,8 @@ this port's, in the form the other six libraries use.
   (`parseJsonPointerBytes` and its kin) would say what the argument's type already says. Of the
   other six as this branch found them, none reads a text from octets, so this is the first of
   the family to do it.
-- **Needs:** the hub's `docs/surface.md` to say whether a read of octets is its own name in
-  TypeScript. If another library gains one, the answer is one answer for the family.
+- **Needs:** none. The hub's `docs/surface.md` gives the read of octets as "the same three
+  functions, given a `Uint8Array`".
 
 ## What unit is the index in?
 
@@ -145,8 +152,9 @@ this port's, in the form the other six libraries use.
   refusal only where that answers `undefined`, which scans a refused text twice and a text read
   once. A token with a lone surrogate, refused by `jsonPointerFromTokens` and
   `jsonPointerChild`, is a writer's refusal and has no such function.
-- **Needs:** the hub's `docs/surface.md` to name the question when it names any. Nothing of TSON
-  asks it, as no atom reads through the library.
+- **Needs:** the hub's `docs/surface.md` to name the two functions: its row for a refusal
+  answered without raising has an empty TypeScript cell. Nothing of TSON asks it, as no atom
+  reads through the library.
 
 ## The parent of the pointer of no token is `undefined`, where the Java throws
 
@@ -154,13 +162,11 @@ this port's, in the form the other six libraries use.
 - **Here:** `jsonPointerParent(EMPTY_JSON_POINTER)` is `undefined`, and the return type says so.
 - **Why:** "the whole document has no parent" is an answer a caller walking up a pointer asks
   for at every step, not a programming error, and this host's idiom for no answer is
-  `undefined`, as `tryParse` gives. No case of the hub states it: the cases ask of text and
-  tokens, and a pointer's parent and child are in no format.
-- **Needs:** the hub to say, when the question joins `docs/surface.md`, whether the two ports
-  may differ here as `Optional` and `undefined` differ elsewhere, and a case or a line that
-  states it.
+  `undefined`, as `tryParse` gives. The hub's `docs/differences.md` lists it as a difference
+  that changes no answer: its README asks the parent only of a pointer with a token.
+- **Needs:** none.
 
-## A token that holds a lone surrogate is a `RangeError`, and no case states the refusal
+## A token that holds a lone surrogate is a `RangeError`, and the cases state the refusal as `ENCODING`
 
 - **Java:** `JsonPointer.of("a\uD800")` and `child("\uD800")` throw `IllegalArgumentException`
   ("a token holds a lone surrogate at index 1"), not a `JsonPointerSyntaxException`.
@@ -168,12 +174,13 @@ this port's, in the form the other six libraries use.
   message (`value.test.ts`), and a `TypeError` for a token that is no string.
 - **Why:** a `JsonPointerSyntaxError` is a refusal of a text, with an index into it, and a token
   is a value. `RangeError` is what the family throws where the Java throws
-  `IllegalArgumentException` for a value (`uuidFromBytes` of 15 octets).
-- **Needs:** the hub. Its contract now holds a writer's refusal of a `value`, with a reason and
-  no index, and its README says of such a token only that "a port refuses to make such a
-  pointer, and no case asks it to". A case with a reason (`ENCODING` is the one the read gives)
-  would hold every port to the refusal. The reader here lists no writer's reason, so such a
-  case would be a fault of the suite until it does.
+  `IllegalArgumentException` for a value (`uuidFromBytes` of 15 octets), and what the hub's
+  `docs/surface.md` names. The owner ruled that such a token is refused: the 16 `value` cases of
+  `choice-lone-surrogates` state `ENCODING` with no index, and the hub test lists `ENCODING` as
+  the writers' reason and holds both ways of making the pointer to the verdict, as the contract
+  holds a writer's refusal. This port's string holds a lone surrogate, so it declares no
+  capability and refuses each.
+- **Needs:** none.
 
 ## An index past 2^53 - 1 has no value: `undefined`, where the Java answers -1
 
@@ -264,11 +271,10 @@ Each is a place where the README alone did not settle what a reader does, and th
   value read here is the text, so the writer of the value read is the identity. The reader here
   holds the pointer read to be `written` itself, writes it again from its tokens, and reads the
   text written back. A port whose value is tokens does other work for the same sentence.
-- **Which entry points a case reaches.** A pointer's parent and child, the pointer of no token,
-  equality, and the refusal of a token with a lone surrogate are in no format. The Java's reader
-  checks them over each case's tokens as a courtesy, and so does this one (`made`), but a port
-  could pass every case with none of them right. The questions are the surface's, and
-  `docs/surface.md` is empty.
+- **Which entry points a case reaches.** A pointer's parent and child, the pointer of no token
+  and equality are in no format. The hub's README now states them as questions every accepted
+  case asks, and the test asks them (`derived`); the refusal of a token with a lone surrogate is
+  a `value` case of `choice-lone-surrogates`.
 - **`array-index` reads no text and refuses nothing**, and its `accepted` is an object. The
   contract's "a format reads a text to a value, writes a value as text, or both" covers it, but
   a shared reader's `Question` (raising, optional, boolean) has nothing to hold; the reader here

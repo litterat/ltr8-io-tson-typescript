@@ -21,7 +21,6 @@ import {
   resolvedBounds,
   type Kind,
   type OptionViolation,
-  type Refusal,
 } from './options.js';
 import { requireTimeText, writeTime } from './text.js';
 import {
@@ -169,7 +168,7 @@ export function timeText(time: OffsetTime): string {
   return writeTime(time);
 }
 
-function refusals(options: TimeOptions): Refusal<TimeConstraint>[] {
+function violationsOf(options: TimeOptions): OptionViolation<keyof TimeOptions>[] {
   requireOptions(options);
   return [
     ...boundsOutOfRange(options, TIME),
@@ -180,17 +179,19 @@ function refusals(options: TimeOptions): Refusal<TimeConstraint>[] {
 
 /**
  * Every option of `options` that no time parser can be built with, none where one can: first
- * each bound that is not a time, in the order `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`;
+ * each bound that is not a time, in the order `min`, `exclusiveMin`, `max`, `exclusiveMax`;
  * then the bounds that conflict, both forms of the lower side, both of the upper, then a range
- * left empty in the order of the time of day in UTC; then `FRACTION_DIGITS` out of its range.
+ * left empty in the order of the time of day in UTC; then `fractionDigits` out of its range.
+ *
+ * Each violation is frozen.
  *
  * @throws TypeError if `options` is not an object, a bound is not a time by its types, or
  *   `fractionDigits` is not a number
  */
 export function timeOptionViolations(
   options: TimeOptions,
-): readonly OptionViolation<TimeConstraint>[] {
-  return refusals(options).map((refused) => refused.violation);
+): readonly OptionViolation<keyof TimeOptions>[] {
+  return violationsOf(options).map((violation) => Object.freeze(violation));
 }
 
 /**
@@ -202,7 +203,7 @@ export function timeOptionViolations(
  *   `fractionDigits` is not a number
  */
 export function timeParser(options: TimeOptions = {}): TimeParser {
-  requireNone(refusals(options));
+  requireNone(violationsOf(options));
   const bounds = resolvedBounds(options, TIME);
   const fractionDigits = options.fractionDigits;
   const step = fractionStep(fractionDigits);

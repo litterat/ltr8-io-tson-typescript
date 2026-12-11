@@ -649,7 +649,6 @@ describe('cidr4_type', () => {
     const violations = checkAtomCoherence({
       kind: 'cidr4_type',
       spec: 'x',
-      within: [],
       excluding: [],
       minPrefix: 40n,
     });
@@ -677,7 +676,6 @@ describe('cidr4_type', () => {
     const source: Cidr4Type = {
       kind: 'cidr4_type',
       spec: 'x',
-      within: [],
       excluding: ['10.0.0.0/8', '192.168.0.0/16'],
     };
     expect(
@@ -719,7 +717,6 @@ describe('ipv4_type -- within/excluding narrow exactly as cidr4_type does', () =
     const source: Ipv4Type = {
       kind: 'ipv4_type',
       spec: 'x',
-      within: [],
       excluding: ['10.0.0.0/8'],
     };
     expect(checkAtomNarrows(source, { ...source, excluding: [] }).length).toBeGreaterThan(0);
@@ -791,16 +788,20 @@ describe('§5.5 network families -- within/excluding MUST admit a value', () => 
   });
 
   it('an unconstrained pair (no within, no excluding) is trivially coherent', () => {
-    expect(
-      checkAtomCoherence({ kind: 'cidr4_type', spec: 'x', within: [], excluding: [] }),
-    ).toEqual([]);
+    expect(checkAtomCoherence({ kind: 'cidr4_type', spec: 'x', excluding: [] })).toEqual([]);
+  });
+
+  it('an empty `within` admits no value, on an address family and a network family alike', () => {
+    for (const kind of ['ipv4_type', 'ipv6_type', 'cidr4_type', 'cidr6_type'] as const) {
+      const violations = checkAtomCoherence({ kind, spec: 'x', within: [], excluding: [] });
+      expect(violations.some((v) => v.includes("'within' is empty"))).toBe(true);
+    }
   });
 
   it("an `excluding` entry that isn't itself a valid network is reported and stops the admits-a-value question", () => {
     const violations = checkAtomCoherence({
       kind: 'cidr4_type',
       spec: 'x',
-      within: [],
       excluding: ['not-a-network'],
     });
     expect(violations.some((v) => v.includes("'excluding'") && v.includes('not-a-network'))).toBe(
@@ -1081,7 +1082,6 @@ describe('cidr4_type', () => {
     const violations = checkAtomCoherence({
       kind: 'cidr4_type',
       spec: 'x',
-      within: [],
       excluding: [],
       minPrefix: 40n,
     });
@@ -1109,7 +1109,6 @@ describe('cidr4_type', () => {
     const source: Cidr4Type = {
       kind: 'cidr4_type',
       spec: 'x',
-      within: [],
       excluding: ['10.0.0.0/8', '192.168.0.0/16'],
     };
     expect(
@@ -1151,7 +1150,6 @@ describe('ipv4_type -- within/excluding narrow exactly as cidr4_type does', () =
     const source: Ipv4Type = {
       kind: 'ipv4_type',
       spec: 'x',
-      within: [],
       excluding: ['10.0.0.0/8'],
     };
     expect(checkAtomNarrows(source, { ...source, excluding: [] }).length).toBeGreaterThan(0);
@@ -1223,16 +1221,20 @@ describe('§5.5 network families -- within/excluding MUST admit a value', () => 
   });
 
   it('an unconstrained pair (no within, no excluding) is trivially coherent', () => {
-    expect(
-      checkAtomCoherence({ kind: 'cidr4_type', spec: 'x', within: [], excluding: [] }),
-    ).toEqual([]);
+    expect(checkAtomCoherence({ kind: 'cidr4_type', spec: 'x', excluding: [] })).toEqual([]);
+  });
+
+  it('an empty `within` admits no value, on an address family and a network family alike', () => {
+    for (const kind of ['ipv4_type', 'ipv6_type', 'cidr4_type', 'cidr6_type'] as const) {
+      const violations = checkAtomCoherence({ kind, spec: 'x', within: [], excluding: [] });
+      expect(violations.some((v) => v.includes("'within' is empty"))).toBe(true);
+    }
   });
 
   it("an `excluding` entry that isn't itself a valid network is reported and stops the admits-a-value question", () => {
     const violations = checkAtomCoherence({
       kind: 'cidr4_type',
       spec: 'x',
-      within: [],
       excluding: ['not-a-network'],
     });
     expect(violations.some((v) => v.includes("'excluding'") && v.includes('not-a-network'))).toBe(

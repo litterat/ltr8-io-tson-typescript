@@ -70,6 +70,7 @@ import {
 } from '../number/index.js';
 import { resolveBaseType } from '../base/baseTypeResolver.js';
 import { TsonReadError } from '../core/errors.js';
+import { doesNotFit } from '../atom/numeric/decimalMath.js';
 
 import type { Decimal, DeclaredType, Rational, VoidType } from './meta/algebra.js';
 import type {
@@ -371,7 +372,24 @@ function decimalFromWire(w: unknown): Decimal {
   }
   if (typeof w === 'string') {
     const form = DATA_NUMBERS.tryParse(w);
-    const decimal = form === undefined ? undefined : decimalOfNumberForm(form);
+    let decimal: Decimal | undefined;
+    try {
+      decimal = form === undefined ? undefined : decimalOfNumberForm(form);
+    } catch (error) {
+      // A bound whose scale no decimal of this processor holds: of the form, and refused as a
+      // value that does not fit the host value it is bound to.
+      if (!(error instanceof RangeError)) throw error;
+      const refusal = doesNotFit('number', w, error);
+      throw new TsonReadError(
+        {
+          code: 'ATOM_CONSTRAINT_VIOLATION',
+          message: refusal.message,
+          expected: refusal.expected,
+          actual: w,
+        },
+        { cause: error },
+      );
+    }
     if (decimal !== undefined) return decimal;
   }
   throw notANumericBound('an exact decimal', w);
@@ -1989,12 +2007,16 @@ const ipv4TypeBinding: RecordBinding<Ipv4Type> = typed(
         field<Ipv4Type, 'spec'>(0, 'spec', 'spec', textBinding),
         'https://www.rfc-editor.org/rfc/rfc3986',
       ),
-      field<Ipv4Type, 'within'>(1, 'within', 'within', arrayOf<string>(textBinding)),
+      optional<Ipv4Type, 'within'>(1, 'within', 'within', arrayOf<string>(textBinding)),
       field<Ipv4Type, 'excluding'>(2, 'excluding', 'excluding', arrayOf<string>(textBinding)),
     ],
     construct: (slots) => {
-      const [spec, within, excluding] = slots as [string, readonly string[], readonly string[]];
-      return { kind: 'ipv4_type', spec, within, excluding };
+      const [spec, within, excluding] = slots as [
+        string,
+        readonly string[] | undefined,
+        readonly string[],
+      ];
+      return { kind: 'ipv4_type', spec, ...opt('within', within), excluding };
     },
   }),
 );
@@ -2006,12 +2028,16 @@ const ipv6TypeBinding: RecordBinding<Ipv6Type> = typed(
         field<Ipv6Type, 'spec'>(0, 'spec', 'spec', textBinding),
         'https://www.rfc-editor.org/rfc/rfc4291',
       ),
-      field<Ipv6Type, 'within'>(1, 'within', 'within', arrayOf<string>(textBinding)),
+      optional<Ipv6Type, 'within'>(1, 'within', 'within', arrayOf<string>(textBinding)),
       field<Ipv6Type, 'excluding'>(2, 'excluding', 'excluding', arrayOf<string>(textBinding)),
     ],
     construct: (slots) => {
-      const [spec, within, excluding] = slots as [string, readonly string[], readonly string[]];
-      return { kind: 'ipv6_type', spec, within, excluding };
+      const [spec, within, excluding] = slots as [
+        string,
+        readonly string[] | undefined,
+        readonly string[],
+      ];
+      return { kind: 'ipv6_type', spec, ...opt('within', within), excluding };
     },
   }),
 );
@@ -2025,7 +2051,7 @@ const cidr4TypeBinding: RecordBinding<Cidr4Type> = typed(
       ),
       optional<Cidr4Type, 'minPrefix'>(1, 'min_prefix', 'minPrefix', countBinding),
       optional<Cidr4Type, 'maxPrefix'>(2, 'max_prefix', 'maxPrefix', countBinding),
-      field<Cidr4Type, 'within'>(3, 'within', 'within', arrayOf<string>(textBinding)),
+      optional<Cidr4Type, 'within'>(3, 'within', 'within', arrayOf<string>(textBinding)),
       field<Cidr4Type, 'excluding'>(4, 'excluding', 'excluding', arrayOf<string>(textBinding)),
     ],
     construct: (slots) => {
@@ -2033,7 +2059,7 @@ const cidr4TypeBinding: RecordBinding<Cidr4Type> = typed(
         string,
         bigint | undefined,
         bigint | undefined,
-        readonly string[],
+        readonly string[] | undefined,
         readonly string[],
       ];
       return {
@@ -2041,7 +2067,7 @@ const cidr4TypeBinding: RecordBinding<Cidr4Type> = typed(
         spec,
         ...opt('minPrefix', minPrefix),
         ...opt('maxPrefix', maxPrefix),
-        within,
+        ...opt('within', within),
         excluding,
       };
     },
@@ -2057,7 +2083,7 @@ const cidr6TypeBinding: RecordBinding<Cidr6Type> = typed(
       ),
       optional<Cidr6Type, 'minPrefix'>(1, 'min_prefix', 'minPrefix', countBinding),
       optional<Cidr6Type, 'maxPrefix'>(2, 'max_prefix', 'maxPrefix', countBinding),
-      field<Cidr6Type, 'within'>(3, 'within', 'within', arrayOf<string>(textBinding)),
+      optional<Cidr6Type, 'within'>(3, 'within', 'within', arrayOf<string>(textBinding)),
       field<Cidr6Type, 'excluding'>(4, 'excluding', 'excluding', arrayOf<string>(textBinding)),
     ],
     construct: (slots) => {
@@ -2065,7 +2091,7 @@ const cidr6TypeBinding: RecordBinding<Cidr6Type> = typed(
         string,
         bigint | undefined,
         bigint | undefined,
-        readonly string[],
+        readonly string[] | undefined,
         readonly string[],
       ];
       return {
@@ -2073,7 +2099,7 @@ const cidr6TypeBinding: RecordBinding<Cidr6Type> = typed(
         spec,
         ...opt('minPrefix', minPrefix),
         ...opt('maxPrefix', maxPrefix),
-        within,
+        ...opt('within', within),
         excluding,
       };
     },

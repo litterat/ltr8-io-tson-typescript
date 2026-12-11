@@ -17,9 +17,10 @@
  * reading compares four bits that are no version, and so admits under `version: 7` a value the
  * facet exists to refuse.
  *
- * **A `version` no UUID can have admits no value.** The field is four bits, so the library makes
- * no parser of a version outside 0 to 15, and every UUID read under one is refused as a
- * validation error.
+ * **A `version` no UUID can have never reaches here.** The field is four bits, and §7.4's coherence
+ * check refuses a body whose `version` lies outside 0 to 15 when its schema loads
+ * (`compiler/atomChecks.ts`), so the library refusing to make a parser of one is an invariant
+ * broken, a `TsonInternalError`, and never a diagnostic of the data.
  *
  * **The host value is {@link Uuid}'s 16 bytes**, so every 128-bit value round-trips, and the text
  * written is always lower case, whichever case was read.
@@ -34,17 +35,16 @@ import type { UuidType } from '../../schema/meta/atoms-text.js';
 import {
   tryParseUuid,
   uuidFromBytes,
-  uuidOptionViolations,
   uuidParser,
   uuidRefusal,
   uuidToBytes,
   uuidVersion,
   type Uuid as UuidText,
-  type UuidParser,
   type UuidSyntaxRefusal,
 } from '../../uuid/index.js';
 import type { Uuid } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { coherent } from '../temporal/facets.js';
 
 /**
  * Where the text stopped being a UUID's. The index is of a character every one before which is
@@ -76,12 +76,6 @@ function parse(typeRef: string, text: string): UuidText {
   );
 }
 
-/** The library's parser of the one version, or none where no UUID can have that version. */
-function parserOf(version: bigint): UuidParser | undefined {
-  const versions = [Number(version)];
-  return uuidOptionViolations({ versions }).length === 0 ? uuidParser({ versions }) : undefined;
-}
-
 /** Why a UUID is not of the version expected: it has another, or its variant gives it none. */
 function mismatch(
   typeRef: string,
@@ -107,18 +101,22 @@ function mismatch(
  *
  * `write` throws a `RangeError` for a host value whose `bytes` are not 16: there is no UUID to
  * write, and text made from them would not read back.
+ *
+ * @throws TsonInternalError if `version` lies outside 0 to 15, which the coherence check refuses
  */
 export function createUuidParser(typeRef: string, constraints: UuidType): AtomType<Uuid> {
   const expected = constraints.version;
-  const admitting = expected === undefined ? undefined : parserOf(expected);
+  // The library's parser of the one version: the version as a number is a whole number outside
+  // 0 to 15 wherever the bigint is, so the library refuses each that the coherence check does.
+  const admitting =
+    expected === undefined
+      ? undefined
+      : coherent(typeRef, () => uuidParser({ versions: [Number(expected)] }));
 
   function read(token: AtomToken): Uuid {
     const text = token.text;
     const uuid = parse(typeRef, text);
-    if (
-      expected !== undefined &&
-      (admitting === undefined || admitting.violation(uuid) !== undefined)
-    ) {
+    if (expected !== undefined && admitting?.violation(uuid) !== undefined) {
       throw mismatch(typeRef, text, uuid, expected);
     }
     return { bytes: uuidToBytes(uuid) };

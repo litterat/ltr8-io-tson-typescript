@@ -19,7 +19,6 @@ import {
   resolvedBounds,
   type Kind,
   type OptionViolation,
-  type Refusal,
 } from './options.js';
 import { requireDateText, writeDate } from './text.js';
 import { dateFault, dateOrder, required, type PlainDate } from './values.js';
@@ -147,23 +146,25 @@ export function dateText(date: PlainDate): string {
   return writeDate(date);
 }
 
-function refusals(options: DateOptions): Refusal<DateConstraint>[] {
+function violationsOf(options: DateOptions): OptionViolation<keyof DateOptions>[] {
   requireOptions(options);
   return [...boundsOutOfRange(options, DATE), ...boundConflicts(options, DATE)];
 }
 
 /**
  * Every option of `options` that no date parser can be built with, none where one can: first
- * each bound that is not a date, in the order `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`;
+ * each bound that is not a date, in the order `min`, `exclusiveMin`, `max`, `exclusiveMax`;
  * then the bounds that conflict, both forms of the lower side, both of the upper, then a range
  * left empty.
+ *
+ * Each violation is frozen.
  *
  * @throws TypeError if `options` is not an object, or a bound is not a date by its types
  */
 export function dateOptionViolations(
   options: DateOptions,
-): readonly OptionViolation<DateConstraint>[] {
-  return refusals(options).map((refused) => refused.violation);
+): readonly OptionViolation<keyof DateOptions>[] {
+  return violationsOf(options).map((violation) => Object.freeze(violation));
 }
 
 /**
@@ -174,7 +175,7 @@ export function dateOptionViolations(
  * @throws TypeError if `options` is not an object, or a bound is not a date by its types
  */
 export function dateParser(options: DateOptions = {}): DateParser {
-  requireNone(refusals(options));
+  requireNone(violationsOf(options));
   const bounds = resolvedBounds(options, DATE);
   const resolved: DateOptions = Object.freeze(bounds);
   const judge = (date: PlainDate): DateConstraint | undefined =>

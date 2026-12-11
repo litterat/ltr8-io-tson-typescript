@@ -8,6 +8,7 @@ import {
   parseBytes,
   tryParseBytes,
   type BytesConstraint,
+  type BytesOptionViolation,
   type BytesParser,
   type BytesParserOptions,
 } from '../../src/bytes/index.js';
@@ -243,39 +244,39 @@ describe('the parser itself', () => {
 });
 
 describe('options that admit no number of octets', () => {
+  const named = ({ rule, option, other }: BytesOptionViolation): string =>
+    other === undefined ? `${rule} ${option}` : `${rule} ${option} ${other}`;
   const refusals: readonly (readonly [BytesParserOptions, string, string])[] = [
     [
       { minLength: -1 },
-      'NEGATIVE minLength',
+      'OUT_OF_RANGE minLength',
       'minLength is -1, and no number of octets is negative',
     ],
     [
       { maxLength: -1 },
-      'NEGATIVE maxLength',
+      'OUT_OF_RANGE maxLength',
       'maxLength is -1, and no number of octets is negative',
     ],
-    [{ length: -1 }, 'NEGATIVE length', 'length is -1, and no number of octets is negative'],
+    [{ length: -1 }, 'OUT_OF_RANGE length', 'length is -1, and no number of octets is negative'],
     [
       { minLength: 3, maxLength: 2 },
-      'MIN_LENGTH_ABOVE_MAX_LENGTH minLength',
+      'CONFLICT minLength maxLength',
       'minLength 3 is above maxLength 2, so the parser would admit nothing',
     ],
     [
       { minLength: 3, length: 2 },
-      'LENGTH_BELOW_MIN_LENGTH length',
+      'CONFLICT length minLength',
       'length 2 is below minLength 3, so the parser would admit nothing',
     ],
     [
       { maxLength: 3, length: 4 },
-      'LENGTH_ABOVE_MAX_LENGTH length',
+      'CONFLICT length maxLength',
       'length 4 is above maxLength 3, so the parser would admit nothing',
     ],
   ];
 
   it.each(refusals)('%j is refused, naming the option', (options, violation, message) => {
-    expect(bytesOptionViolations(options).map((found) => `${found.rule} ${found.option}`)).toEqual([
-      violation,
-    ]);
+    expect(bytesOptionViolations(options).map(named)).toEqual([violation]);
     expect(bytesOptionViolations(options).map((found) => found.message)).toEqual([message]);
     for (const encoding of BYTES_ENCODINGS) {
       expect(() => bytesParser(encoding, options)).toThrow(new RangeError(message));
@@ -286,31 +287,35 @@ describe('options that admit no number of octets', () => {
     const options = { minLength: 5, maxLength: -2, length: -1 };
     expect(bytesOptionViolations(options)).toEqual([
       {
-        rule: 'NEGATIVE',
+        rule: 'OUT_OF_RANGE',
         option: 'maxLength',
         message: 'maxLength is -2, and no number of octets is negative',
       },
       {
-        rule: 'MIN_LENGTH_ABOVE_MAX_LENGTH',
+        rule: 'CONFLICT',
         option: 'minLength',
+        other: 'maxLength',
         message: 'minLength 5 is above maxLength -2, so the parser would admit nothing',
       },
       {
-        rule: 'NEGATIVE',
+        rule: 'OUT_OF_RANGE',
         option: 'length',
         message: 'length is -1, and no number of octets is negative',
       },
       {
-        rule: 'LENGTH_BELOW_MIN_LENGTH',
+        rule: 'CONFLICT',
         option: 'length',
+        other: 'minLength',
         message: 'length -1 is below minLength 5, so the parser would admit nothing',
       },
       {
-        rule: 'LENGTH_ABOVE_MAX_LENGTH',
+        rule: 'CONFLICT',
         option: 'length',
+        other: 'maxLength',
         message: 'length -1 is above maxLength -2, so the parser would admit nothing',
       },
     ]);
+    expect(bytesOptionViolations(options).every((found) => Object.isFrozen(found))).toBe(true);
     expect(() => bytesParser('BASE64', options)).toThrow(
       new RangeError('maxLength is -2, and no number of octets is negative'),
     );
@@ -344,24 +349,22 @@ describe('options that admit no number of octets', () => {
         ...(maxLength === undefined ? {} : { maxLength }),
       };
       const rules: string[] = [];
-      if (minLength !== undefined && minLength < 0) rules.push('NEGATIVE minLength');
-      if (maxLength !== undefined && maxLength < 0) rules.push('NEGATIVE maxLength');
+      if (minLength !== undefined && minLength < 0) rules.push('OUT_OF_RANGE minLength');
+      if (maxLength !== undefined && maxLength < 0) rules.push('OUT_OF_RANGE maxLength');
       if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-        rules.push('MIN_LENGTH_ABOVE_MAX_LENGTH minLength');
+        rules.push('CONFLICT minLength maxLength');
       }
-      if (length !== undefined && length < 0) rules.push('NEGATIVE length');
+      if (length !== undefined && length < 0) rules.push('OUT_OF_RANGE length');
       if (length !== undefined && minLength !== undefined && length < minLength) {
-        rules.push('LENGTH_BELOW_MIN_LENGTH length');
+        rules.push('CONFLICT length minLength');
       }
       if (length !== undefined && maxLength !== undefined && length > maxLength) {
-        rules.push('LENGTH_ABOVE_MAX_LENGTH length');
+        rules.push('CONFLICT length maxLength');
       }
       const found = bytesOptionViolations(options);
       const encoding = BYTES_ENCODINGS[below(random, 4)] ?? 'BASE64';
       const label = JSON.stringify(options);
-      if (
-        found.map((violation) => `${violation.rule} ${violation.option}`).join() !== rules.join()
-      ) {
+      if (found.map(named).join() !== rules.join()) {
         expect.fail(`${label} is refused for ${JSON.stringify(found)}, not for ${rules.join()}`);
       }
       if (rules.length > 0) {

@@ -378,12 +378,10 @@ describe('a name of RFC 6838', () => {
     }
   });
 
-  it('refuses what is no string with a TypeError', () => {
+  it('answers false of what is no string, and throws nothing', () => {
     const notStrings: readonly unknown[] = [undefined, null, 1, {}, ['a']];
     for (const value of notStrings) {
-      expect(() => isMediaTypeName(value as string)).toThrow(
-        new TypeError('name must be a string'),
-      );
+      expect(isMediaTypeName(value as string)).toBe(false);
     }
   });
 });

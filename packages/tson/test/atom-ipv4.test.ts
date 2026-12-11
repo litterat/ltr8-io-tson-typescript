@@ -12,7 +12,7 @@ function token(text: string): AtomToken {
   return { text, form: 'unquoted' };
 }
 
-const UNCONSTRAINED: Ipv4Type = { kind: 'ipv4_type', spec: 'rfc3986', within: [], excluding: [] };
+const UNCONSTRAINED: Ipv4Type = { kind: 'ipv4_type', spec: 'rfc3986', excluding: [] };
 
 describe('§5.5 !ipv4 -- accepted forms', () => {
   it('accepts a canonical dotted-quad', () => {
@@ -115,7 +115,6 @@ describe('§5.5 !ipv4 -- within/excluding are enforced against the address', () 
     const parser = createIpv4Parser('ipv4', {
       kind: 'ipv4_type',
       spec: 'rfc3986',
-      within: [],
       excluding: ['10.0.0.0/8'],
     });
     expect(() => parser.read(token('10.5.5.5'))).toThrow(TsonAtomValidationError);

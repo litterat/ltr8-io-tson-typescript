@@ -39,23 +39,48 @@ import {
 } from './errors.js';
 import { requireString } from './quote.js';
 
-/** One reason a set of options makes no parser: the option at fault, and why, for a person. */
+/**
+ * What is wrong with options that make no parser:
+ *
+ * - `EMPTY`: `within` or `schemes` is an empty list, which admits nothing.
+ * - `OUT_OF_RANGE`: the option's value, or the entry of its list at
+ *   {@link OptionViolation.index}, is not one the option can have: a prefix length outside the
+ *   family's, or a network of the other family.
+ * - `CONFLICT`: the option and {@link OptionViolation.other} admit no value between them:
+ *   `minPrefix` above `maxPrefix`.
+ */
+export type OptionRule = 'EMPTY' | 'OUT_OF_RANGE' | 'CONFLICT';
+
+/** One reason options make no parser, as frozen plain data. */
 export interface OptionViolation<Option extends string> {
-  /** The option's name, as the options object spells it. */
+  /** What is wrong. */
+  readonly rule: OptionRule;
+  /** The option at fault, named as the options object spells it. */
   readonly option: Option;
-  /** What is wrong with it, in English. Its words may change. */
+  /** For `CONFLICT`: the option it admits no value with. Absent otherwise. */
+  readonly other?: Option;
+  /** Where the fault is one entry of a list option: that entry's index in the list. */
+  readonly index?: number;
+  /** The violation in words, for reading: it may change. */
   readonly message: string;
 }
 
-/** The options of an address parser, each unset until given. */
+/**
+ * The options of an address parser, each unset until given. A list is the set it holds: an empty
+ * `within` admits no address, so no parser is made with it, and an empty `excluding` excludes
+ * none.
+ */
 export interface InternetAddressParserOptions<N extends CidrNetwork> {
-  /** The networks an address must lie inside one of; empty, the default, admits every address. */
+  /** The networks an address must lie inside one of; unset, every address is admitted. */
   readonly within?: readonly N[];
   /** The networks an address must lie inside none of. */
   readonly excluding?: readonly N[];
 }
 
-/** An address parser's options as resolved: every one stated, each list frozen. */
+/**
+ * An address parser's options as resolved: every one stated, each list frozen, `within` empty
+ * where it is unset, no parser holding an empty one.
+ */
 export interface ResolvedInternetAddressParserOptions<N extends CidrNetwork> {
   readonly within: readonly N[];
   readonly excluding: readonly N[];
@@ -63,8 +88,8 @@ export interface ResolvedInternetAddressParserOptions<N extends CidrNetwork> {
 
 /**
  * Reads an address of one family and judges it against the networks it must lie within and those
- * it must not. An address must lie inside at least one `within` network where that list is not
- * empty, and inside none of the `excluding` networks, which carve holes out of `within`. `within`
+ * it must not. An address must lie inside at least one `within` network where that list is
+ * given, and inside none of the `excluding` networks, which carve holes out of `within`. `within`
  * is judged first.
  */
 export interface InternetAddressParser<A extends InternetAddress, N extends CidrNetwork> {
@@ -100,23 +125,37 @@ function familyLabel(family: AddressFamily): string {
   return family === 'IPV4' ? 'IPv4' : 'IPv6';
 }
 
-function list(value: unknown, option: string): readonly unknown[] {
-  if (value === undefined) return [];
+function list(value: unknown, option: string): readonly unknown[] | undefined {
+  if (value === undefined) return undefined;
   if (!Array.isArray(value)) {
     throw new TypeError(`${option} must be an array of networks`);
   }
   return value as readonly unknown[];
 }
 
-/** The entries of a list of networks as bits, and what is wrong with each that is none. */
+/**
+ * The entries of a list of networks as bits, `undefined` where the list is unset, and what is
+ * wrong with each that is none. An empty `within` admits nothing, which no parser is made to do.
+ */
 function networkList<Option extends string>(
   family: AddressFamily,
   option: Option,
   value: unknown,
   violations: OptionViolation<Option>[],
-): NetworkBits[] {
+): NetworkBits[] | undefined {
+  const entries = list(value, option);
+  if (entries === undefined) return undefined;
+  if (option === 'within' && entries.length === 0) {
+    violations.push(
+      Object.freeze({
+        rule: 'EMPTY',
+        option,
+        message: 'within is empty, so the parser would admit nothing',
+      }),
+    );
+  }
   const networks: NetworkBits[] = [];
-  for (const entry of list(value, option)) {
+  for (const [index, entry] of entries.entries()) {
     if (typeof entry !== 'string') {
       throw new TypeError(`${option} must hold networks`);
     }
@@ -125,10 +164,14 @@ function networkList<Option extends string>(
       throw new TypeError(`${option} must hold networks`);
     }
     if (read.family !== family) {
-      violations.push({
-        option,
-        message: `${option} holds ${entry}, which is not an ${familyLabel(family)} network`,
-      });
+      violations.push(
+        Object.freeze({
+          rule: 'OUT_OF_RANGE',
+          option,
+          index,
+          message: `${option} holds ${entry}, which is not an ${familyLabel(family)} network`,
+        }),
+      );
     } else {
       networks.push(read);
     }
@@ -164,11 +207,11 @@ function addressParser(
   if (first !== undefined) {
     throw new RangeError(first.message);
   }
-  const unconstrained = within.length === 0 && excluding.length === 0;
+  const unconstrained = within === undefined && (excluding ?? []).length === 0;
 
   function judge(octets: Uint8Array): InternetAddressConstraint | undefined {
-    if (within.length > 0 && !anyContainsAddress(within, octets)) return 'WITHIN';
-    return anyContainsAddress(excluding, octets) ? 'EXCLUDING' : undefined;
+    if (within !== undefined && !anyContainsAddress(within, octets)) return 'WITHIN';
+    return anyContainsAddress(excluding ?? [], octets) ? 'EXCLUDING' : undefined;
   }
 
   return Object.freeze({
@@ -221,8 +264,9 @@ function addressParser(
 }
 
 /**
- * Every reason `options` makes no IPv4 address parser, in the order they are found: a `within`
- * entry of the other family, then an `excluding` entry of it. Empty where a parser can be made.
+ * Every reason `options` makes no IPv4 address parser, in the order they are found: an empty
+ * `within`, a `within` entry of the other family, then an `excluding` entry of it. Empty where a
+ * parser can be made.
  *
  * @throws TypeError if a list is not an array, or an entry is not a network
  */
@@ -246,8 +290,9 @@ export function ipv4AddressParser(
 }
 
 /**
- * Every reason `options` makes no IPv6 address parser, in the order they are found: a `within`
- * entry of the other family, then an `excluding` entry of it. Empty where a parser can be made.
+ * Every reason `options` makes no IPv6 address parser, in the order they are found: an empty
+ * `within`, a `within` entry of the other family, then an `excluding` entry of it. Empty where a
+ * parser can be made.
  *
  * @throws TypeError if a list is not an array, or an entry is not a network
  */
@@ -270,19 +315,26 @@ export function ipv6AddressParser(
   return addressParser('IPV6', options) as InternetAddressParser<Ipv6Address, Ipv6Network>;
 }
 
-/** The options of a network parser, each unset until given. */
+/**
+ * The options of a network parser, each unset until given. A list is the set it holds: an empty
+ * `within` admits no network, so no parser is made with it, and an empty `excluding` excludes
+ * none.
+ */
 export interface CidrNetworkParserOptions<N extends CidrNetwork> {
   /** The shortest prefix length admitted: the widest network. */
   readonly minPrefix?: number;
   /** The longest prefix length admitted: the narrowest network. */
   readonly maxPrefix?: number;
-  /** The networks a network must be a subnet of one of; empty, the default, admits every one. */
+  /** The networks a network must be a subnet of one of; unset, every network is admitted. */
   readonly within?: readonly N[];
   /** The networks a network must overlap none of. */
   readonly excluding?: readonly N[];
 }
 
-/** A network parser's options as resolved: the bounds as given, each list stated and frozen. */
+/**
+ * A network parser's options as resolved: the bounds as given, each list stated and frozen,
+ * `within` empty where it is unset, no parser holding an empty one.
+ */
 export interface ResolvedCidrNetworkParserOptions<N extends CidrNetwork> {
   readonly minPrefix?: number;
   readonly maxPrefix?: number;
@@ -293,7 +345,7 @@ export interface ResolvedCidrNetworkParserOptions<N extends CidrNetwork> {
 /**
  * Reads a network of one family and judges it against the options, in this order: its host bits
  * must be zero, always; its prefix length must lie within `minPrefix` and `maxPrefix` where they
- * are set; it must be a subnet of at least one `within` network where that list is not empty; and
+ * are set; it must be a subnet of at least one `within` network where that list is given; and
  * it must overlap none of the `excluding` networks. Overlap and not containment, so that a
  * network wider than an excluded one cannot carry it in.
  */
@@ -344,12 +396,15 @@ function checkBound(
 ): void {
   const bits = familyOctets(family) * 8;
   if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > bits)) {
-    violations.push({
-      option,
-      message:
-        `${option} ${String(value)} is outside 0-${String(bits)}, the prefix lengths of an ` +
-        `${familyLabel(family)} network`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'OUT_OF_RANGE',
+        option,
+        message:
+          `${option} ${String(value)} is outside 0-${String(bits)}, the prefix lengths of an ` +
+          `${familyLabel(family)} network`,
+      }),
+    );
   }
 }
 
@@ -357,7 +412,7 @@ interface CidrJudgement {
   readonly violations: OptionViolation<CidrOption>[];
   readonly minPrefix: number | undefined;
   readonly maxPrefix: number | undefined;
-  readonly within: NetworkBits[];
+  readonly within: NetworkBits[] | undefined;
   readonly excluding: NetworkBits[];
 }
 
@@ -371,13 +426,18 @@ function cidrOptions(
   checkBound(family, 'minPrefix', minPrefix, violations);
   checkBound(family, 'maxPrefix', maxPrefix, violations);
   if (minPrefix !== undefined && maxPrefix !== undefined && minPrefix > maxPrefix) {
-    violations.push({
-      option: 'minPrefix',
-      message: `minPrefix ${String(minPrefix)} is above maxPrefix ${String(maxPrefix)}`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: 'minPrefix',
+        other: 'maxPrefix',
+        message: `minPrefix ${String(minPrefix)} is above maxPrefix ${String(maxPrefix)}`,
+      }),
+    );
   }
   const within = networkList<CidrOption>(family, 'within', options.within, violations);
-  const excluding = networkList<CidrOption>(family, 'excluding', options.excluding, violations);
+  const excluding =
+    networkList<CidrOption>(family, 'excluding', options.excluding, violations) ?? [];
   return { violations, minPrefix, maxPrefix, within, excluding };
 }
 
@@ -392,10 +452,10 @@ function cidrParser(
   }
 
   function judge(network: NetworkBits): CidrConstraint | undefined {
-    if (!bitsHostZero(network)) return 'HOST_BITS';
+    if (!bitsHostZero(network)) return 'ZERO_HOST_BITS';
     if (minPrefix !== undefined && network.prefixLength < minPrefix) return 'MIN_PREFIX';
     if (maxPrefix !== undefined && network.prefixLength > maxPrefix) return 'MAX_PREFIX';
-    if (within.length > 0 && !within.some((outer) => bitsContainNetwork(outer, network))) {
+    if (within !== undefined && !within.some((outer) => bitsContainNetwork(outer, network))) {
       return 'WITHIN';
     }
     const overlaps = excluding.some(
@@ -459,8 +519,9 @@ function cidrParser(
 
 /**
  * Every reason `options` makes no IPv4 network parser, in the order they are found: `minPrefix`
- * outside 0 to 32, `maxPrefix` outside it, `minPrefix` above `maxPrefix`, a `within` entry of the
- * other family, then an `excluding` entry of it. Empty where a parser can be made.
+ * outside 0 to 32, `maxPrefix` outside it, `minPrefix` above `maxPrefix`, an empty `within`, a
+ * `within` entry of the other family, then an `excluding` entry of it. Empty where a parser can
+ * be made.
  *
  * @throws TypeError if a bound is not a number, a list is not an array, or an entry is not a
  *   network
@@ -487,8 +548,9 @@ export function ipv4NetworkParser(
 
 /**
  * Every reason `options` makes no IPv6 network parser, in the order they are found: `minPrefix`
- * outside 0 to 128, `maxPrefix` outside it, `minPrefix` above `maxPrefix`, a `within` entry of
- * the other family, then an `excluding` entry of it. Empty where a parser can be made.
+ * outside 0 to 128, `maxPrefix` outside it, `minPrefix` above `maxPrefix`, an empty `within`, a
+ * `within` entry of the other family, then an `excluding` entry of it. Empty where a parser can
+ * be made.
  *
  * @throws TypeError if a bound is not a number, a list is not an array, or an entry is not a
  *   network
