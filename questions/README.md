@@ -19,7 +19,7 @@ declares none there.
 | Library       | Files | Cases | Hold | Listed as differences |
 | ------------- | ----: | ----: | ---- | --------------------: |
 | `bytes`       |    11 | 2,757 | all  |                     0 |
-| `uuid`        |    17 | 1,686 | all  |                     0 |
+| `uuid`        |    17 | 1,690 | all  |                     0 |
 | `number`      |    15 | 2,954 | all  |                     0 |
 | `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,660 | all  |                     0 |
@@ -36,8 +36,6 @@ host's limit. The entries that argue against a case are the ones to read first:
   named a choice.
 - `number.md`: a decimal's scale is held to 32 bits and an integer's zeros to 2^31 - 1, which
   are `BigDecimal`'s and `int`'s.
-- `uuid.md`: a refusal by an option is named by the option (`VARIANTS`), where the Java says
-  `VARIANT` under an allowance that lists the Java alone.
 - `internet.md`: a reason and its index are one scan's order of judging, which no RFC names.
 
 ## What the cases' contract leaves to a second reader
