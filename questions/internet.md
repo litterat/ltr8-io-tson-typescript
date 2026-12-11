@@ -30,6 +30,7 @@ the same value exactly when they are `===`. An EUI is its octets.
 | Its text                             | `MacAddress.writeEui48(long, byte[], int)`, `writeEui64`                         | `eui48Text(octets)`, `eui64Text(octets)`                                                           |
 | A refusal of a text                  | `InternetAddressSyntaxException`, `MacAddressSyntaxException`: `reason`, `index` | `InternetAddressSyntaxError`, `MacAddressSyntaxError`: `reason`, `index`                           |
 | A refusal of an address by an option | `InternetAddressConstraintException`: `constraint` (`WITHIN`, `EXCLUDING`)       | `InternetAddressConstraintError`: `constraint`, `address`                                          |
+| A refusal as data, nothing thrown    | a caller's `Inet4AddressRefusal`, `Inet6AddressRefusal`, `MacAddressRefusal`     | `ipv4AddressRefusal`, `ipv6AddressRefusal`, `eui48Refusal`, `eui64Refusal`, a parser's `refusal`   |
 
 ## Networks
 
@@ -49,6 +50,7 @@ the same value exactly when they are `===`. An EUI is its octets.
 | What is wrong with those options           | `build()` throws at the first                                                          | `ipv4NetworkOptionViolations(options)`, `ipv6NetworkOptionViolations(options)`                 |
 | A refusal of a text                        | `CidrSyntaxException`: `reason`, `index`, the address's refusal as its cause           | `CidrSyntaxError`: `reason`, `index`, `cause`                                                  |
 | A refusal of a network by an option        | `CidrConstraintException`: `constraint`                                                | `CidrConstraintError`: `constraint`, `network`                                                 |
+| A refusal as data, nothing thrown          | a caller's `CidrInet4NetworkRefusal`, `CidrInet6NetworkRefusal`                        | `ipv4NetworkRefusal`, `ipv6NetworkRefusal`, a parser's `refusal`                               |
 
 ## Host names and hosts
 
@@ -64,6 +66,7 @@ the same value exactly when they are `===`. An EUI is its octets.
 | Which of the three a host is               | a pattern match on the sealed type                              | `hostKind(host)` → `HOST_NAME`, `IPV4`, `IPV6`                           |
 | A refusal of a text                        | `HostSyntaxException`: `reason`, `index`, the IDNA violation    | `HostSyntaxError`: `reason`, `index?`, `idnaViolation`, `detail`, `text` |
 | A refusal of a name by an option           | `HostNameConstraintException`: `constraint` (`IDN`)             | `HostNameConstraintError`: `constraint`, `hostName`                      |
+| A refusal as data, nothing thrown          | a caller's `HostNameRefusal`, `HostRefusal`                     | `hostNameRefusal`, `hostRefusal`, a parser's `refusal`                   |
 
 ## IDNA2008 over one label
 
@@ -89,14 +92,17 @@ the same value exactly when they are `===`. An EUI is its octets.
 | A reference as the platform's type           | `toJavaUri()`, `tryToJavaUri()`, `fromJavaUri`, `tryFromJavaUri`                                   | none                                                                             |
 | A refusal of a text                          | `IriSyntaxException`: `reason`, `index`                                                            | `IriSyntaxError`: `reason`, `index`, `detail`, `text`                            |
 | A refusal of a reference by an option        | `IriConstraintException`: `constraint` (`RELATIVE`, `SCHEME`, `FRAGMENT`)                          | `IriConstraintError`: `constraint`, `iri`                                        |
+| A refusal as data, nothing thrown            | a caller's `IriRefusal`                                                                            | `uriRefusal`, `iriRefusal`, a parser's `refusal`                                 |
 | A mailbox                                    | `Mailbox`, a record of local part and domain                                                       | `Mailbox`: the text as written                                                   |
 | A mailbox from its text                      | `Mailbox.parse`, `tryParse`, `isValid`                                                             | `parseMailbox`, `tryParseMailbox`, `isValidMailbox`                              |
 | Its local part, its domain                   | `localPart()`, `domain()`                                                                          | `mailboxLocalPart(m)`, `mailboxDomain(m)`                                        |
 | A mailbox widened by options                 | `Mailbox.parser()` → builder: `allowDotAtomDomain`, `allowInternationalized`; `MailboxParser.SMTP` | `mailboxParser({ allowDotAtomDomain?, allowInternationalized? })`                |
 | A refusal of a text                          | `MailboxSyntaxException`: `reason`, `index`                                                        | `MailboxSyntaxError`: `reason`, `index?`, the domain's refusal as `cause`        |
+| A refusal as data, nothing thrown            | a caller's `MailboxRefusal`                                                                        | `mailboxRefusal`, a parser's `refusal`                                           |
 
-A configured parser is a frozen object of `parse`, `tryParse`, `isValid`, `violation(value)` and
-`options`; a reference's also states its `grammar`, and a mailbox's has no `violation` (below).
+A configured parser is a frozen object of `parse`, `tryParse`, `isValid`, `refusal`,
+`violation(value)` and `options`; a reference's also states its `grammar`, and a mailbox's has no
+`violation` (below).
 Every reason and constraint is the Java constant's name as a string. An `index?` is absent where
 the reason names no place.
 
@@ -200,7 +206,7 @@ length)`. The hub's rule is "the ports agree in their answers, not in their type
 ## A mailbox parser has no `violation`, and no judge of its options
 
 - **Java:** `MailboxParser` has no constraint exception: its two options widen what is read.
-- **Here:** `MailboxParser` is `parse`, `tryParse`, `isValid` and `options`, with no
+- **Here:** `MailboxParser` is `parse`, `tryParse`, `isValid`, `refusal` and `options`, with no
   `violation(value)`, and there is no `mailboxOptionViolations`: an option is a boolean, and one
   that is not is a `TypeError`, as for the host-name and reference parsers.
 - **Why:** the family's parser has `violation(value)` for the options that refuse a value of the
@@ -350,6 +356,51 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
   points; the library's stays in UTF-16 units and the hub test restates it before comparing. No
   network atom surfaces a library index, so no TSON diagnostic changed.
 - **Needs:** none here. The Java's `-1` is its own spelling of the same answer.
+
+## A refusal is answered as data, with no exception made
+
+- **Java:** a read takes the caller's two functions, one for the value and one for the refusal
+  (`Inet4AddressRefusal<T>`, `Inet6AddressRefusal<T>`, `CidrInet4NetworkRefusal<T>`,
+  `CidrInet6NetworkRefusal<T>`, `MacAddressRefusal<T>`, `HostRefusal<T>`, `HostNameRefusal<T>`,
+  `IriRefusal<T>`, `MailboxRefusal<T>`), per call or bound once in a reader. The refusal
+  function is handed `syntax(text, from, to, reason, index)`, or, of a configured parser,
+  `constraint(text, from, to, constraint, ...)` with the value's bits, and answers the read's
+  result, so a refused read makes no exception. It is handed no detail, IDNA violation or cause.
+- **Here:** a function beside each `parse...`, with its argument: `ipv4AddressRefusal`,
+  `ipv6AddressRefusal`, `ipv4NetworkRefusal`, `ipv6NetworkRefusal`, `eui48Refusal`,
+  `eui64Refusal`, `hostNameRefusal`, `hostRefusal`, `uriRefusal`, `iriRefusal` and
+  `mailboxRefusal`; and `refusal(text)` on every configured parser. What is no text is a
+  `TypeError`, as of `parse...`. A `parse...` and its refusal come from the one scan, and a
+  host's, a reference's and a mailbox's error is made from the refusal, so the two cannot
+  disagree. The caller's two functions and the reader bound to them are not ported. A refusal
+  function answers `undefined` where the read would return a value, and otherwise frozen plain
+  data holding every field the error states and no message:
+  - a syntax refusal, `reason` and `index`, the `index` absent where the reason names no place
+    (`InternetAddressSyntaxRefusal`, `CidrSyntaxRefusal`, `MacAddressSyntaxRefusal`,
+    `HostSyntaxRefusal`, `IriSyntaxRefusal`, `MailboxSyntaxRefusal`). A host's and a
+    reference's also hold `text` and `detail`, a host's its `idnaViolation`, frozen; a
+    network's and a mailbox's hold as `cause` the address's and the domain's own refusal, which
+    is that data and no error;
+  - from a parser, where the text is of the form and is refused, a constraint refusal,
+    `constraint` and the value the text names (`InternetAddressConstraintRefusal` with
+    `address`, `CidrConstraintRefusal` with `network`, `HostNameConstraintRefusal` with
+    `hostName`, `IriConstraintRefusal` with `iri`). A parser's answer is the union of the two
+    (`InternetAddressRefusal`, `CidrRefusal`, `HostNameRefusal`, `IriRefusal`), told apart by
+    `'reason' in refusal`; a mailbox parser's is a `MailboxSyntaxRefusal` alone, its options
+    refusing no mailbox.
+- **TSON:** `!hostname`, `!host`, `!uri`, `!iri`, `!cidr4` and `!cidr6` ask `tryParse...` and,
+  only where it answers `undefined`, the refusal, and build their one error from that data: no
+  error of the library is made or caught. No message or code changed. `!ipv4`, `!ipv6`, `!mac`
+  and `!email` state nothing of a library refusal and are as they were.
+- **The cases:** the hub test asks every case that states a text of the parser's `refusal`, and
+  of the format's refusal function where the case names no option, and holds the reason and
+  index, or the constraint, to the case's `refused`: nothing where the case accepts.
+- **Why:** the owner's ruling for the seven libraries, `src/bytes` its model. What the Java's
+  functions give a caller is the reason and the place without a throw, and a JavaScript caller
+  has it as a value.
+- **Needs:** none for the shape. Confirm that a host's and a reference's refusal hold `text`,
+  and a constraint refusal the value, as their errors do: the Java's functions are handed the
+  text and the value's bits.
 
 ## Ranges, ready-made parsers and bound readers are not ported
 

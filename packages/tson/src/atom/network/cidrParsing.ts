@@ -35,16 +35,19 @@
  * text.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import {
-  CidrSyntaxError,
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
+import {
   ipv4AddressToBytes,
+  ipv4NetworkRefusal,
   ipv6AddressToBytes,
+  ipv6NetworkRefusal,
   networkHostBitsAreZero,
   networkPrefix,
   networkPrefixLength,
-  parseIpv4Network,
-  parseIpv6Network,
   tryParseIpv4Address,
   tryParseIpv6Address,
   tryParseIpv4Network,
@@ -58,20 +61,27 @@ export interface NetworkRead {
   readonly prefixLength: number;
 }
 
-/** The network `text` spells in the family of that width, or the library's refusal thrown. */
-function parseNetwork(text: string, addressBits: 32 | 128): Omit<NetworkRead, 'addressText'> {
+/** The network `text` spells in the family of that width, or `undefined` where it is none. */
+function tryParseNetwork(
+  text: string,
+  addressBits: 32 | 128,
+): Omit<NetworkRead, 'addressText'> | undefined {
   if (addressBits === 32) {
-    const network = parseIpv4Network(text);
-    return {
-      address: ipv4AddressToBytes(networkPrefix(network)),
-      prefixLength: networkPrefixLength(network),
-    };
+    const network = tryParseIpv4Network(text);
+    return network === undefined
+      ? undefined
+      : {
+          address: ipv4AddressToBytes(networkPrefix(network)),
+          prefixLength: networkPrefixLength(network),
+        };
   }
-  const network = parseIpv6Network(text);
-  return {
-    address: ipv6AddressToBytes(networkPrefix(network)),
-    prefixLength: networkPrefixLength(network),
-  };
+  const network = tryParseIpv6Network(text);
+  return network === undefined
+    ? undefined
+    : {
+        address: ipv6AddressToBytes(networkPrefix(network)),
+        prefixLength: networkPrefixLength(network),
+      };
 }
 
 /**
@@ -88,26 +98,30 @@ export function readNetworkText(
   addressBits: 32 | 128,
   malformed: (typeRef: string, text: string) => TsonAtomParseError,
 ): NetworkRead {
-  try {
-    return { addressText: text.slice(0, text.indexOf('/')), ...parseNetwork(text, addressBits) };
-  } catch (error) {
-    if (!(error instanceof CidrSyntaxError)) throw error;
-    if (error.reason === 'PREFIX_ABOVE_WIDTH') {
-      const addressText = text.slice(0, error.index - 1);
-      const wellFormed =
-        addressBits === 32
-          ? tryParseIpv4Address(addressText) !== undefined
-          : tryParseIpv6Address(addressText) !== undefined;
-      if (wellFormed) {
-        throw new TsonAtomValidationError(
-          typeRef,
-          `'${text}' has prefix length ${text.slice(error.index)}, outside the family range 0-${String(addressBits)}`,
-          `>= 0 and <= ${String(addressBits)}`,
-        );
-      }
-    }
-    throw malformed(typeRef, text);
+  const network = tryParseNetwork(text, addressBits);
+  if (network !== undefined) {
+    return { addressText: text.slice(0, text.indexOf('/')), ...network };
   }
+  // The library is asked why only once it has refused, and makes no error of its own.
+  const refused = addressBits === 32 ? ipv4NetworkRefusal(text) : ipv6NetworkRefusal(text);
+  if (refused === undefined) {
+    throw new TsonInternalError(`'${typeRef}': a text refused as a network has no refusal`);
+  }
+  if (refused.reason === 'PREFIX_ABOVE_WIDTH') {
+    const addressText = text.slice(0, refused.index - 1);
+    const wellFormed =
+      addressBits === 32
+        ? tryParseIpv4Address(addressText) !== undefined
+        : tryParseIpv6Address(addressText) !== undefined;
+    if (wellFormed) {
+      throw new TsonAtomValidationError(
+        typeRef,
+        `'${text}' has prefix length ${text.slice(refused.index)}, outside the family range 0-${String(addressBits)}`,
+        `>= 0 and <= ${String(addressBits)}`,
+      );
+    }
+  }
+  throw malformed(typeRef, text);
 }
 
 /** Bit-at-a-time rather than byte-masked: at most 128 iterations, and no boundary case to get wrong. */

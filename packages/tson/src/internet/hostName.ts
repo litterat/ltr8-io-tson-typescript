@@ -23,7 +23,9 @@ import {
   HostNameConstraintError,
   HostSyntaxError,
   type HostNameConstraint,
+  type HostNameRefusal,
   type HostSyntaxReason,
+  type HostSyntaxRefusal,
 } from './errors.js';
 import {
   idnaCharacterViolation,
@@ -64,34 +66,54 @@ export interface JudgedName {
   readonly idn: boolean;
 }
 
-/** A host refused, as plain data: what a judgement answers, so that only a throwing form builds an error. */
-export interface HostRefusal {
+/**
+ * A host refused, as a judgement answers it: plain data, so that a read that only asks whether
+ * a text is a host builds nothing more. {@link hostSyntaxRefusal} makes of it what a caller is
+ * answered and an error states.
+ */
+export interface HostFault {
   readonly reason: HostSyntaxReason;
   /** In UTF-16 units; absent where the reason names no place. */
   readonly index?: number;
   readonly detail: string;
   readonly idnaViolation?: IdnaViolation;
-  /** Whether the detail ends with the fix {@link suggestion} names, found only for the error. */
+  /** Whether the detail ends with the fix {@link suggestion} names, found only for a refusal. */
   readonly suggestsFix?: boolean;
 }
 
 /** Whether a judgement refused. */
-export function isRefusal(judged: JudgedName | HostRefusal | string): judged is HostRefusal {
+export function isRefusal(judged: JudgedName | HostFault | string): judged is HostFault {
   return typeof judged !== 'string' && 'reason' in judged;
 }
 
-/** The error a refusal of `text` is thrown as. */
+/**
+ * A judgement's refusal of `text` as it is answered to a caller and as the error states it:
+ * frozen, the IDNA violation within it too, and its detail ending with the fix where there is
+ * one. The fix is looked for here and not by the judgement.
+ */
+export function hostSyntaxRefusal(fault: HostFault, text: string): HostSyntaxRefusal {
+  return Object.freeze({
+    reason: fault.reason,
+    ...(fault.index === undefined ? {} : { index: fault.index }),
+    text,
+    detail: fault.suggestsFix === true ? fault.detail + suggestion(text) : fault.detail,
+    ...(fault.idnaViolation === undefined
+      ? {}
+      : { idnaViolation: Object.freeze(fault.idnaViolation) }),
+  });
+}
+
+/** The error a refusal is thrown as: every field of it the refusal's. */
 export function hostSyntaxError(
   form: 'a host name' | 'a host',
-  refused: HostRefusal,
-  text: string,
+  refused: HostSyntaxRefusal,
 ): HostSyntaxError {
   return new HostSyntaxError(
     form,
     refused.reason,
     refused.index,
-    refused.suggestsFix === true ? refused.detail + suggestion(text) : refused.detail,
-    text,
+    refused.detail,
+    refused.text,
     refused.idnaViolation,
   );
 }
@@ -230,7 +252,7 @@ function suggestion(text: string): string {
   return fixed !== text && !isRefusal(judgeHostName(fixed)) ? ` -- write '${fixed}'` : '';
 }
 
-function tooLong(written: string, start: number, octets: number): HostRefusal {
+function tooLong(written: string, start: number, octets: number): HostFault {
   return {
     reason: 'LABEL_TOO_LONG',
     index: start,
@@ -241,7 +263,7 @@ function tooLong(written: string, start: number, octets: number): HostRefusal {
 }
 
 /** The name `text` spells, or the refusal of it: the one judgement every form shares. */
-export function judgeHostName(text: string): JudgedName | HostRefusal {
+export function judgeHostName(text: string): JudgedName | HostFault {
   if (text.length === 0) {
     return {
       reason: 'EMPTY',
@@ -414,7 +436,7 @@ export function parseHostName(text: string): HostName {
   requireString(text);
   const judged = judgeHostName(text);
   if (isRefusal(judged)) {
-    throw hostSyntaxError('a host name', judged, text);
+    throw hostSyntaxError('a host name', hostSyntaxRefusal(judged, text));
   }
   return judged.unicode as HostName;
 }
@@ -429,6 +451,20 @@ export function tryParseHostName(text: string): HostName | undefined {
 /** Whether {@link parseHostName} would return a name; throws nothing. */
 export function isValidHostName(text: string): boolean {
   return typeof text === 'string' && !isRefusal(judgeHostName(text));
+}
+
+/**
+ * Why and where {@link parseHostName} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return a name. The answer is frozen, and is what the
+ * `HostSyntaxError` of {@link parseHostName} states: the same reason, the same index or none,
+ * the text, the detail and, where an IDNA2008 rule is broken, the violation.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function hostNameRefusal(text: string): HostSyntaxRefusal | undefined {
+  requireString(text);
+  const judged = judgeHostName(text);
+  return isRefusal(judged) ? hostSyntaxRefusal(judged, text) : undefined;
 }
 
 /**
@@ -481,6 +517,15 @@ export interface HostNameParser {
   readonly tryParse: (text: string) => HostName | undefined;
   /** Whether {@link parse} would return a host name. */
   readonly isValid: (text: string) => boolean;
+  /**
+   * Why {@link parse} would refuse `text`, as data and without an error made, or `undefined`
+   * where it would return a host name: where the text is not a host name, what a
+   * `HostSyntaxError` states, and where it is and an option refuses it, the constraint and the
+   * host name a `HostNameConstraintError` states. The answer is frozen.
+   *
+   * @throws TypeError if `text` is not a string
+   */
+  readonly refusal: (text: string) => HostNameRefusal | undefined;
   /** The first option `name` breaks, or `undefined` where every one admits it. */
   readonly violation: (name: HostName) => HostNameConstraint | undefined;
   /** The options as resolved. */
@@ -519,6 +564,18 @@ export function hostNameParser(options: HostNameParserOptions = {}): HostNamePar
     isValid(text: string): boolean {
       const name = tryParseHostName(text);
       return name !== undefined && judge(isIdnHostName(name)) === undefined;
+    },
+    refusal(text: string): HostNameRefusal | undefined {
+      requireString(text);
+      const judged = judgeHostName(text);
+      if (isRefusal(judged)) {
+        return hostSyntaxRefusal(judged, text);
+      }
+      const name = judged.unicode as HostName;
+      const broken = judge(isIdnHostName(name));
+      return broken === undefined
+        ? undefined
+        : Object.freeze({ constraint: broken, hostName: name });
     },
     violation(name: HostName): HostNameConstraint | undefined {
       return judge(isIdnHostName(name));

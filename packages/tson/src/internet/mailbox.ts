@@ -18,8 +18,18 @@
  * folding white space, and none of RFC 5322 section 4.4's obsolete forms.
  */
 
-import { MailboxSyntaxError, type HostSyntaxError, type MailboxSyntaxReason } from './errors.js';
-import { hostSyntaxError, isRefusal, judgeHostName, type HostRefusal } from './hostName.js';
+import {
+  MailboxSyntaxError,
+  type MailboxSyntaxReason,
+  type MailboxSyntaxRefusal,
+} from './errors.js';
+import {
+  hostSyntaxError,
+  hostSyntaxRefusal,
+  isRefusal,
+  judgeHostName,
+  type HostFault,
+} from './hostName.js';
 import { requireString } from './quote.js';
 
 declare const mailboxBrand: unique symbol;
@@ -72,6 +82,15 @@ export interface MailboxParser {
   readonly tryParse: (text: string) => Mailbox | undefined;
   /** Whether {@link parse} would return a mailbox. */
   readonly isValid: (text: string) => boolean;
+  /**
+   * Why and where {@link parse} would refuse `text`, as data and without an error made, or
+   * `undefined` where it would return a mailbox. The answer is frozen, and is what the
+   * `MailboxSyntaxError` of {@link parse} states: the same reason, the same index or none, and,
+   * where the domain is no host name, the domain's own refusal as its `cause`, data too.
+   *
+   * @throws TypeError if `text` is not a string
+   */
+  readonly refusal: (text: string) => MailboxSyntaxRefusal | undefined;
   /** The options as resolved. */
   readonly options: ResolvedMailboxParserOptions;
 }
@@ -91,12 +110,17 @@ function isAtext(unit: number): boolean {
   );
 }
 
-interface MailboxRefusal {
+/**
+ * A mailbox refused, as the scan answers it: plain data, so that a read that only asks whether
+ * a text is a mailbox builds nothing more. {@link syntaxRefusal} makes of it what a caller is
+ * answered and an error states.
+ */
+interface MailboxFault {
   readonly reason: MailboxSyntaxReason;
   /** In UTF-16 units; absent where the reason names no place. */
   readonly index?: number;
   /** The domain's own refusal, for `DOMAIN` and `DOMAIN_TOO_LONG`. */
-  readonly domain?: HostRefusal;
+  readonly domain?: HostFault;
 }
 
 /**
@@ -127,7 +151,7 @@ function utf8Octets(text: string, to: number): number {
  * host-name domain is then the host name's to judge, and a `dot-atom-text` one is read on as the
  * local part is.
  */
-function scan(text: string, dotAtom: boolean, internationalized: boolean): number | MailboxRefusal {
+function scan(text: string, dotAtom: boolean, internationalized: boolean): number | MailboxFault {
   let at = -1;
   let inAtom = false;
   for (let i = 0; i < text.length; i++) {
@@ -164,7 +188,7 @@ function hostNameDomain(
   text: string,
   at: number,
   internationalized: boolean,
-): number | MailboxRefusal {
+): number | MailboxFault {
   if (utf8Octets(text, at) > LOCAL_PART_OCTETS) return { reason: 'LOCAL_PART_TOO_LONG' };
   if (at === text.length - 1) return { reason: 'EMPTY_DOMAIN', index: text.length };
   const second = text.indexOf('@', at + 1);
@@ -183,12 +207,28 @@ function hostNameDomain(
   return at;
 }
 
-function syntaxError(refused: MailboxRefusal, text: string): MailboxSyntaxError {
-  let cause: HostSyntaxError | undefined;
-  if (refused.domain !== undefined) {
-    cause = hostSyntaxError('a host name', refused.domain, text.slice(text.indexOf('@') + 1));
-  }
-  return new MailboxSyntaxError(refused.reason, refused.index, text, cause);
+/**
+ * A scan's refusal of `text` as it is answered to a caller and as the error states it: frozen,
+ * the domain's own refusal within it as the host name's is answered, of the text after the `@`.
+ */
+function syntaxRefusal(fault: MailboxFault, text: string): MailboxSyntaxRefusal {
+  return Object.freeze({
+    reason: fault.reason,
+    ...(fault.index === undefined ? {} : { index: fault.index }),
+    ...(fault.domain === undefined
+      ? {}
+      : { cause: hostSyntaxRefusal(fault.domain, text.slice(text.indexOf('@') + 1)) }),
+  });
+}
+
+/** The error a refusal of `text` is thrown as: every field of it the refusal's. */
+function syntaxError(refused: MailboxSyntaxRefusal, text: string): MailboxSyntaxError {
+  return new MailboxSyntaxError(
+    refused.reason,
+    refused.index,
+    text,
+    refused.cause === undefined ? undefined : hostSyntaxError('a host name', refused.cause),
+  );
 }
 
 function flag(value: unknown, option: string): boolean {
@@ -221,7 +261,7 @@ export function mailboxParser(options: MailboxParserOptions = {}): MailboxParser
       requireString(text);
       const scanned = scan(text, allowDotAtomDomain, allowInternationalized);
       if (typeof scanned !== 'number') {
-        throw syntaxError(scanned, text);
+        throw syntaxError(syntaxRefusal(scanned, text), text);
       }
       return text as Mailbox;
     },
@@ -229,6 +269,11 @@ export function mailboxParser(options: MailboxParserOptions = {}): MailboxParser
       return isValid(text) ? (text as Mailbox) : undefined;
     },
     isValid,
+    refusal(text: string): MailboxSyntaxRefusal | undefined {
+      requireString(text);
+      const scanned = scan(text, allowDotAtomDomain, allowInternationalized);
+      return typeof scanned === 'number' ? undefined : syntaxRefusal(scanned, text);
+    },
     options: Object.freeze({ allowDotAtomDomain, allowInternationalized }),
   });
 }
@@ -256,6 +301,18 @@ export function tryParseMailbox(text: string): Mailbox | undefined {
 /** Whether {@link parseMailbox} would return a mailbox; throws nothing. */
 export function isValidMailbox(text: string): boolean {
   return SMTP.isValid(text);
+}
+
+/**
+ * Why and where {@link parseMailbox} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return a mailbox. The answer is frozen, and is what the
+ * `MailboxSyntaxError` of {@link parseMailbox} states: the same reason, the same index or none,
+ * and, where the domain is no host name, the domain's own refusal as its `cause`, data too.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function mailboxRefusal(text: string): MailboxSyntaxRefusal | undefined {
+  return SMTP.refusal(text);
 }
 
 /** The text before the `@`, as written. */
