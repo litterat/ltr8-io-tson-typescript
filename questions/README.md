@@ -12,9 +12,9 @@ rules" in an entry are the rules of a library here: `CLAUDE.md`, Layering, its l
 
 Each library answers every case of its hub, through every entry point it gives the format
 (`packages/tson/test/hub/`). The hubs are read at the commits `scripts/fetch-references.sh`
-pins. `datetime`'s is at its contract's later form, which the others have yet to take: a
-port declares each capability it lacks, and its reader skips the cases those mark. This port
-declares none there.
+pins. `datetime`'s and `internet`'s are at their contract's later form: a port declares each
+capability it lacks, and its reader skips the cases those mark. This port declares none in
+either.
 
 | Library       | Files | Cases | Hold | Listed as differences |
 | ------------- | ----: | ----: | ---- | --------------------: |
@@ -24,7 +24,7 @@ declares none there.
 | `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,660 | all  |                     0 |
 | `jsonpointer` |    17 | 2,941 | all  |                     0 |
-| `internet`    |    27 | 3,579 | all  |                     0 |
+| `internet`    |    29 | 3,721 | all  |                     0 |
 
 No difference is listed, and that is not the same as no disagreement. Where a case and this
 port disagreed the library was aligned, and each file says where: what changed, the standard
@@ -49,8 +49,10 @@ file states its own instances.
 
 - **A port's names for a constraint and an option are stated nowhere.** A case names a
   constraint by the option's name (`variants`, `allow_parameters`, `allow_idn`) or by a rule
-  (`zero_host_bits`); the ports' refusals say `VARIANT`, `PARAMETERS`, `IDN`, `HOST_BITS`. Every
-  hub's `docs/surface.md`, where the contract says the mapping is, is an empty table.
+  (`zero_host_bits`); the ports' refusals say `VARIANT` and `PARAMETERS`. Every hub's
+  `docs/surface.md`, where the contract says the mapping is, is an empty table. `internet`'s
+  refusals name the option (`ALLOW_IDN`) or the rule (`ZERO_HOST_BITS`), by the owner's ruling,
+  and the reader matches a constraint in either casing.
 - **Which function answers each entry point is not said**, and `parser.violation`, the judge of
   a value by its options, is no entry point of the contract, though both readers ask it.
 - **A port with no octet read has no rule** for a case that states `octets`, but in
