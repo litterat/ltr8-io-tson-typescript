@@ -46,7 +46,7 @@ in the Java and an absent property here.
 | Which option                            | `constraint()`: `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`, `MULTIPLE_OF` | `constraint`, a `NumberConstraint`, the same five as strings                                                                                                                      |
 | Options that make no parser             | `IllegalArgumentException` from `build()`                                     | `RangeError` from `numberParser`; `numberOptionViolations(options)` lists each as `{ rule, option, message }`                                                                     |
 | Why they make none                      | the message                                                                   | `NumberOptionRule`: `MIN_AND_EXCLUSIVE_MIN`, `MAX_AND_EXCLUSIVE_MAX`, `MULTIPLE_OF_NOT_POSITIVE`, `LOWER_ABOVE_UPPER`, `BOUNDS_EXCLUDE_THEIR_VALUE`, `NO_MULTIPLE_BETWEEN_BOUNDS` |
-| A refusal answered without an exception | `NumberRefusal<T>`, and `NumberRefusal.throwing()`                            | none: each `tryParse...` answers `undefined`                                                                                                                                      |
+| A refusal answered without an exception | `NumberRefusal<T>`, and `NumberRefusal.throwing()`                            | `grammar.refusal`, `scanRefusal`, `<form>Refusal` and `parser.<target>Refusal`: frozen data, a `NumberSyntaxRefusal` or a `NumberConstraintRefusal`, or `undefined`               |
 | An argument of the wrong type           | `NullPointerException` for `null`                                             | `TypeError` from a `parse...` or `scan`; `undefined` or `false` from the others                                                                                                   |
 
 ## The typed reads
@@ -265,20 +265,36 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   their own hex float.
 - **Needs:** confirmation that the two answers stand side by side under these names.
 
-## Is a refusal without an exception only `undefined`, with no reason or index?
+## Is a refusal without an exception data that a function beside the read answers?
 
 - **Java:** a ranged read takes a `NumberRefusal<T>`, which receives the reason and the index,
   or the constraint, and answers the read's result, so a refusal costs no exception and loses
   nothing.
-- **Here:** each `tryParse...` and `tryScan` answers `undefined`. The reason and index are had
-  only from the `NumberSyntaxError` a `parse...` throws, and the constraint from the
-  `NumberConstraintError`, or from `violation` of the value.
-- **Why:** the port's rules set `parse`/`tryParse`/`is` as the reading convention and leave the
-  refusal function out.
-- **Needs:** whether a port should offer a read that answers the reason and index as a value.
-  The hub's `CLAUDE.md` says "nothing returns null" and admits a boolean check beside a parser;
-  its cases' contract admits "an optional" as an entry point. The two do not agree on whether
-  `tryParse...` may exist.
+- **Here:** beside each read that raises is a function of the same arguments that answers why
+  and where the read would refuse, and makes no error: a grammar's `refusal`, `scanRefusal`,
+  `hexFloatRefusal`, `rationalRefusal` and `complexRefusal`, and a parser's
+  `safeIntegerRefusal`, `int64Refusal`, `numberRefusal`, `bigIntRefusal` and `decimalRefusal`,
+  each named as its `parse...` is, less the `parse`. It answers `undefined` where the read
+  would answer, and otherwise frozen plain data, which is what the error states and no more: a
+  `NumberSyntaxRefusal`, `{ reason, index }`, whether the grammar refuses the text or the
+  target its value, and, of a parser, a `NumberConstraintRefusal`, `{ constraint }`.
+  `NumberRefusal` is the two, told apart by `'reason' in refusal`. Every reason names an
+  index, counted in the string's UTF-16 units as the error's is, and a constraint names none.
+  An argument that is no string is a `TypeError`, and `scanRefusal` throws for its `from` as
+  `scan` does. Each `tryParse...` and `tryScan` answers the value or `undefined`, and no
+  reason. The JSON lexer asks `tryScan`, then `scanRefusal`, and catches nothing.
+- **Why:** a reader that reports a refusal in its own words should not have to make an error,
+  with its message and its stack, to learn two fields. The data and the error cannot disagree:
+  a `parse...` throws the error made from the same data, of the one read. A parser's refusal
+  is that read whole, its value included, so it costs what its `parse...` costs: a hostile
+  exponent is refused by a bound, or multiplied out, exactly as there. The family's reading
+  convention is `parse`/`tryParse`/`is`, and a function handed in to be called back, the
+  Java's form, would be the one callback of the seven libraries.
+- **Needs:** whether `NumberRefusal` may name data here where the Java's of that name is the
+  caller's function. A hex float's refusal answers this library's own reason and index, the
+  hub stating `SYNTAX` and no index for one. The hub's `CLAUDE.md` says "nothing returns null"
+  and admits a boolean check beside a parser; its cases' contract admits "an optional" as an
+  entry point. The two do not agree on whether `tryParse...` may exist.
 
 ## Is the field that says which special value named `special`?
 

@@ -1,4 +1,4 @@
-import { NumberSyntaxError } from './errors.js';
+import { NumberSyntaxError, type NumberSyntaxReason, type NumberSyntaxRefusal } from './errors.js';
 import type { ComplexForm, HexFloatForm, NumberForm, RationalForm } from './forms.js';
 import {
   complex,
@@ -42,9 +42,9 @@ export interface NumberGrammarOptions {
  * alternatives no two of which match one text, and beside it a hex float, a rational and a
  * complex number, none of which `parse` reads.
  *
- * Each form has three entry points, which read the whole text or nothing: a text the grammar
- * does not match in full is refused, never read as the number it begins with. `scan` and
- * `tryScan` alone read a `number` out of a larger text.
+ * Each form has four entry points, which read the whole text or nothing: a text the grammar
+ * does not match in full is refused, never read as the number it begins with. `scan`, `tryScan`
+ * and `scanRefusal` alone read a `number` out of a larger text.
  *
  * - `parse...` answers the form, or throws a {@link NumberSyntaxError} whose reason is
  *   `CHARACTER` or `END` and whose index is the first character no text of the form continues
@@ -52,6 +52,11 @@ export interface NumberGrammarOptions {
  * - `tryParse...` answers the form, or `undefined`. It throws nothing: an argument that is not a
  *   string is refused as any other.
  * - `is...` answers whether the text is of the form, and throws nothing.
+ * - `...Refusal` answers why and where its `parse...` would refuse the text, as data and without
+ *   an error made: the reason and the index the {@link NumberSyntaxError} states, frozen, or
+ *   `undefined` where the `parse...` would answer a form. No form is made. It is named as its
+ *   `parse...` is, less the `parse`: `refusal` beside `parse`, `rationalRefusal` beside
+ *   `parseRational`. It throws a `TypeError` for an argument that is not a string.
  *
  * It is frozen, holds no state, and its entry points may be called apart from it.
  */
@@ -65,6 +70,8 @@ export interface NumberGrammar {
   readonly tryParse: (text: string) => NumberForm | undefined;
   /** Whether `text` is a `number` in full. */
   readonly isValid: (text: string) => boolean;
+  /** Why and where {@link parse} would refuse `text`, or `undefined` where it would not. */
+  readonly refusal: (text: string) => NumberSyntaxRefusal | undefined;
 
   /**
    * Where the `number` that opens `text` at `from` ends, for a tokenizer reading one out of a
@@ -86,6 +93,16 @@ export interface NumberGrammar {
    * throws. It throws nothing.
    */
   readonly tryScan: (text: string, from?: number) => number | undefined;
+  /**
+   * Why and where {@link scan} would refuse the `number` that opens `text` at `from`, as data and
+   * without an error made: the reason and the index the `NumberSyntaxError` states, the index
+   * counted from the start of `text`, frozen; or `undefined` where {@link scan} would answer an
+   * end.
+   *
+   * @throws TypeError if `text` is not a string or `from` is not an integer
+   * @throws RangeError if `from` is not within `text`, its end included
+   */
+  readonly scanRefusal: (text: string, from?: number) => NumberSyntaxRefusal | undefined;
 
   /** The `hex-float` that `text` is in full, as its form. */
   readonly parseHexFloat: (text: string) => HexFloatForm;
@@ -93,6 +110,8 @@ export interface NumberGrammar {
   readonly tryParseHexFloat: (text: string) => HexFloatForm | undefined;
   /** Whether `text` is a `hex-float` in full. */
   readonly isHexFloat: (text: string) => boolean;
+  /** Why and where {@link parseHexFloat} would refuse `text`, or `undefined` where it would not. */
+  readonly hexFloatRefusal: (text: string) => NumberSyntaxRefusal | undefined;
 
   /** The `rational` that `text` is in full, as its form. */
   readonly parseRational: (text: string) => RationalForm;
@@ -100,6 +119,8 @@ export interface NumberGrammar {
   readonly tryParseRational: (text: string) => RationalForm | undefined;
   /** Whether `text` is a `rational` in full. */
   readonly isRational: (text: string) => boolean;
+  /** Why and where {@link parseRational} would refuse `text`, or `undefined` where it would not. */
+  readonly rationalRefusal: (text: string) => NumberSyntaxRefusal | undefined;
 
   /** The `complex` that `text` is in full, as its form. */
   readonly parseComplex: (text: string) => ComplexForm;
@@ -107,6 +128,8 @@ export interface NumberGrammar {
   readonly tryParseComplex: (text: string) => ComplexForm | undefined;
   /** Whether `text` is a `complex` in full. */
   readonly isComplex: (text: string) => boolean;
+  /** Why and where {@link parseComplex} would refuse `text`, or `undefined` where it would not. */
+  readonly complexRefusal: (text: string) => NumberSyntaxRefusal | undefined;
 }
 
 const SWITCHES = [
@@ -197,24 +220,29 @@ export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar
   const hexFloats = entryPoints(hexFloat, hexFloatForm, switches);
   const rationals = entryPoints(rational, rationalForm, switches);
   const complexes = entryPoints(complex, complexForm, switches);
+  /** The end of the `number` at `from`, or the complement of the index it is refused at. */
+  const scanned = (text: string, from: number): number => {
+    if (typeof text !== 'string') {
+      throw new TypeError('text must be a string');
+    }
+    if (!Number.isInteger(from)) {
+      throw new TypeError('from must be an integer');
+    }
+    if (from < 0 || from > text.length) {
+      throw new RangeError('from must be within the text');
+    }
+    return number(text, from, switches);
+  };
   const grammar: NumberGrammar = Object.freeze({
     options: switches,
     parse: numbers.parse,
     tryParse: numbers.tryParse,
     isValid: numbers.is,
+    refusal: numbers.refusal,
     scan: (text: string, from = 0): number => {
-      if (typeof text !== 'string') {
-        throw new TypeError('text must be a string');
-      }
-      if (!Number.isInteger(from)) {
-        throw new TypeError('from must be an integer');
-      }
-      if (from < 0 || from > text.length) {
-        throw new RangeError('from must be within the text');
-      }
-      const end = number(text, from, switches);
+      const end = scanned(text, from);
       if (end < 0) {
-        throw new NumberSyntaxError(~end === text.length ? 'END' : 'CHARACTER', ~end, text);
+        throw new NumberSyntaxError(reasonAt(~end, text), ~end, text);
       }
       return end;
     },
@@ -225,15 +253,22 @@ export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar
       const end = number(text, from, switches);
       return end < 0 ? undefined : end;
     },
+    scanRefusal: (text: string, from = 0): NumberSyntaxRefusal | undefined => {
+      const end = scanned(text, from);
+      return end < 0 ? refusedAt(~end, text) : undefined;
+    },
     parseHexFloat: hexFloats.parse,
     tryParseHexFloat: hexFloats.tryParse,
     isHexFloat: hexFloats.is,
+    hexFloatRefusal: hexFloats.refusal,
     parseRational: rationals.parse,
     tryParseRational: rationals.tryParse,
     isRational: rationals.is,
+    rationalRefusal: rationals.refusal,
     parseComplex: complexes.parse,
     tryParseComplex: complexes.tryParse,
     isComplex: complexes.is,
+    complexRefusal: complexes.refusal,
   });
   SWITCHES_OF.set(grammar, switches);
   return grammar;
@@ -247,7 +282,17 @@ export function switchesOf(grammar: unknown): Switches | undefined {
   return typeof grammar === 'object' && grammar !== null ? SWITCHES_OF.get(grammar) : undefined;
 }
 
-/** The three entry points of one form: its rule, and what takes apart a text the rule read. */
+/** Why a text is refused at `index`: its end, or a character no text of the form continues with. */
+function reasonAt(index: number, text: string): NumberSyntaxReason {
+  return index === text.length ? 'END' : 'CHARACTER';
+}
+
+/** The refusal of `text` at `index`, as the data a `NumberSyntaxError` states; frozen. */
+function refusedAt(index: number, text: string): NumberSyntaxRefusal {
+  return Object.freeze({ reason: reasonAt(index, text), index });
+}
+
+/** The four entry points of one form: its rule, and what takes apart a text the rule read. */
 function entryPoints<F>(
   rule: (text: string, at: number, switches: Switches) => number,
   form: (text: string, switches: Switches) => F,
@@ -256,6 +301,7 @@ function entryPoints<F>(
   readonly parse: (text: string) => F;
   readonly tryParse: (text: string) => F | undefined;
   readonly is: (text: string) => boolean;
+  readonly refusal: (text: string) => NumberSyntaxRefusal | undefined;
 } {
   const is = (text: string): boolean =>
     typeof text === 'string' && refusal(rule(text, 0, switches), text) === MATCH;
@@ -266,12 +312,19 @@ function entryPoints<F>(
       }
       const index = refusal(rule(text, 0, switches), text);
       if (index !== MATCH) {
-        throw new NumberSyntaxError(index === text.length ? 'END' : 'CHARACTER', index, text);
+        throw new NumberSyntaxError(reasonAt(index, text), index, text);
       }
       return form(text, switches);
     },
     tryParse: (text) => (is(text) ? form(text, switches) : undefined),
     is,
+    refusal: (text) => {
+      if (typeof text !== 'string') {
+        throw new TypeError('text must be a string');
+      }
+      const index = refusal(rule(text, 0, switches), text);
+      return index === MATCH ? undefined : refusedAt(index, text);
+    },
   };
 }
 

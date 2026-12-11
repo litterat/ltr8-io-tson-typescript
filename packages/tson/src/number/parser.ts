@@ -12,7 +12,10 @@ import {
   NumberConstraintError,
   NumberSyntaxError,
   type NumberConstraint,
+  type NumberConstraintRefusal,
+  type NumberRefusal,
   type NumberSyntaxReason,
+  type NumberSyntaxRefusal,
 } from './errors.js';
 import { exactOf, type Exact } from './exact.js';
 import type { ExponentPart, FloatForm, NumberForm } from './forms.js';
@@ -85,6 +88,15 @@ export interface NumberParserOptions extends NumberConstraintOptions {
  * `TypeError` for an argument that is not a string. Each `tryParse...` answers the value or
  * `undefined`, and throws nothing: an argument that is not a string is refused as any other.
  *
+ * Each `...Refusal` answers why and where its `parse...` would refuse the text, as data and
+ * without an error made, or `undefined` where the `parse...` would answer a value: the reason
+ * and the index of the {@link NumberSyntaxError}, whether the grammar refuses the text
+ * (`CHARACTER`, `END`) or the target its value (`DECIMAL`, `SPECIAL_VALUE`, `RANGE`), or the
+ * constraint of the {@link NumberConstraintError}. `'reason' in refusal` tells the two apart.
+ * It is named as its `parse...` is, less the `parse`: `int64Refusal` beside `parseInt64`. The
+ * answer is frozen. It is the one read its `parse...` makes, so it costs what that costs, and
+ * it throws a `TypeError` for an argument that is not a string.
+ *
  * It is frozen, holds no state, and its reads may be called apart from it.
  */
 export interface NumberParser {
@@ -98,26 +110,36 @@ export interface NumberParser {
   readonly parseSafeInteger: (text: string) => number;
   /** The integer `text` names, as a `number` that is it exactly, or `undefined`. */
   readonly tryParseSafeInteger: (text: string) => number | undefined;
+  /** Why and where {@link parseSafeInteger} would refuse `text`, or `undefined` where it would not. */
+  readonly safeIntegerRefusal: (text: string) => NumberRefusal | undefined;
 
   /** The integer `text` names, of -2^63 to 2^63 - 1. */
   readonly parseInt64: (text: string) => bigint;
   /** The integer `text` names, of -2^63 to 2^63 - 1, or `undefined`. */
   readonly tryParseInt64: (text: string) => bigint | undefined;
+  /** Why and where {@link parseInt64} would refuse `text`, or `undefined` where it would not. */
+  readonly int64Refusal: (text: string) => NumberRefusal | undefined;
 
   /** The binary64 nearest the value `text` names. */
   readonly parseNumber: (text: string) => number;
   /** The binary64 nearest the value `text` names, or `undefined`. */
   readonly tryParseNumber: (text: string) => number | undefined;
+  /** Why and where {@link parseNumber} would refuse `text`, or `undefined` where it would not. */
+  readonly numberRefusal: (text: string) => NumberRefusal | undefined;
 
   /** The integer `text` names, exactly. */
   readonly parseBigInt: (text: string) => bigint;
   /** The integer `text` names, exactly, or `undefined`. */
   readonly tryParseBigInt: (text: string) => bigint | undefined;
+  /** Why and where {@link parseBigInt} would refuse `text`, or `undefined` where it would not. */
+  readonly bigIntRefusal: (text: string) => NumberRefusal | undefined;
 
   /** The decimal `text` names, exactly, with its digits as written. */
   readonly parseDecimal: (text: string) => Decimal;
   /** The decimal `text` names, exactly, with its digits as written, or `undefined`. */
   readonly tryParseDecimal: (text: string) => Decimal | undefined;
+  /** Why and where {@link parseDecimal} would refuse `text`, or `undefined` where it would not. */
+  readonly decimalRefusal: (text: string) => NumberRefusal | undefined;
 
   /**
    * The first option `value` breaks, or `undefined` where every one admits it: the question a
@@ -132,10 +154,11 @@ export interface NumberParser {
   readonly violation: (value: number | bigint | Decimal) => NumberConstraint | undefined;
 }
 
-/** A read's refusal, held as a value so that a `tryParse...` builds no error. */
-type Refused =
-  | { readonly refused: NumberSyntaxReason; readonly index: number }
-  | { readonly broken: NumberConstraint };
+/**
+ * A read's refusal, held as a value so that a `tryParse...` builds no error: the data a
+ * `...Refusal` answers, and what the error of a `parse...` is made from.
+ */
+type Refused = NumberRefusal;
 
 /** What a parser reads by. */
 interface Reading {
@@ -144,12 +167,17 @@ interface Reading {
   readonly constraints: Constraints | undefined;
 }
 
-function refuse(reason: NumberSyntaxReason, index: number): Refused {
-  return { refused: reason, index };
+function refuse(reason: NumberSyntaxReason, index: number): NumberSyntaxRefusal {
+  return { reason, index };
 }
 
+function breaks(constraint: NumberConstraint): NumberConstraintRefusal {
+  return { constraint };
+}
+
+/** No value a read answers has a `reason` or a `constraint`: a decimal is its two fields. */
 function isRefused(read: unknown): read is Refused {
-  return typeof read === 'object' && read !== null && ('refused' in read || 'broken' in read);
+  return typeof read === 'object' && read !== null && ('reason' in read || 'constraint' in read);
 }
 
 const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
@@ -221,7 +249,7 @@ function integral(
   form: FloatForm,
   mostDigits: number,
   constraints: Constraints | undefined,
-): bigint | 'DECIMAL' | 'RANGE' | { readonly broken: NumberConstraint } {
+): bigint | 'DECIMAL' | 'RANGE' | NumberConstraintRefusal {
   const whole = form.integerPart === undefined ? '' : plainDigits(form.integerPart, 10);
   const fraction = form.fractionDigits === undefined ? '' : plainDigits(form.fractionDigits, 10);
   const digits = whole + fraction;
@@ -232,7 +260,7 @@ function integral(
   }
   if (first === digits.length) {
     const broken = judge(constraints, { unscaled: 0n, exponent: 0n });
-    return broken === undefined ? 0n : { broken };
+    return broken === undefined ? 0n : breaks(broken);
   }
   let last = digits.length - 1;
   while (digits.charCodeAt(last) === 0x30) {
@@ -249,7 +277,7 @@ function integral(
   const zeros = point - last - 1;
   const broken = judge(constraints, { unscaled: significant, exponent: BigInt(zeros) });
   if (broken !== undefined) {
-    return { broken };
+    return breaks(broken);
   }
   if (zeros === 0) {
     return significant;
@@ -271,11 +299,11 @@ function integral(
 /** An integer judged by the constraints: itself, or the one it breaks. */
 function judged(value: bigint, by: Reading): bigint | Refused {
   const broken = judge(by.constraints, { unscaled: value, exponent: 0n });
-  return broken === undefined ? value : { broken };
+  return broken === undefined ? value : breaks(broken);
 }
 
 /** The decimal a refused integral read is refused at, or the number's first character. */
-function integralRefusal(reason: 'DECIMAL' | 'RANGE', text: string): Refused {
+function integralRefusal(reason: 'DECIMAL' | 'RANGE', text: string): NumberSyntaxRefusal {
   return refuse(reason, reason === 'DECIMAL' ? marker(text) : 0);
 }
 
@@ -372,7 +400,7 @@ function readNumber(text: string, by: Reading): number | Refused {
     // The text's value is judged, never the binary64 it rounds to.
     broken = by.constraints === undefined ? undefined : judge(by.constraints, exactValue(form));
   }
-  return broken === undefined ? value : { broken };
+  return broken === undefined ? value : breaks(broken);
 }
 
 function readDecimal(text: string, by: Reading): Decimal | Refused {
@@ -390,7 +418,7 @@ function readDecimal(text: string, by: Reading): Decimal | Refused {
   const broken = judge(by.constraints, exact);
   return broken === undefined
     ? Object.freeze({ unscaled: exact.unscaled, exponent: Number(exact.exponent) })
-    : { broken };
+    : breaks(broken);
 }
 
 /** The first constraint a value already held breaks. */
@@ -419,11 +447,15 @@ function violationOf(
   throw new TypeError('value must be a number, a bigint or a decimal');
 }
 
-/** The two entry points of one read. */
+/** The three entry points of one read. */
 function entryPoints<T>(
   read: (text: string, by: Reading) => T | Refused,
   by: Reading,
-): { readonly parse: (text: string) => T; readonly tryParse: (text: string) => T | undefined } {
+): {
+  readonly parse: (text: string) => T;
+  readonly tryParse: (text: string) => T | undefined;
+  readonly refusal: (text: string) => NumberRefusal | undefined;
+} {
   return {
     parse: (text) => {
       if (typeof text !== 'string') {
@@ -431,9 +463,9 @@ function entryPoints<T>(
       }
       const value = read(text, by);
       if (isRefused(value)) {
-        throw 'broken' in value
-          ? new NumberConstraintError(value.broken, text)
-          : new NumberSyntaxError(value.refused, value.index, text);
+        throw 'constraint' in value
+          ? new NumberConstraintError(value.constraint, text)
+          : new NumberSyntaxError(value.reason, value.index, text);
       }
       return value;
     },
@@ -443,6 +475,13 @@ function entryPoints<T>(
       }
       const value = read(text, by);
       return isRefused(value) ? undefined : value;
+    },
+    refusal: (text) => {
+      if (typeof text !== 'string') {
+        throw new TypeError('text must be a string');
+      }
+      const value = read(text, by);
+      return isRefused(value) ? Object.freeze(value) : undefined;
     },
   };
 }
@@ -491,14 +530,19 @@ export function numberParser(options: NumberParserOptions): NumberParser {
     }),
     parseSafeInteger: safeIntegers.parse,
     tryParseSafeInteger: safeIntegers.tryParse,
+    safeIntegerRefusal: safeIntegers.refusal,
     parseInt64: int64s.parse,
     tryParseInt64: int64s.tryParse,
+    int64Refusal: int64s.refusal,
     parseNumber: numbers.parse,
     tryParseNumber: numbers.tryParse,
+    numberRefusal: numbers.refusal,
     parseBigInt: bigints.parse,
     tryParseBigInt: bigints.tryParse,
+    bigIntRefusal: bigints.refusal,
     parseDecimal: decimals.parse,
     tryParseDecimal: decimals.tryParse,
+    decimalRefusal: decimals.refusal,
     violation: (value: number | bigint | Decimal) => violationOf(value, constraints),
   });
 }

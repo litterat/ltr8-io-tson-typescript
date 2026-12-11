@@ -38,7 +38,7 @@ import { START, position, type Position } from '../core/position.js';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { NEED_INPUT, type ByteInput, type Task } from '../io/bytes.js';
 import { decodeCodePoint } from '../io/utf8.js';
-import { JSON_NUMBER_GRAMMAR, NumberSyntaxError } from '../number/index.js';
+import { JSON_NUMBER_GRAMMAR } from '../number/index.js';
 
 /**
  * The complete token vocabulary of RFC 8259 — six structural characters, three literal names, and
@@ -447,14 +447,16 @@ function* scanNumber(state: State): Task<string> {
     run += String.fromCharCode(yield* advance(state));
   }
 
-  let end: number;
-  try {
-    end = JSON_NUMBER_GRAMMAR.scan(run);
-  } catch (error) {
-    if (!(error instanceof NumberSyntaxError)) throw error;
+  const end = JSON_NUMBER_GRAMMAR.tryScan(run);
+  if (end === undefined) {
+    // The library is asked why only once it has refused, and makes no error of its own.
+    const refused = JSON_NUMBER_GRAMMAR.scanRefusal(run);
+    if (refused === undefined) {
+      throw new TsonInternalError('a number refused has no refusal');
+    }
     // Under JSON's grammar a refusal is a digit missing after one of three characters, and the
     // character before it says which.
-    const at = error.index;
+    const at = refused.index;
     giveBack(state, run, at);
     throw errorHere(
       state,
