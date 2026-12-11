@@ -861,11 +861,10 @@ record for 'base', found an array`) names the terminal regardless of how many al
 - [x] The temporal atoms take the datetime library's answers as it gives them: an offset to
       `±23:59` as written, a duration whose `T` is followed by a component, and a period of a
       signed 32 bits of months, one past it a validation error (`questions/datetime.md`)
-- [ ] An exact number whose scale is past 32 bits throws a `RangeError` from three readers
+- [x] An exact number whose scale is past 32 bits is a value that does not fit its host value,
+      `ATOM_CONSTRAINT_VIOLATION`, from the number and complex atoms and from the three readers
       outside an atom (`reader/schemaless/tree.ts`, `schema/bindings.ts`,
-      `json/schema/atoms.ts`), where the owner has ruled a verdict belongs, the diagnostic of a
-      value that does not fit its bound host type, and the number atoms give it in place of
-      `ATOM_FORM_INVALID` (`questions/number.md`)
+      `json/schema/atoms.ts`) (`questions/number.md`)
 - [ ] The network atoms' `within` and `excluding` run on TSON's own block algebra
       (`atom/network/cidrParsing.ts`), which the internet library's networks can replace
       (`questions/internet.md`)

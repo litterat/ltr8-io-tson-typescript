@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TsonAtomParseError } from '../src/core/errors.js';
+import { TsonAtomParseError, TsonAtomValidationError } from '../src/core/errors.js';
 import { createComplexParser } from '../src/atom/numeric/complex.js';
 import type { AtomToken } from '../src/atom/contract.js';
 
@@ -55,9 +55,9 @@ describe('§5.6 complex -- rejected forms', () => {
 
   it('refuses a part whose scale this processor does not hold', () => {
     const parser = createComplexParser('complex');
-    expect(() => parser.read(token('1e2147483649'))).toThrow(TsonAtomParseError);
-    expect(() => parser.read(token('3+1e2147483649i'))).toThrow(TsonAtomParseError);
-    expect(() => parser.read(token('1e-2147483648j'))).toThrow(TsonAtomParseError);
+    expect(() => parser.read(token('1e2147483649'))).toThrow(TsonAtomValidationError);
+    expect(() => parser.read(token('3+1e2147483649i'))).toThrow(TsonAtomValidationError);
+    expect(() => parser.read(token('1e-2147483648j'))).toThrow(TsonAtomValidationError);
   });
 });
 

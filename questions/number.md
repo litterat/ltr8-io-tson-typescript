@@ -449,18 +449,23 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **Why:** one rounding, the library's.
 - **Needs:** none.
 
-## TSON: an exact number whose scale is past 32 bits is refused, not rounded
+## TSON: an exact number whose scale is past 32 bits does not fit, and is refused
 
 - **Java:** `new BigDecimal` throws `NumberFormatException` past an `int` scale, which
   `AtomRefusal.of` reports as `TYPE_MISMATCH` for the number and complex atoms.
-- **Here:** the number and complex atoms throw `TsonAtomParseError` (`ATOM_FORM_INVALID`) for
-  `!number 1e2147483649`; `atom-decimal.test.ts` and `atom-complex.test.ts` hold it. The JSON
-  tree's `parseJsonNumberLiteral` refuses it with its own error. The atoms read through
-  `numberFormToDecimal`, whose bound is the 32-bit scale, so the two ports refuse the same texts.
-- **Why:** the library refuses rather than rounds, and the atom makes that a diagnostic.
-- **Needs:** the owner's ruling is made: a number whose exact value the host value cannot hold
-  is a verdict, as a value that does not fit its bound host type, and the atoms give that
-  diagnostic in place of `ATOM_FORM_INVALID`. It is not applied yet.
+- **Here:** the text is of the form, and its value does not fit the decimal it is read to. The
+  number and complex atoms throw `TsonAtomValidationError`, `ATOM_CONSTRAINT_VIOLATION` ("does
+  not fit"), for `!number 1e2147483649`, as a value its bound host class cannot hold is; the
+  schemaless tree, a `number` read from JSON and a schema's bound report the same code
+  (`number-scale-fit.test.ts`). It is a verdict, and no §9.1 limit. The JSON tree's
+  `parseJsonNumberLiteral`, which reads no diagnostics, refuses it with its own error. Every
+  reader reads through `numberFormToDecimal`, whose bound is the 32-bit scale, so the two ports
+  refuse the same texts.
+- **Why:** the owner's ruling: a number whose exact value the host value cannot hold is
+  rejected as a value that does not fit its bound host type is, "much the same as a schema that
+  says integer, unconstrained, bound to int32". The Java gives the same text `TYPE_MISMATCH`;
+  that the two codes differ is for the Java to take up.
+- **Needs:** none.
 
 ## TSON: the order and the text of a decimal are the library's
 

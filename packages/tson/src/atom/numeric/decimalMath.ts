@@ -11,7 +11,7 @@
  * answer: a multiple, a count of digits, a count of fraction digits.
  */
 
-import { TsonAtomParseError } from '../../core/errors.js';
+import { TsonAtomValidationError } from '../../core/errors.js';
 import { compareDecimals, decimalText } from '../../number/index.js';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
@@ -24,22 +24,33 @@ export function decimalOf(bound: Decimal): TsonDecimal {
 /**
  * What `read` answers, a token's exact decimal value. The number library refuses, with a
  * `RangeError`, a decimal whose scale, the count of its fraction digits less its exponent, is
- * outside -2^31 to 2^31 - 1, which this processor does not hold (§5.6 has the value kept as
- * written, never rounded): the token is then refused as none `typeRef` reads, a diagnostic and
- * not a fault.
+ * outside -2^31 to 2^31 - 1, which this processor's {@link TsonDecimal} does not hold (§5.6 has
+ * the value kept as written, never rounded). The token is of the form, and its value does not fit
+ * the host value it is bound to, so it is refused as such a value is: a validation error
+ * ({@link TsonAtomValidationError}), as an integer is that its bound host class cannot hold. It
+ * is no §9.1 limit, which would decline to judge rather than judge.
  */
 export function heldExactly<T>(typeRef: string, text: string, read: () => T): T {
   try {
     return read();
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    throw new TsonAtomParseError(
-      typeRef,
-      `'${text}' has a scale this processor does not hold`,
-      'a scale within -2^31 to 2^31 - 1',
-      { cause: error },
-    );
+    throw doesNotFit(typeRef, text, error);
   }
+}
+
+/**
+ * The refusal of `text`, of the number form, whose exact value has a scale outside -2^31 to
+ * 2^31 - 1, which no {@link TsonDecimal} of this processor holds: `cause` is the number
+ * library's `RangeError`.
+ */
+export function doesNotFit(typeRef: string, text: string, cause: unknown): TsonAtomValidationError {
+  return new TsonAtomValidationError(
+    typeRef,
+    `'${text}' does not fit in a decimal this processor holds: its scale is outside -2^31 to 2^31 - 1`,
+    'a value whose scale is within -2^31 to 2^31 - 1',
+    { cause },
+  );
 }
 
 /** Scales `a` and `b` to their shared minimum exponent, both as exact `bigint`s. */
