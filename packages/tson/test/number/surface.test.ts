@@ -53,7 +53,11 @@ describe('the surface of the library', () => {
         'scan',
         'tryScan',
         'scanRefusal',
-        // The three forms beside a number.
+        // The three forms beside a number, and a binary32's value.
+        'parseBinary32',
+        'tryParseBinary32',
+        'isBinary32',
+        'binary32Refusal',
         'parseHexFloat',
         'tryParseHexFloat',
         'isHexFloat',

@@ -1,9 +1,12 @@
 # number: the questions, and what this port calls them
 
 The library is `packages/tson/src/number/`, the TypeScript counterpart of the Java `ltr8-number`.
-It is written against that module as it stands on the Java's `main` at `066f55e8`, and it answers
-every case of its hub, `ltr8-number`, at `52869ca`: 2,954 cases in 15 files, read by
-`packages/tson/test/hub/number.test.ts`, with no difference listed.
+It is written against that module as it stands on the Java's `main` at `066f55e8`, its
+`parseHexFloat` and `parseBinary32` read at `deb9cc32`, and it answers every case of its hub,
+`ltr8-number`, at `a5debbe`: 3,104 cases in 16 files, read by
+`packages/tson/test/hub/number.test.ts`, with no case listed as a difference and no capability
+declared. The hub's `docs/differences.md` lists one difference of this port, the binary32
+rounded twice, and the test holds it to the rule the hub's README gives for it.
 
 A name that is the platform's own is marked so. An absent part of a form is `Optional.empty()`
 in the Java and an absent property here.
@@ -18,7 +21,8 @@ in the Java and an absent property here.
 | A `number`: its form, or a refusal      | `parse`, `tryParse`, `isValid`                                                                      | `grammar.parse`, `grammar.tryParse`, `grammar.isValid`                               |
 | A `rational`                            | `parseRational`, `tryParseRational`, `isRational`                                                   | `grammar.parseRational`, `grammar.tryParseRational`, `grammar.isRational`            |
 | A `complex`                             | `parseComplex`, `tryParseComplex`, `isComplex`                                                      | `grammar.parseComplex`, `grammar.tryParseComplex`, `grammar.isComplex`               |
-| A `hex-float`                           | `isHexFloat`; its value is `Double.parseDouble`'s, the JDK's                                        | `grammar.parseHexFloat`, `grammar.tryParseHexFloat`, `grammar.isHexFloat`            |
+| A `hex-float`                           | `parseHexFloat`, `tryParseHexFloat`, `isHexFloat`: the nearest `double`                             | `grammar.parseHexFloat`, `grammar.tryParseHexFloat`, `grammar.isHexFloat`: its form  |
+| A `binary32`, a `number` or a hex float | `parseBinary32`: the nearest `float`, rounded once                                                  | `grammar.parseBinary32`, `tryParseBinary32`, `isBinary32`: rounded twice             |
 | Where the number that opens a text ends | `scan(text, begin, end)`: the end, or the complement of the index it refuses at                     | `grammar.scan(text, from?)`: the end, or a `NumberSyntaxError`; `grammar.tryScan`    |
 | A range `[begin, end)` of a larger text | an overload of every entry point                                                                    | none but `scan`'s `from`                                                             |
 
@@ -37,17 +41,17 @@ in the Java and an absent property here.
 
 ## A refusal
 
-| Question                                | Java                                                                          | TypeScript                                                                                                                                                                        |
-| --------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A text refused                          | `NumberSyntaxException`, an `IllegalArgumentException`                        | `NumberSyntaxError`, a `SyntaxError`                                                                                                                                              |
-| Why, and where                          | `reason()`, `index()`                                                         | `reason`, `index`                                                                                                                                                                 |
-| The reasons                             | `Reason`: `CHARACTER`, `END`, `DECIMAL`, `SPECIAL_VALUE`, `RANGE`             | `NumberSyntaxReason`, the same five as strings                                                                                                                                    |
-| A value the options refuse              | `NumberConstraintException`, an `IllegalArgumentException`                    | `NumberConstraintError`, a `RangeError`, with no `index`                                                                                                                          |
-| Which option                            | `constraint()`: `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`, `MULTIPLE_OF` | `constraint`, a `NumberConstraint`, the same five as strings                                                                                                                      |
-| Options that make no parser             | `IllegalArgumentException` from `build()`                                     | `RangeError` from `numberParser`; `numberOptionViolations(options)` lists each as `{ rule, option, message }`                                                                     |
-| Why they make none                      | the message                                                                   | `NumberOptionRule`: `MIN_AND_EXCLUSIVE_MIN`, `MAX_AND_EXCLUSIVE_MAX`, `MULTIPLE_OF_NOT_POSITIVE`, `LOWER_ABOVE_UPPER`, `BOUNDS_EXCLUDE_THEIR_VALUE`, `NO_MULTIPLE_BETWEEN_BOUNDS` |
-| A refusal answered without an exception | `NumberRefusal<T>`, and `NumberRefusal.throwing()`                            | `grammar.refusal`, `scanRefusal`, `<form>Refusal` and `parser.<target>Refusal`: frozen data, a `NumberSyntaxRefusal` or a `NumberConstraintRefusal`, or `undefined`               |
-| An argument of the wrong type           | `NullPointerException` for `null`                                             | `TypeError` from a `parse...`, a `scan` or a `...Refusal`; `undefined` or `false` from the others                                                                                 |
+| Question                                | Java                                                                          | TypeScript                                                                                                                                                                             |
+| --------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A text refused                          | `NumberSyntaxException`, an `IllegalArgumentException`                        | `NumberSyntaxError`, a `SyntaxError`                                                                                                                                                   |
+| Why, and where                          | `reason()`, `index()`                                                         | `reason`, `index`                                                                                                                                                                      |
+| The reasons                             | `Reason`: `CHARACTER`, `END`, `DECIMAL`, `SPECIAL_VALUE`, `RANGE`             | `NumberSyntaxReason`, the same five as strings                                                                                                                                         |
+| A value the options refuse              | `NumberConstraintException`, an `IllegalArgumentException`                    | `NumberConstraintError`, a `RangeError`, with no `index`                                                                                                                               |
+| Which option                            | `constraint()`: `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`, `MULTIPLE_OF` | `constraint`, a `NumberConstraint`, the same five as strings                                                                                                                           |
+| Options that make no parser             | `IllegalArgumentException` from `build()`                                     | `RangeError` from `numberParser`; `numberOptionViolations(options)` lists each as `{ rule, option, message }`                                                                          |
+| Why they make none                      | the message                                                                   | `NumberOptionRule`: `MIN_AND_EXCLUSIVE_MIN`, `MAX_AND_EXCLUSIVE_MAX`, `MULTIPLE_OF_NOT_POSITIVE`, `LOWER_ABOVE_UPPER`, `BOUNDS_EXCLUDE_THEIR_VALUE`, `NO_MULTIPLE_BETWEEN_BOUNDS`      |
+| A refusal answered without an exception | `NumberRefusal<T>`, and `NumberRefusal.throwing()`                            | `grammar.refusal`, `scanRefusal`, `<form>Refusal`, `binary32Refusal` and `parser.<target>Refusal`: frozen data, a `NumberSyntaxRefusal` or a `NumberConstraintRefusal`, or `undefined` |
+| An argument of the wrong type           | `NullPointerException` for `null`                                             | `TypeError` from a `parse...`, a `scan` or a `...Refusal`; `undefined` or `false` from the others                                                                                      |
 
 ## The typed reads
 
@@ -71,6 +75,7 @@ in the Java and an absent property here.
 | The integer a form is                    | `NumberForms.toBigInteger(form)`                  | `numberFormToBigInt(form)`                                                         |
 | The decimal a float form is              | `NumberForms.toBigDecimal(form)`                  | `numberFormToDecimal(form)`                                                        |
 | The nearest binary64 a form is           | none: `Double.parseDouble` of the text, the JDK's | `numberFormToNumber(form)`, `hexFloatFormToNumber(form)`                           |
+| The nearest binary32 a text is           | `NumberGrammar.parseBinary32`                     | `grammar.parseBinary32`, a `number` holding the binary32                           |
 | A binary64 written back in the grammar   | `NumberForms.floatToken(Number)`                  | `floatText(value)`                                                                 |
 | An exact decimal                         | `java.math.BigDecimal`, the JDK's                 | `Decimal`: `{ unscaled: bigint, exponent: number }`, plain data                    |
 | Its order, and its text                  | `compareTo`, `toPlainString`, the JDK's           | `compareDecimals(a, b)`, `decimalText(value)`                                      |
@@ -85,6 +90,8 @@ What is exact: every `bigint`, `Decimal`, `Rational` and `Complex` the library a
 `number` of `bigintToSafeInteger` and `parseSafeInteger`, which is the integer or a refusal. What
 is an IEEE 754 binary64, the nearest to the value: the answers of `numberFormToNumber`,
 `hexFloatFormToNumber`, `decimalToNumber`, `parseNumber` and `tryParseNumber`, and nothing else.
+What is a binary32 held in a `number`: the answers of `parseBinary32` and `tryParseBinary32`,
+the nearest to the nearest binary64.
 A bound or a step judges the exact value a text writes, whichever of these the read answers.
 
 ## What is not done
@@ -94,6 +101,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   text. See the entries on `NumberRefusal` and on `scan`.
 - **No text of a binary32 at its own shortest length**, the Java's `floatToken(Float)`, and no
   text of a complex number: the Java library has none, and TSON's `writeComplex` stays TSON's.
+- **No conversion of a text to a binary32 rounded once.** See the entry on the binary32.
 - **TSON does not use `numberParser`.** Its atoms read a form and then its value and judge their
   own facets, as the Java's TSON does: no Java source outside `ltr8-number` names `NumberParser`.
 - **Three readers outside an atom still throw a `RangeError`.** See Integration, the last entry.
@@ -103,63 +111,80 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **The Java was read and not run.** What an entry says the Java answers is from its source at
   `066f55e8`, and from the hub's cases where one states it.
 
-## Is a hex float's form and value the library's, where the Java leaves both to the JDK?
+## Is a hex float's form and value the library's?
 
-- **Java:** `NumberGrammar.isHexFloat` recognises one and it "has no form of its own:
-  `Double.parseDouble` and `Float.parseFloat` read one exactly". The hub's `hex-float` format
-  follows it: a case states only whether, and a refusal is `{"reason": "SYNTAX"}` with no index.
+- **Java:** `NumberGrammar.parseHexFloat` answers the nearest `double`, `tryParseHexFloat` an
+  `OptionalDouble`, and `isHexFloat` whether; a hex float has no form of its own.
 - **Here:** `parseHexFloat`, `tryParseHexFloat` and `HexFloatForm` take it apart, and
   `hexFloatFormToNumber` rounds it to the nearest binary64 in `bigint` arithmetic, ties to the
   even one, to an infinity past the range and to a zero with its sign below it. A text refused
-  is a `NumberSyntaxError` of `CHARACTER` or `END` at an index, as every other form's is. The hub
-  test holds the verdict to each case, and holds the reason and index only to the hub's general
-  rule: `END` exactly where the index is the end of the text.
+  is a `NumberSyntaxError` of `CHARACTER` or `END` at an index, as every other form's is.
 - **Why:** ECMAScript reads no hexadecimal floating constant: `Number('0x1p3')` is `NaN`. A port
-  without the conversion pushes it onto every consumer. No reason named `SYNTAX` is in this
-  library, and a raising read that named no index would be the one read here that does.
-- **Needs:** a ruling that the form and its value are part of the library for a port whose
-  platform reads none, with the names; and cases that state a hex float's form, its binary64 and
-  the `CHARACTER`/`END` index of its refusal, which the hub's own rule for "a format's
-  production" already defines. Until then 83 cases hold whether, and nothing holds the value.
+  without the conversion pushes it onto every consumer.
+- **Needs:** none. The owner ruled that a hex float is read to its stated bits, and the hub's
+  `hex-float` cases state its binary64 and the `CHARACTER`/`END` index of its refusal; the
+  `SYNTAX` reason is retired. The hub's `docs/surface.md` names `grammar.parseHexFloat` with
+  `hexFloatFormToNumber` as this port's raising read.
+
+## Is a binary32 rounded twice?
+
+- **Java:** `NumberGrammar.parseBinary32` reads a `number` or a hex float with `Float.parseFloat`
+  (a based integer through `BigInteger.floatValue`), one rounding from the exact value.
+- **Here:** `grammar.parseBinary32`, `tryParseBinary32`, `isBinary32` and `binary32Refusal`
+  read the same text, refused at the end of the longer prefix a `number` or a hex float begins
+  with. The value is the binary64 `numberFormToNumber` or `hexFloatFormToNumber` reads, rounded
+  to a binary32 by `Math.fround`: two roundings. A text so near a point halfway between two
+  binary32 values that its nearest binary64 is that point rounds to the even one of the two:
+  `0x1.000001000000001p0` and `1.0000000596046447753906251` read as 1, where the nearest is
+  1 + 2^-23, and `3.40282356779733661637539395458142568447e38` reads as an infinity. TSON's
+  `!float32` reads through it, and so answers the same.
+- **Why:** `Math.fround` is ECMAScript's one conversion to a binary32. The hub lists the
+  difference in its `docs/differences.md` ("The TypeScript port rounds a binary32 twice"), and
+  its README's Allowed differences holds this port, on a `binary32` case that accepts a text, to
+  the binary32 nearest the binary64 nearest the text's exact value. The hub test reads that
+  entry, rounds each accepted text once and twice by its own arithmetic in `bigint`, holds the
+  rounding once to the case's bits, and the port to the rounding twice: 8 of the 108 cases
+  differ between the two.
+- **Needs:** a conversion of this port's own, decimal and hexadecimal, rounded once from the
+  exact value; the difference holds until it is written. The hub's `docs/surface.md` has no
+  name for the `binary32` read in either column, and wants `grammar.parseBinary32`,
+  `tryParseBinary32`, `isBinary32` for this port and `parseBinary32` for the Java.
 
 ## Is the integer of 64 bits a `bigint`, with the safe-integer read beside it?
 
 - **Java:** `NumberParser.parseLong` answers a `long`, -2^63 to 2^63 - 1, and refuses `RANGE`
-  outside it. The hub's `long` format states it.
-- **Here:** `parseInt64` and `tryParseInt64` answer that range as a `bigint`, and every `long`
-  case is asked of them. `parseSafeInteger` stays beside them: -(2^53 - 1) to 2^53 - 1 as a
-  `number`, `RANGE` outside it at index 0. The hub has no format for it, so the hub test holds
-  it to what each `long` case implies: the same refusal of a text, the same integer where it is
-  a safe one, `RANGE` at 0 where it is not.
+  outside it. The hub's `int64` format states it.
+- **Here:** `parseInt64` and `tryParseInt64` answer that range as a `bigint`, and every `int64`
+  case is asked of them; the hub's `docs/surface.md` names them. `parseSafeInteger` stays beside
+  them: -(2^53 - 1) to 2^53 - 1 as a `number`, `RANGE` outside it at index 0. The hub has no
+  format for it, so the hub test holds it to what each `int64` case implies: the same refusal of
+  a text, the same integer where it is a safe one, `RANGE` at 0 where it is not.
 - **Why:** a `number` holds no integer past 2^53 exactly, and the read's promise is that nothing
-  is lost, so the hub's `long` cannot be a `number`. The safe integer is the fixed-width integer
+  is lost, so the hub's `int64` cannot be a `number`. The safe integer is the fixed-width integer
   this host has, and what a caller indexing or counting wants.
-- **Needs:** confirmation of the name `parseInt64` and that it answers a `bigint`; and whether
-  the hub states a format for a port's own narrower integer, or leaves it to the port's tests.
+- **Needs:** whether the hub states a format for a port's own narrower integer, or leaves it to
+  the port's tests.
 
 ## Is a decimal's scale held to 32 bits in every port?
 
 - **Java:** `BigDecimal` holds a scale in an `int`, so `parseBigDecimal("1e2147483649")` is
-  `RANGE`. The hub's `big-decimal` states that bound: "a scale outside -2^31 to 2^31 - 1".
+  `RANGE`, and `NumberForms.toBigDecimal` throws for it.
 - **Here:** `parseDecimal` and `tryParseDecimal` refuse `RANGE` at 0 where the scale, the
   fraction digits less the exponent, is outside -2^31 to 2^31 - 1, a zero included:
-  `1e2147483648` reads, `1e2147483649`, `1e-2147483648` and `0e9999999999` do not. Before, the
-  bound was the safe integers, and the texts between were read. `numberFormToDecimal` keeps the
-  wider bound, an exponent that is a safe integer, and so does a `Decimal` given as an option or
-  to `violation`.
-- **Why:** aligned with the case, by the default of the port's rules. The bound is the JVM's: nothing
-  in a decimal's text, RFC 8259 or this host limits a scale to 32 bits, and a port pays for it
-  with a check its own value does not need. It is kept because two ports that read the same text
-  should refuse the same text, and the narrower bound is the only one both can hold.
-- **Needs:** the owner's word that the `int` scale is the library's bound and not the Java
-  port's; and whether a form's value (`numberFormToDecimal`) should keep to it too. It is left
-  wide here because TSON's atoms read through it and TSON's answers were not to change.
+  `1e2147483648` reads, `1e2147483649`, `1e-2147483648` and `0e9999999999` do not.
+  `numberFormToDecimal`, and `complexFormToComplex` for each part, throw `RangeError` for the
+  same scales. A `Decimal` given as an option or to `violation` is held to an exponent that is a
+  safe integer, wider.
+- **Why:** the owner ruled the 32-bit scale the library's bound, and that a form's value keeps
+  to it, so that two ports that read the same text read and refuse the same text.
+- **Needs:** whether a `Decimal` given as a bound or to `violation` is held to the 32-bit scale
+  too.
 
 ## Does an integral decimal read to a `bigint` refuse past 2^31 - 1 zeros, or past the host?
 
 - **Java:** `parseBigInteger("1e99999999999")` with `allowIntegralDecimals` is `RANGE`: more
-  zeros than an `int` counts, or more than a `BigInteger` holds. The hub states the count and
-  adds "once its bounds are judged".
+  zeros than an `int` counts, or more than a `BigInteger` holds. The hub's `integer` format
+  states the count, and that a bound the value breaks is named before it.
 - **Here:** `parseBigInt` judges the bounds and the step first, on the digits and the exponent,
   and then refuses `RANGE` where the exponent adds more than 2^31 - 1 zeros, and also where the
   host throws its own `RangeError` for a `bigint` too long, which ECMAScript leaves to the host
@@ -167,8 +192,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   digit, at the cost the Java's README warns of.
 - **Why:** there is no portable statement of the largest `bigint`, and the hub's count is the
   JVM's `int`. A text between the two limits is `RANGE` in both ports, for different reasons.
-- **Needs:** none for the answer. No case states one: see the entry on what the cases do not
-  hold.
+- **Needs:** none. The hub's `choice-constraints.integer.past-zeros` cases state it.
 
 ## Is a bound a `Decimal` alone, and is a `number` judged by its bits?
 
@@ -182,8 +206,16 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **Why:** a bound written `0.1` as a `number` is not 0.1, which is the defect the option exists
   to end; a caller who has text reads it with `parseDecimal`. A value already held has no text,
   and its bits are all it is.
-- **Needs:** confirmation that no bound takes a `number` or a `bigint`, and that `violation` is
-  wanted: the Java has no public counterpart.
+- **Needs:** confirmation that no bound takes a `number` or a `bigint`. The hub's
+  `docs/surface.md` names `parser.violation(value)` for this port. Its contract asks the
+  judgement of "the value read with none"; of a `binary64` that is a binary64, judged here by
+  its bits, which disagrees with the case wherever the text's value and its binary64 fall on two
+  sides of a bound (`choice-constraints.binary64.32`, `.86`, `.97`, `.98`, `.99`: `1e-400`
+  under an `exclusive_min` of 0, `0.1` under an `exclusive_min` of 0.1). The hub's README says
+  every bound judges "the exact value the text writes, not the value read", so the hub test
+  asks `violation` of that exact value for a finite `binary64`, and of it too for an `integer`
+  the read refuses as `RANGE` for its zeros (`choice-constraints.integer.past-zeros.1` to `.3`).
+  Which value the contract means for a read that rounds is a question for the hub.
 
 ## Are options that hold no value judged without building a number as long as an exponent?
 
@@ -248,7 +280,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **Why:** ECMA-262 lets an implementation that reads a decimal of more than 20 significant
   digits treat the digits after the 20th as zeros, or round the 20th up, in place of rounding
   the whole. The engines in use are understood to round correctly at any length, and the hub's
-  `double` cases, long runs among them, hold on V8, the one engine they were run on; the
+  `binary64` cases, long runs among them, hold on V8, the one engine they were run on; the
   specification does not promise it.
 - **Needs:** accept the host's rounding, or have the library carry its own correctly rounded
   decimal conversion.
@@ -310,12 +342,12 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 ## Is a binary64 written as the host writes it?
 
 - **Java:** `floatToken` is `Double.toString`: `1.0E21`, `1.0E-7`, `12.0`; and `Float.toString`
-  for a `Float`.
+  for a `Float`. The hub's format is `binary64-text`.
 - **Here:** `floatText` is `String(value)` with `.0` added where it has neither a point nor an
   exponent: `1e+21`, `1e-7`, `12.0`. The special values are `.nan`, `+.inf`, `-.inf` in both.
   There is no binary32 form.
 - **Why:** each is its host's shortest text that reads back to the value. The hub rules it so:
-  a finite `double` is "written in the port's own spelling, which must read back to the same
+  a finite binary64 is "written in the port's own spelling, which must read back to the same
   bits, and is stated by no case".
 - **Needs:** none for the spelling. That a finite text reads back is held here by
   `test/number/`, and by no hub case.
@@ -360,52 +392,10 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 
 - **Java:** the hub's contract states these rules, and the Java's own tests hold them.
 - **Here:** each is implemented and held by `test/number/`, and no hub case would fail were it
-  broken:
-  - a `big-integer` whose exponent adds more than 2^31 - 1 zeros is refused for a bound it
-    breaks before it is `RANGE` ("once its bounds are judged"). No case of a typed read sets a
-    bound and an exponent of six digits or more.
-  - a `long` under `allow_integral_decimals` whose text has a fraction and more than 19 digits
-    before it, `99999999999999999999.5`: the contract's two sentences give `DECIMAL` (its value
-    is no integer) and `RANGE` (more than 19 integer digits). The Java's source and this library
-    answer `DECIMAL`.
-  - a finite `float-token`, by the hub's own ruling; the value of a `hex-float`, a `rational` or
-    a `complex`; a bound or a step whose exponent is large, the widest stated being `1e20`.
+  broken: a finite `binary64-text`, by the hub's own ruling; the value of a `rational` or a
+  `complex`; a bound or a step whose exponent is large, the widest stated being `1e20`.
 - **Why:** found by searching the cases, not by a failure.
-- **Needs:** a case for each of the first two, since two readings of the prose are open; and
-  for the first, the reason the order differs from every other type's, where "a text refused by
-  the grammar or its type is refused for that first".
-
-## The hub: what its contract leaves to a second reader
-
-- **Java:** the contract's words fit the Java module's shapes, which the suite was written
-  beside.
-- **Here:** each of these was decided in the hub test without a rule to decide it by:
-  - `hex-float`'s `SYNTAX` is no reason this library has. The contract says a port with no
-    raising read is held to the verdict alone; it does not say what a port _with_ one is held
-    to. The test maps `CHARACTER` and `END` to it.
-  - a ranged `scan`: "the index then counted from the start of the larger text" is said of a
-    refusal's index. Whether an accepted `end` of a ranged scan is counted from the range's
-    start or the larger text's is not said. Here it is the larger text's.
-  - "more than 19 integer digits" does not say whether the digits are those written before the
-    point or those of the value once the exponent moves it. The case `-0.0001e44` is `RANGE`
-    with one digit before its point, so it is the value's; then the sentence says nothing the
-    range does not.
-  - NaN's bits are stated as `7ff8000000000000`. ECMAScript does not let a program tell one NaN
-    from another, and leaves the encoding a buffer is given to the host, so the test states a
-    NaN's bits itself.
-  - whether options are coherent is judged apart from the target read: a `min` of `1e30` builds
-    a parser whose `long` read refuses every text. The contract implies it and does not say it.
-  - the hub's root `README.md` and its `CLAUDE.md` say the suite "is not written yet", and
-    `docs/surface.md` and `docs/differences.md` are placeholders: no name here is confirmed
-    against another port's.
-- **Why:** the format names (`long`, `big-integer`, `big-decimal`, `double`, `float-token`), the
-  value shape `{"scale", "unscaled"}`, the 32-bit scale, the count of 2^31 - 1 zeros, the 19
-  digits and the family `module-tables` ("the texts the Java module's grammar tests state") are
-  the JVM's types, limits and tests. A port whose host has a `number` and a `bigint` reads
-  `long` as "an integer of 64 bits", which it has to build, and finds no format for the integer
-  it has.
-- **Needs:** names of the formats by what they hold (`int64`, `integer`, `binary64`,
-  `decimal`), or a note that the names are labels; and a sentence for each point above.
+- **Needs:** none; the hub states the forms of a `rational` and a `complex`, and no value.
 
 ## TSON: the JSON lexer reads a number through the library
 
@@ -459,21 +449,18 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **Why:** one rounding, the library's.
 - **Needs:** none.
 
-## TSON: an exact number whose exponent is past the safe integers is refused, not rounded
+## TSON: an exact number whose scale is past 32 bits is refused, not rounded
 
 - **Java:** `new BigDecimal` throws `NumberFormatException` past an `int` scale, which
   `AtomRefusal.of` reports as `TYPE_MISMATCH` for the number and complex atoms.
 - **Here:** the number and complex atoms throw `TsonAtomParseError` (`ATOM_FORM_INVALID`) for
-  `!number 1e9007199254740993`; `atom-decimal.test.ts` and `atom-complex.test.ts` hold it. The
-  JSON tree's `parseJsonNumberLiteral` refuses it with its own error. The atoms read through
-  `numberFormToDecimal`, whose bound is the safe integers, so an exponent between 2^31 and 2^53
-  reads here and is refused by the Java.
-- **Why:** the library refuses rather than rounds, and the atom makes that a diagnostic. The
-  code differs from the Java's because this port has no atom error that maps to `TYPE_MISMATCH`
-  or to a limit. The bound was left where it was: narrowing it to the library's 32-bit scale
-  changes which TSON documents are read, which is TSON's decision and not this library's.
-- **Needs:** which code this is (a limit, by the Java's own `AtomLimitException`, seems the true
-  one), and whether TSON's atoms refuse from the `int` scale as the Java's do.
+  `!number 1e2147483649`; `atom-decimal.test.ts` and `atom-complex.test.ts` hold it. The JSON
+  tree's `parseJsonNumberLiteral` refuses it with its own error. The atoms read through
+  `numberFormToDecimal`, whose bound is the 32-bit scale, so the two ports refuse the same texts.
+- **Why:** the library refuses rather than rounds, and the atom makes that a diagnostic.
+- **Needs:** the owner's ruling is made: a number whose exact value the host value cannot hold
+  is a verdict, as a value that does not fit its bound host type, and the atoms give that
+  diagnostic in place of `ATOM_FORM_INVALID`. It is not applied yet.
 
 ## TSON: the order and the text of a decimal are the library's
 
@@ -504,18 +491,14 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   exception. `AtomBinder.bindNumber` and `tson-json`'s `JsonAtoms.untyped`
   (`new BigDecimal(literal)`) call the same constructor with no `catch` of their own; their
   callers were not traced. All of this is from the source, which was not run.
-- **Here:** `numberFormToDecimal` throws `RangeError` for an exponent past the safe integers at
-  the three places TSON reads a float form with no atom: `reader/schemaless/tree.ts`
-  (`narrowNumberForm`), `schema/bindings.ts` (`decimalOfNumberForm`), and the value position of
+- **Here:** `numberFormToDecimal` throws `RangeError` for a scale past 32 bits at the three
+  places TSON reads a float form with no atom: `reader/schemaless/tree.ts` (`narrowNumberForm`),
+  `schema/bindings.ts` (`decimalOfNumberForm`), and the value position of
   `json/schema/atoms.ts`. `readTree` and `validate` of the document `1e9007199254740993` were
-  run and both throw it; the other two places were read and not run. None of the three was
-  changed.
+  run and both throw it; the other two places were read and not run.
 - **Why:** the port's rules ask for the diagnostic the Java gives, and it gives none, so there is none
   to match, and choosing one (its code, its category, whether it is a verdict or a limit) is a
-  decision about TSON that the spec does not make. The two ports fault on different texts: the
-  Java from an `int` scale, this one from 2^53.
-- **Needs:** the owner's ruling on what a Class 1 read reports for a number it cannot hold
-  exactly, in both ports. Part 3 §3.1 says "MUST error, never round silently" of JSON; Part 1
-  §4.3 says a number is of arbitrary precision and its mapping to a host type "an implementation
-  concern", and points at §9.1's limits. A limit, declined and not judged, looks like the
-  answer. `STATUS.md` holds it as open.
+  decision about TSON that the spec does not make. Both ports fault from an `int` scale.
+- **Needs:** the owner has ruled: the three readers end in the diagnostic this port gives a
+  value that does not fit its bound host type, a verdict and not a §9.1 limit. It is not applied
+  yet, and `STATUS.md` holds it as open.

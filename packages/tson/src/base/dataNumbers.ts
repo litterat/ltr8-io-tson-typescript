@@ -11,6 +11,7 @@
  * `tryParse` reads §7.6's `number`. `isHexFloat`, `tryParseHexFloat`, `tryParseRational` and
  * `tryParseComplex` read §7.6's *extended* forms, which are no part of `number` and are each
  * reachable only through a built-in vocabulary atom (`float32`/`float64`; `rational`; `complex`).
+ * `parseBinary32` reads a `number` or a hex float to the `float32` atom's value.
  */
 
 import { numberGrammar, type NumberGrammar } from '../number/index.js';

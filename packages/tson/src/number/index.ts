@@ -8,8 +8,9 @@
  * What is exact and what is not: an integer of any length is a `bigint`, a decimal of any length
  * is a {@link Decimal}, a rational is a pair of `bigint`s and a complex number a pair of
  * decimals, each exactly. A `number` is an IEEE 754 binary64, the nearest to the value, and only
- * the functions named `...ToNumber` and a parser's `parseNumber` answer one; `bigintToSafeInteger`
- * and a parser's `parseSafeInteger` answer a `number` that is exact or refuse. A parser's bounds
+ * the functions named `...ToNumber` and a parser's `parseNumber` answer one; a grammar's
+ * `parseBinary32` answers the nearest binary32, held in a `number`; `bigintToSafeInteger` and a
+ * parser's `parseSafeInteger` answer a `number` that is exact or refuse. A parser's bounds
  * and step judge the exact value a text writes, never the binary64 it rounds to.
  *
  * This is the whole surface, an explicit list.

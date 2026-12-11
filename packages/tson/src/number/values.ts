@@ -102,14 +102,23 @@ export function numberFormToBigInt(form: IntegerForm | BasedIntegerForm): bigint
 }
 
 /**
+ * The least and the greatest exponent of a decimal a form or a text is read to: a scale, the
+ * count of fraction digits less the exponent, of -2^31 to 2^31 - 1. Every port of this library
+ * holds a decimal to that scale, so that the ports read, and refuse, the same texts.
+ */
+export const MIN_DECIMAL_EXPONENT = -2147483647n;
+export const MAX_DECIMAL_EXPONENT = 2147483648n;
+
+/**
  * The decimal a float form is, exactly, with the digits it is written with: `1.50` is 150 and
  * -2, `.5` is 5 and -1, `1e5` is 1 and 5, and `6.02e23` is 602 and 21. A decimal has no negative
  * zero, so `-0.0` is 0 and -1.
  *
  * @throws TypeError if `form` is not a float form
- * @throws RangeError if the exponent of the result is not a safe integer, as in `1e9007199254740993`:
- *   the value is not rounded to one that is. Also if its digits are not decimal digits, which no
- *   form the grammar gives is.
+ * @throws RangeError if the scale of the result, the count of its fraction digits less its
+ *   exponent, is outside -2^31 to 2^31 - 1, as in `1e2147483649` and `1e-2147483648`, a zero's
+ *   included: the value is not rounded to one that is. Also if its digits are not decimal
+ *   digits, which no form the grammar gives is.
  */
 export function numberFormToDecimal(form: FloatForm): Decimal {
   const kind: string = form.kind;
@@ -118,7 +127,7 @@ export function numberFormToDecimal(form: FloatForm): Decimal {
   }
   const decimal = floatFormDecimal(form);
   if (decimal === undefined) {
-    throw new RangeError('the exponent of the decimal is not a safe integer');
+    throw new RangeError('the scale of the decimal is outside -2^31 to 2^31 - 1');
   }
   return decimal;
 }
@@ -139,17 +148,17 @@ export function floatFormExact(form: FloatForm): Exact {
   return { unscaled: form.sign === 'MINUS' ? -magnitude : magnitude, exponent };
 }
 
-/** The decimal a float form is, or `undefined` where its exponent is not a safe integer. */
+/**
+ * The decimal a float form is, or `undefined` where its exponent is outside
+ * {@link MIN_DECIMAL_EXPONENT} to {@link MAX_DECIMAL_EXPONENT}.
+ */
 export function floatFormDecimal(form: FloatForm): Decimal | undefined {
   const { unscaled, exponent } = floatFormExact(form);
-  if (exponent < MIN_SAFE || exponent > MAX_SAFE) {
+  if (exponent < MIN_DECIMAL_EXPONENT || exponent > MAX_DECIMAL_EXPONENT) {
     return undefined;
   }
   return Object.freeze({ unscaled, exponent: Number(exponent) });
 }
-
-const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
-const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
 /**
  * The `number` nearest to what a form is, an IEEE 754 binary64, which is exact only where the

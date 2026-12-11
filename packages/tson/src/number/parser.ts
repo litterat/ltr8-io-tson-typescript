@@ -22,7 +22,14 @@ import type { ExponentPart, FloatForm, NumberForm } from './forms.js';
 import { switchesOf, type NumberGrammar } from './grammar.js';
 import { decimalFromNumber } from './narrowing.js';
 import { MATCH, number, numberForm, refusal, type Switches } from './scanner.js';
-import { floatFormExact, numberFormToBigInt, numberFormToNumber, plainDigits } from './values.js';
+import {
+  floatFormExact,
+  MAX_DECIMAL_EXPONENT,
+  MIN_DECIMAL_EXPONENT,
+  numberFormToBigInt,
+  numberFormToNumber,
+  plainDigits,
+} from './values.js';
 
 /**
  * The options of a number parser:
@@ -194,10 +201,6 @@ const INT64_DIGITS = 19;
 
 /** The most zeros an integral decimal's exponent may add to its digits. */
 const MOST_ZEROS = 2147483647;
-
-/** The least and the greatest exponent of a decimal read: a scale of 2^31 - 1 to -2^31. */
-const MIN_EXPONENT = -2147483647n;
-const MAX_EXPONENT = 2147483648n;
 
 /** Past this an exponent is no longer accumulated: it is already past every bound it is held to. */
 const EXPONENT_HELD = 1_000_000_000_000;
@@ -412,7 +415,7 @@ function readDecimal(text: string, by: Reading): Decimal | Refused {
     return refuse('SPECIAL_VALUE', 0);
   }
   const exact = exactValue(form);
-  if (exact.exponent < MIN_EXPONENT || exact.exponent > MAX_EXPONENT) {
+  if (exact.exponent < MIN_DECIMAL_EXPONENT || exact.exponent > MAX_DECIMAL_EXPONENT) {
     return refuse('RANGE', 0);
   }
   const broken = judge(by.constraints, exact);

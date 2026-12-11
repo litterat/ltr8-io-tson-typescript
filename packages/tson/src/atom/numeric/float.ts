@@ -7,19 +7,16 @@
  * {@link createIntegerParser}'s/{@link createDecimalParser}'s accepted-forms sets.
  *
  * **Host representation is a plain `number` at both widths** -- JS has one floating-point type,
- * so `binary32`'s narrower grid is enforced by rounding *through* it (`Math.fround`), not by a
- * distinct host type the way Java's `Float`/`Double` split demands.
+ * so `binary32`'s narrower grid is a `number` the number library's `parseBinary32` answers, not
+ * a distinct host type the way Java's `Float`/`Double` split demands.
  *
- * **Known, accepted host-parser gap (mirrors `CONFORMANCE.md`'s own "accepted, unfixable gap"
- * entries).** The reference implementation parses `binary32` text directly via
- * `Float.parseFloat`, a single correctly-rounded text-to-binary32 conversion. JS has no such
- * primitive -- only a text-to-`double` parser (`Number(text)`, correctly rounded) and a
- * double-to-`float32` rounder (`Math.fround`). Composing them is therefore *two* roundings where
- * Java does one, which can rarely (at a binary32 halfway case that also isn't a binary64 halfway
- * case) land one ULP away from the true single-rounding result -- "double rounding". Writing a
- * from-scratch correctly-rounded decimal/hex-float-to-binary32 converter to close this is judged
- * not worth it at this stage, the same call `CONFORMANCE.md` makes for `!uri`'s RFC-revision gap
- * and `!time`'s leap-second gap.
+ * **A `binary32` is rounded twice.** The reference reads `binary32` text with `Float.parseFloat`,
+ * one rounding from the exact value. ECMAScript has no such conversion, only a text-to-binary64
+ * read and `Math.fround`, so the number library reads to the nearest binary64 and rounds that to
+ * the nearest binary32: at a binary32 halfway case that is not a binary64 one, a text can land
+ * one ULP from the reference's answer (`0x1.000001000000001p0` is 1 here). The library's hub
+ * lists the difference until the library carries its own conversion, which this atom then
+ * reads through unchanged.
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
@@ -37,11 +34,6 @@ import { decimalOf } from './decimalMath.js';
 const FLOAT32_MIN_NORMAL = 2 ** -126;
 const FLOAT64_MIN_NORMAL = 2 ** -1022;
 
-/** Rounds `value` onto `format`'s IEEE 754-2019 grid -- a no-op for `BINARY64`, `number`'s own grid. */
-function roundToFormat(value: number, format: FloatFormat): number {
-  return format === 'BINARY32' ? Math.fround(value) : value;
-}
-
 function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: string): number {
   const form = DATA_NUMBERS.tryParse(text);
   if (form !== undefined) {
@@ -52,15 +44,17 @@ function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: stri
         'an integer, float, hex-float or special-value form',
       );
     }
-    // integer, float or special-value -- read straight to the nearest `number` rather than
-    // through an exact intermediate: there is no representation-equivalence requirement to
-    // preserve here, and an exact decimal has no negative zero, so routing through one would
-    // lose the sign of `-0.0`.
-    return roundToFormat(numberFormToNumber(form), format);
+    // integer, float or special-value -- read straight to the nearest value of the format
+    // rather than through an exact intermediate: there is no representation-equivalence
+    // requirement to preserve here, and an exact decimal has no negative zero, so routing
+    // through one would lose the sign of `-0.0`.
+    return format === 'BINARY32' ? DATA_NUMBERS.parseBinary32(text) : numberFormToNumber(form);
   }
   const hexFloat = DATA_NUMBERS.tryParseHexFloat(text);
   if (hexFloat !== undefined) {
-    return roundToFormat(hexFloatFormToNumber(hexFloat), format);
+    return format === 'BINARY32'
+      ? DATA_NUMBERS.parseBinary32(text)
+      : hexFloatFormToNumber(hexFloat);
   }
   throw new TsonAtomParseError(
     typeRef,
