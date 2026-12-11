@@ -10,12 +10,14 @@ import {
  * The option of a parser that refused a media type, in the order a parser judges them, so that
  * a media type that breaks two is refused for the first:
  *
- * - `PARAMETERS`: the media type has parameters, and `allowParameters` is false.
- * - `TYPE`: the media type's type is not one that `types` lists.
- * - `SUFFIX`: the media type's subtype neither is, nor ends with `+` and, a suffix that
+ * - `ALLOW_PARAMETERS`: the media type has parameters, and `allowParameters` is false.
+ * - `TYPES`: the media type's type is not one that `types` lists.
+ * - `SUFFIXES`: the media type's subtype neither is, nor ends with `+` and, a suffix that
  *   `suffixes` lists.
+ *
+ * Each is named as the option that refuses, in upper case.
  */
-export type MediaTypeConstraint = 'PARAMETERS' | 'TYPE' | 'SUFFIX';
+export type MediaTypeConstraint = 'ALLOW_PARAMETERS' | 'TYPES' | 'SUFFIXES';
 
 /**
  * Why and where a text is not a media type, as data: what `mediaTypeRefusal` answers and a
@@ -138,11 +140,11 @@ export class MediaTypeConstraintError extends RangeError {
 
 function refusalOf(constraint: MediaTypeConstraint, mediaType: MediaType): string {
   switch (constraint) {
-    case 'PARAMETERS':
+    case 'ALLOW_PARAMETERS':
       return 'carries parameters, which are not admitted';
-    case 'TYPE':
+    case 'TYPES':
       return `has the type '${mediaType.type}', which is not admitted`;
-    case 'SUFFIX':
+    case 'SUFFIXES':
       return `has the subtype '${mediaType.subtype}', which neither is nor ends with an admitted suffix`;
   }
 }

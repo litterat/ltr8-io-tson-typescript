@@ -45,27 +45,30 @@ subtype named by RFC 6838's `restricted-name`, with RFC 6839's structured syntax
 | The text refused                         | `text()`                                     | none: the message quotes its first 80 units, escaped          |
 | A media type the options refuse          | `MediaTypeConstraintException`               | `MediaTypeConstraintError extends RangeError`                 |
 | Which option, and the media type it read | `constraint()` → `Constraint`, `mediaType()` | `error.constraint` → `MediaTypeConstraint`, `error.mediaType` |
-| The three constraints                    | `PARAMETERS`, `TYPE`, `SUFFIX`               | the same three, as strings                                    |
+| The three constraints                    | `ALLOW_PARAMETERS`, `TYPES`, `SUFFIXES`      | the same three, as strings                                    |
 | Options no parser can be made with       | `IllegalArgumentException` from `build()`    | `RangeError` from `mediaTypeParser`, the first violation's    |
 | An argument of the wrong type            | `NullPointerException` for `null`            | `TypeError` from `parse`; `undefined`, `false` from the rest  |
 
 ## The hub's stated cases
 
 `packages/tson/test/hub/http.test.ts` runs every case of `ltr8-http`'s `conformance/cases/`:
-2,660 cases in 13 files, read at the hub's commit `f94a1a2`. Every one passes, and none is listed
-as a difference.
+2,665 cases in 13 files, read at the hub's commit `3f2d80f`. Every one passes, none is listed as
+a difference, and no capability is declared.
 
 - A `media-type` case is asked of `parseMediaType`, `tryParseMediaType` and `isValidMediaType`
   where it sets no option, and always of a parser's `parse`, `tryParse` and `isValid`, and of
   `mediaTypeRefusal` and the parser's `refusal` as each raising read is, the parser built by
-  `mediaTypeParser` from the case's options with `mediaTypeOptionViolations` beside it. The value
-  read is held to the case's, `mediaTypeSuffix` giving its `suffix` and `mediaTypeText` its
-  `written`. Beyond what the contract asks: `parser.violation` of the media type read,
+  `mediaTypeParser` from the case's options with `mediaTypeOptionViolations` beside it, and
+  `parser.options` held to the options given. The value read is held to the case's,
+  `mediaTypeSuffix` giving its `suffix` and `mediaTypeText` its `written`; `parser.violation` of
+  the media type read names the case's constraint, or none. Beyond what the contract asks:
   `mediaTypeParameter` for each name, the text written read back and compared by
   `mediaTypesEqual`, and `mediaTypeText` of a value the test makes from the case's `accepted`.
-- A `restricted-name` case is asked of `isMediaTypeName`, and of `types` and `suffixes` holding
-  the name, for the verdict. Its reason and its index are asked of `NAME/x` read as a media
-  type, as the hub's README allows a port whose judge of a name answers a boolean.
+- A `restricted-name` case answers whether, and is asked of `isMediaTypeName`, and of `types`
+  and `suffixes` holding the name. As the hub's README says a name that is not one is refused as
+  a media type's type would be, `NAME/x` is asked too, where the name holds no `/` and is not
+  `*`: read where the name is one, and refused for `TYPE_LENGTH` or `TYPE_CHARACTER` where it is
+  not.
 
 Two answers of the library changed to pass them, each with its entry below: a length counts code
 points, and a refusal for `NO_SLASH` carries no index. Six cases differed before the first
@@ -79,8 +82,6 @@ fails the case where it could be read as no index.
 - **Nothing was run on a second Unicode version.** Every gate ran on one host. The library asks
   the host for no character property (its grammar is ASCII), so no test of it can differ by
   host; this is reasoned, not run.
-- **No raising read of a name alone.** The hub's `restricted-name` format states a reason and an
-  index, and the library, as the Java's, answers a name with a boolean (its entry below).
 - **Not ported**, each for the reason its entry gives: the `(text, from, to)` ranges,
   `MediaTypeValue`, the caller's `MediaTypeRefusal` callback, `MediaTypeReader`, `MediaTypeParser.reader`,
   `MediaType.of`, the static `MediaTypeSyntaxException.detail(...)`, `text()`, `hashCode`,
@@ -183,59 +184,39 @@ fails the case where it could be read as no index.
   README gives as RFC 6838's and its own; an empty suffix is neither RFC's, and would sit more
   truly in a `choice-…` family.
 
-## A quoted value holding a character beyond ASCII is refused, and RFC 9110 admits it (the cases state the Java's choice against the RFC)
+## A quoted value holding a character beyond ASCII is refused, and RFC 9110 admits it (ruled: the refusal stands)
 
 - **Java:** `QUOTED_CHARACTER`: `MediaType.isQdtext` is "RFC 9110 §5.6.4's `qdtext`, without
   `obs-text`: nothing beyond US-ASCII", and a `\` may escape only a tab, a space or a visible
   ASCII character.
 - **Here:** the same, with the same reason and index, held by the 44 cases of `choice-obs-text`
-  (33 `QUOTED_CHARACTER`, 11 `QUOTED_PAIR`).
-- **Why:** the family is named for what it is, "the library's choice, against RFC 9110 section
-  5.6.4's `obs-text`", and a `choice-…` family is followed. It is the Java's choice written as
-  the hub's, and the RFC says otherwise:
+  (33 `QUOTED_CHARACTER`, 11 `QUOTED_PAIR`). `parseMediaType`'s TSDoc says so: a quoted value is
+  refused for a character beyond US-ASCII, though RFC 9110 admits `obs-text` there.
+- **Why:** the RFC says otherwise:
   `qdtext = HTAB / SP / %x21 / %x23-5B / %x5D-7E / obs-text`,
-  `quoted-pair = "\" ( HTAB / SP / VCHAR / obs-text )` and `obs-text = %x80-FF`. §5.5 says
-  "Historically, HTTP allowed field content with text in the ISO-8859-1 charset" and has a
-  recipient "treat other allowed octets in field content (i.e., obs-text) as opaque data",
-  which is to carry them and not to refuse the field.
+  `quoted-pair = "\" ( HTAB / SP / VCHAR / obs-text )` and `obs-text = %x80-FF`. `obs-text` is
+  octets, and a field's value reaches a JavaScript caller as one character an octet (the Fetch
+  standard's `Headers.get` answers a `ByteString`), or decoded as UTF-8. The library cannot tell
+  the two callers apart; for the second the refusal is right, and the owner ruled that it is
+  taken for both. The hub's README states the choice, and records the narrow reading (U+0080 to
+  U+00FF admitted in a quoted value and after a `\`, everything above refused) as an option not
+  built, which would move sixteen of the 44 cases.
+- **Needs:** none: ruled.
 
-  What this file said before, that admitting `obs-text` over text means admitting every
-  character, is not so on this host. `obs-text` is octets, and a field's value reaches a
-  JavaScript caller as one character an octet: the Fetch standard's `Headers.get` answers a
-  `ByteString`, each character U+0000 to U+00FF. So the RFC's reading over a string is exact
-  and narrow: U+0080 to U+00FF admitted in a quoted value and after a `\`, everything above
-  refused. Sixteen of the 44 cases hold nothing above U+00FF and would be accepted by it; the
-  other 28 are refused either way. A caller that decoded the field as UTF-8 holds another
-  string, and for it the refusal is the safe answer. The library cannot tell the two callers
-  apart, which is the argument for an option and against one answer for both.
-
-- **Needs:** the owner's ruling on whether the departure stands for the first version. If it
-  does, each port's README says that a field value holding `obs-text`, which RFC 9110 admits,
-  is refused. If it does not, the narrow reading above, as the default or as an option of the
-  parser (unset: refused, as now), with sixteen cases moving. Nothing here was run against a
-  server that sends `obs-text`.
-
-## A parameter's name is RFC 9110's `token`, where RFC 6838 says `restricted-name` (settled by the cases, which do not name it a choice)
+## A parameter's name is RFC 9110's `token`, where RFC 6838 says `restricted-name` (ruled)
 
 - **Java:** a parameter name is a run of `tchar` (`MediaType.tokenEnd`), of any length; only the
   type and the subtype are judged as `restricted-name`.
 - **Here:** the same, held by the cases: 22 of `parameters` and one of `choice-canonical-text`
   accept a parameter whose name is no `restricted-name` (`parameters.name-first.34`,
   `text/plain;!a=b`; `.38`, `text/plain;%a=b`), and none refuses a name for its length.
-- **Why:** the hub's README reads a parameter as `token "=" ( token / quoted-string )` and says
-  nothing of RFC 6838 §4.3: "Parameter names have the syntax as media type names and values:
-  `parameter-name = restricted-name`". Two sentences on, the same section is what the README
-  cites for refusing a repeated name. So of RFC 6838 the hub takes §4.2's grammar for the type
-  and the subtype, against RFC 9110's `token`; §4.3's rule against a repeated name, on which RFC
-  9110 is silent; and not §4.3's grammar for the name. Each is defensible alone: RFC 9110 is the
-  grammar of the field, and a registered parameter is always within it. Together they are three
-  choices between two RFCs, made the Java's way, and the families that hold them (`names`,
-  `parameters`) are not named `choice-…`, where the contract says a family resting on a choice
-  is. A second implementer reading RFC 6838 first writes `restricted-name` for the name and
-  fails 23 cases whose row says the answers are the RFCs'.
-- **Needs:** a ruling on which RFC names a parameter, and either way a sentence in the README's
-  `media-type` section beside the one it has for the type and the subtype. If RFC 6838's: a new
-  reason or a wider `PARAMETER_NAME`, and 23 cases moving.
+- **Why:** RFC 6838 §4.3 says "Parameter names have the syntax as media type names and values:
+  `parameter-name = restricted-name`", which has no place for the `*` of the names RFC 2231 and
+  RFC 8187 make (`title*`, `name*0`). RFC 9110 is the grammar of the field, and a registered
+  parameter is always within it. The owner ruled for `token`, and the hub's README now states it
+  in its `media-type` section and lists the cases resting on it under its choices, beside the
+  choice of `restricted-name` for the type and the subtype and of refusing a repeated name.
+- **Needs:** none: ruled.
 
 ## The type and the subtype are narrower than RFC 9110's `token` (settled by the cases)
 
@@ -301,29 +282,21 @@ fails the case where it could be read as no index.
   absent to a read, present to `in`, to `Object.keys` and to a spread. It was so here until
   `declare`: the test for it failed first.
 
-## The hub's `restricted-name` states a reason and an index that no port raises
+## The hub's `restricted-name` answers whether (ruled)
 
 - **Java:** `MediaType.isRestrictedName(name)` answers a boolean.
-- **Here:** `isMediaTypeName(name)`, the same. The hub's test holds it to the verdict, and asks
-  the reason and the index of `NAME/x` read as a media type, as the README says a port may.
-- **Why:** the format's cases state `LENGTH` or `CHARACTER` and an index, and the contract was
-  given a sentence for a port with "no raising read, only a boolean or an optional", which is
-  both ports. What is then checked is the `media-type` format again under another id. Four
-  cases cannot be asked that way, the name holding a `/` or being `*`
-  (`restricted-names.first.48`, `.later.48`, `.module.9`, `.module.10`), so their reason and
-  index are checked by no port. And `LENGTH` names no index where `TYPE_LENGTH`, the same
-  judgement of the same name, is at 0.
-- **Needs:** a ruling: the format answers whether and its cases state no reason, or each port
-  gives a name a raising read and the cases are held whole. And with it, whether
-  `isMediaTypeName` of what is no string answers `false`, as the family's `isValid<X>` does of
-  a format: it throws a `TypeError` here, as the Java's throws for `null`.
+- **Here:** `isMediaTypeName(name)`, the same, and `false` for what is no string: it throws
+  nothing, as the family's `isValid<X>` does not.
+- **Why:** the owner ruled that the format answers whether: its cases state `accepted` `true` or
+  `false` and no reason. Why a name is not one is the media type's question, and the hub's
+  README says a name that is not one is refused as a type would be, for `TYPE_LENGTH` or
+  `TYPE_CHARACTER`, which the test holds of `NAME/x`.
+- **Needs:** none: ruled. `isMediaTypeName` of what is no string was a `TypeError` before.
 
 ## What the hub's cases and README do not state
 
 - **Java:** each of these is answered by its code and by no case.
 - **Here:** answered as the Java answers, from reading it.
-  - **An option's empty list.** `types: []` and `suffixes: []` admit every media type, as an
-    option unset. The README says "an array of names" and no case holds an empty one.
   - **An unclosed quoted value holding a character it may not.** `a/b;c="é` is
     `QUOTED_CHARACTER` at the character, the first fault met from the left, and not
     `UNCLOSED_QUOTE` at the `"` before it. The README's order goes no finer than "each
@@ -334,8 +307,6 @@ fails the case where it could be read as no index.
     where the type does; six cases refused for a second `/` in the subtype settle it.
   - **A value to write.** No case holds `value`, and the README gives no shape a port makes its
     media type from. The test makes one from each accepted case's `accepted` and writes it.
-  - **A constraint's name.** A case names the option (`allow_parameters`, `types`, `suffixes`)
-    where both ports' refusals say `PARAMETERS`, `TYPE`, `SUFFIX`; the test maps them.
   - **The value read rests on the canonical choice too.** `accepted` holds the type, the
     subtype and the names in lower case, and `charset`'s value folded. The README says every
     `written` rests on the library's choice of spelling; so does the `accepted` of every case
@@ -379,13 +350,17 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
   first entry it refuses, with a message and no code: every entry of `types` in order, then each
   entry of `suffixes`, a `+` judged before the name.
 - **Here:** `mediaTypeOptionViolations(options)` returns every violation in that order, each
-  frozen `{ option: 'types' | 'suffixes', index, name, reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS',
-message }`, and `mediaTypeParser` throws `RangeError(first.message)`. The message is the
-  Java's sentence with the entry quoted in `"` and escaped as an error's text is.
+  frozen: `{ option: 'types' | 'suffixes', reason: 'EMPTY', message }` for a list that is empty,
+  and `{ option, index, name, reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS', message }` for an
+  entry; `mediaTypeParser` throws `RangeError(first.message)`. The message is the Java's sentence
+  with the entry quoted in `"` and escaped as an error's text is.
 - **Why:** the port's rules ask for the violations as plain data in the order the Java's `validate`
-  reports them, and the Java has none to take the shape and the codes from. The two reason names
-  are this port's.
-- **Needs:** the shape and the two codes confirmed, or the Java given a `validate` to copy.
+  reports them, and the Java has none to take the shape and the codes from. The three reason
+  names are this port's. An empty list is refused by the owner's ruling for the seven: a list is
+  the set it holds, and an empty admitting list admits nothing, so no parser is made with it
+  (`options.refused-empty.*`). `parser.options` holds a list as it was given and leaves out a
+  list not given, an unset option being no list at all.
+- **Needs:** the shape and the three codes confirmed, or the Java given a `validate` to copy.
 
 ## A refusal without an exception, and what the library does not port
 
@@ -443,50 +418,24 @@ message }`, and `mediaTypeParser` throws `RangeError(first.message)`. The messag
   RFCs cannot be a wrapper over the other.
 - **Needs:** none: recorded so that nobody replaces the scanner with the host's.
 
-## TSON: a facet whose list is empty admits no media type, and the library reads an empty list as no restriction
+## TSON: a facet the coherence check refuses is an internal error when it reaches a reader (a behaviour change)
 
-- **Java:** `MediaTypeParser.Builder.types()` and `suffixes()` empty mean no restriction. The
-  Java TSON's `tson-atom` `MediaTypeParser` refuses to be constructed with an empty facet list
-  (`IllegalStateException`), the schema's coherence check having refused it before.
-- **Here:** the library reads an empty list as the Java's does. TSON's atom keeps its answer by
-  a step of its own (`readerOf` in `packages/tson/src/atom/network/mediaType.ts`): a facet list
-  that is present and holds no usable entry closes the reader, which then refuses every media
-  type with the validation error of that facet, judged in the facets' order (parameters, then
-  types, then suffixes). Before and after are the same: `parseMediaType('text/html', { types: []
-})` is a `TsonAtomValidationError`, `'text/html' has the type 'text', which is not one of []`.
-- **Why:** `createMediaTypeParser` and `parseMediaType` are exported and may not start to throw
-  for facets they took before, and passing an empty list on would turn "admits nothing" into
-  "admits everything". The compiler's `mediaTypeCoherence` refuses an empty list at schema load,
-  so only a direct caller reaches this.
-- **Needs:** none for the library. For TSON: whether the atom should throw as the Java's does
-  once every caller is behind the coherence check.
-
-## TSON: a suffix entry that is no RFC 6838 name no longer admits anything (a behaviour change)
-
-- **Java:** `Builder.build()` refuses a suffix holding `+` and a type or suffix that is not a
-  `restricted-name`; the Java TSON refuses such a schema at load (`MediaTypeType`'s coherence
-  check) and its atom parser throws `IllegalStateException` for one.
-- **Here:** the library refuses to build such a parser, so the atom leaves the entry out before
-  building, and a list left with no entry is closed as an empty one is. The error's list is
-  still quoted as the schema wrote it. For `types` nothing changes: a media type's type could
-  never equal an entry that is no name. For `suffixes` three kinds of entry used to match and no
-  longer do, the old rule being "the subtype is the entry, or ends with `+` and the entry",
-  compared as text:
-  - a suffix holding `+`: `{ suffixes: ['ld+json'] }` admitted `application/ld+json` and
-    `application/x+ld+json` before; both are now `'application/ld+json' has the subtype
-'ld+json', which is none of [ld+json] and has none of them as its suffix`;
-  - the empty suffix: `{ suffixes: [''] }` admitted `application/a+` before, refused now;
-  - a suffix that begins with a character a name may not begin with: `{ suffixes: ['.json',
-'xml'] }` admitted `application/a+.json` before, refused now.
-- **Why:** this is the one change to which values TSON admits. It moves toward the Java, where
-  no such facet admits anything because no such schema loads. The first kind is reachable only
-  by a direct caller, the compiler refusing it already; the other two are reachable from a
-  schema, because this port's coherence check does not yet ask whether an entry is a name (the
-  next entry). Keeping the old answers would take a second copy of the suffix rule in the atom
-  for entries the Java calls incoherent. Measured over 9310 (facets, text) cases against the
-  code before: 20 results differ in this class and none in any other but the next entry's.
-- **Needs:** the change accepted, or the old matching kept in the atom until the coherence
-  check lands.
+- **Java:** the Java TSON's `tson-atom` `MediaTypeParser` throws `IllegalStateException` where
+  the library refuses the facets as options (a list empty, or holding a name that is none), the
+  schema's coherence check having refused them before.
+- **Here:** the same, as the owner ruled: `readerOf` in
+  `packages/tson/src/atom/network/mediaType.ts` hands the facets to the library as they stand,
+  and a `RangeError` from `mediaTypeParser` is a `TsonInternalError`, as the byte-string and
+  temporal atoms answer a facet that reached a reader without its coherence check. Before, an
+  empty list closed the reader, `parseMediaType('text/html', { types: [] })` being a
+  `TsonAtomValidationError`, and an entry that is no name was left out of the list. Now both
+  are `TsonInternalError`, from `parseMediaType` and `createMediaTypeParser` alike.
+- **Why:** the compiler's `mediaTypeCoherence` refuses an empty list, a name that is none and a
+  suffix holding `+` at schema load (`compiler/atomChecks.ts`), so only a caller of the atom
+  module that skips the schema reaches a reader with one, and that is a defect of the caller
+  and no fault of a document. The library now refuses an empty list itself, so passing it on
+  can no longer turn "admits nothing" into "admits everything".
+- **Needs:** none: ruled.
 
 ## TSON: a facet entry that is no RFC 6838 name is refused when the schema loads
 

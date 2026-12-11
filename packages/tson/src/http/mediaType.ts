@@ -416,13 +416,13 @@ export function mediaTypesEqual(a: MediaType, b: MediaType): boolean {
  * Whether `name` may be a type, a subtype or a structured syntax suffix: RFC 6838's
  * `restricted-name`, which is 1 to 127 characters, the first an ASCII letter or digit and each
  * other a letter, a digit or one of `! # $ & - ^ _ . +`. Its case does not enter into it. A
- * name is judged as the type of a media type is: by its length, then by its characters.
- *
- * @throws TypeError if `name` is not a string
+ * name is judged as the type of a media type is: by its length, then by its characters. It
+ * throws nothing: what is not a string is not a name.
  */
 export function isMediaTypeName(name: string): boolean {
-  if (typeof name !== 'string') {
-    throw new TypeError('name must be a string');
-  }
-  return isNameLength(name, 0, name.length) && nameCharacterRefused(name, 0, name.length) < 0;
+  return (
+    typeof name === 'string' &&
+    isNameLength(name, 0, name.length) &&
+    nameCharacterRefused(name, 0, name.length) < 0
+  );
 }

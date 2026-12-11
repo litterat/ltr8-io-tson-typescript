@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../src/core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../src/core/errors.js';
 import {
   createMediaTypeParser,
   parseMediaType,
@@ -322,85 +326,38 @@ describe('media_type: a character refused is quoted as it is written', () => {
   });
 });
 
-describe('media_type: a facet whose list holds no name a media type can match', () => {
-  it('admits no media type by an empty list, where the library admits every one', () => {
-    expect(refused('text/html', { types: [] })).toEqual([
-      'TsonAtomValidationError',
-      "'text/html' has the type 'text', which is not one of []",
-      'a media type of type ',
-    ]);
-    expect(refused('application/json', { suffixes: [] })).toEqual([
-      'TsonAtomValidationError',
-      "'application/json' has the subtype 'json', which is none of [] and has none of them as its suffix",
-      'a media type with the suffix ',
-    ]);
-  });
-
-  it('judges it in the order of the facets: parameters, then types, then suffixes', () => {
-    const closed = { types: [], suffixes: [] };
-    expect(refused('text/html;a=b', closed)[2]).toBe('a media type without parameters');
-    expect(refused('text/html', closed)[2]).toBe('a media type of type ');
-    expect(refused('text/html', { types: [], suffixes: ['json'] })[2]).toBe(
-      'a media type of type ',
-    );
-    expect(refused('text/html', { types: ['image'], suffixes: [] })[2]).toBe(
-      'a media type of type image',
-    );
-    expect(refused('text/html', { types: ['text'], suffixes: [] })[2]).toBe(
-      'a media type with the suffix ',
-    );
-    expect(refused('text/html;a=b', { types: ['text'], suffixes: [] })[2]).toBe(
-      'a media type without parameters',
-    );
-    // A text that is no media type is that, whatever the facets.
-    expect(refused('texthtml', closed)[0]).toBe('TsonAtomParseError');
-  });
-
-  it('leaves out an entry that is no RFC 6838 name, and quotes the list as it was written', () => {
-    const some = { types: ['te xt', 'Image'] };
-    expect(parseMediaType('image/png', some).text).toBe('image/png');
-    expect(refused('text/html', some)).toEqual([
-      'TsonAtomValidationError',
-      "'text/html' has the type 'text', which is not one of [te xt, Image]",
-      'a media type of type te xt, Image',
-    ]);
-    expect(refused('text/html', { types: ['*'] })).toEqual([
-      'TsonAtomValidationError',
-      "'text/html' has the type 'text', which is not one of [*]",
-      'a media type of type *',
-    ]);
-    expect(parseMediaType('application/xml', { suffixes: ['-json', 'xml'] }).text).toBe(
-      'application/xml',
-    );
-    expect(refused('application/json', { suffixes: ['-json'] })).toEqual([
-      'TsonAtomValidationError',
-      "'application/json' has the subtype 'json', which is none of [-json] and has none of them as its suffix",
-      'a media type with the suffix -json',
-    ]);
-  });
-
-  it('leaves out a suffix that holds a plus, which is no suffix', () => {
-    expect(refused('application/ld+json', { suffixes: ['ld+json'] })).toEqual([
-      'TsonAtomValidationError',
-      "'application/ld+json' has the subtype 'ld+json', which is none of [ld+json] and has none of them as its suffix",
-      'a media type with the suffix ld+json',
-    ]);
-    expect(parseMediaType('application/ld+json', { suffixes: ['ld+json', 'json'] }).text).toBe(
-      'application/ld+json',
-    );
-  });
-
-  it('builds a reader of any facets without throwing', () => {
+describe('media_type: a facet the coherence check refuses', () => {
+  it('is an invariant broken when it reaches a reader, and no schema fault', () => {
     for (const facets of [
       { types: [] },
       { suffixes: [] },
-      { types: ['*'] },
+      { types: [], suffixes: [] },
+      { types: ['text', '*'] },
+      { types: ['te xt'] },
       { suffixes: ['-json'] },
       { suffixes: ['json;'] },
       { suffixes: ['ld+json'] },
     ]) {
-      expect(() => createMediaTypeParser('media_type', facets)).not.toThrow();
+      expect(() => createMediaTypeParser('media_type', facets)).toThrow(TsonInternalError);
+      expect(() => parseMediaType('text/html', facets)).toThrow(TsonInternalError);
     }
+  });
+
+  it('judges the facets in their order: parameters, then types, then suffixes', () => {
+    const both = { types: ['image'], suffixes: ['json'] };
+    expect(refused('text/html;a=b', both)[2]).toBe('a media type without parameters');
+    expect(refused('text/html', both)[2]).toBe('a media type of type image');
+    expect(refused('image/png', both)[2]).toBe('a media type with the suffix json');
+    // A text that is no media type is that, whatever the facets.
+    expect(refused('texthtml', both)[0]).toBe('TsonAtomParseError');
+  });
+
+  it('quotes a list as it was written', () => {
+    expect(refused('text/html', { types: ['Image', 'audio'] })).toEqual([
+      'TsonAtomValidationError',
+      "'text/html' has the type 'text', which is not one of [Image, audio]",
+      'a media type of type Image, audio',
+    ]);
   });
 });
 
