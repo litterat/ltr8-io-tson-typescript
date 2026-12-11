@@ -42,39 +42,20 @@ host's limit. The entries that argue against a case are the ones to read first:
 ## What the cases' contract leaves to a second reader
 
 This reader was written from the contract (`ltr8-io-standards`' `docs/case-format.md` and each
-hub's `conformance/cases/README.md`) by someone who did not write the cases. Each of these was
-decided by reading the Java's `HubVectorsTest`, which the contract should make unnecessary. Each
-file states its own instances.
+hub's `conformance/cases/README.md`) by someone who did not write the cases. Version 2 of the
+case format states what version 1 left to reading the Java's `HubVectorsTest`: a constraint is
+named in the port's own casing, the questions a port answers are listed (the judgement of a value
+by the options and the refusal answered without raising among them), an empty admitting list
+makes no parser, a text holding a lone surrogate has no octets, a read of a range counts its end
+from the larger text's start, and a writer's refusal is a verdict alone. What it still leaves:
 
-- **A port's names for a constraint and an option are stated nowhere.** A case names a
-  constraint by the option's name (`variants`, `allow_parameters`, `allow_idn`) or by a rule
-  (`zero_host_bits`); the ports' refusals say `VARIANT`, `PARAMETERS`, `IDN`, `HOST_BITS`. Every
-  hub's `docs/surface.md`, where the contract says the mapping is, is an empty table.
-- **Which function answers each entry point is not said**, and `parser.violation`, the judge of
-  a value by its options, is no entry point of the contract, though both readers ask it.
-- **A port with no octet read has no rule** for a case that states `octets`, but in
-  `datetime`'s contract, where `octets` is a capability a port declares it lacks and its reader
-  then skips. `uuid`, `datetime` and `jsonpointer` read octets here; an input holding a lone
-  surrogate has no octets at all, and JavaScript's `TextEncoder` writes U+FFFD for it silently,
-  so a reader has to know to skip that read.
-- **A read of a range of a larger text is an entry point**, and a port without one (this one,
-  but `number`'s `scan`) is told nothing. Where a range is read, only a refusal's index is said
-  to count from the larger text's start.
-- **An option's empty list has no case** in any hub (`versions: []`, `types: []`,
-  `within: []`). Both ports read it as no restriction, by coincidence of two sources.
-- **A `value` case assumes a host value wider than the form.** `datetime`'s contract answers it
-  with capabilities: a port whose value cannot hold what a writer refuses declares that it lacks
-  the reason, and its reader skips the cases the reason marks. The other six hubs' contracts do
-  not yet.
-- **An allowed difference is to be in a hub's `docs/differences.md`.** `datetime`'s lists the
-  Java's value at UTC for an offset beyond ±18:00; the constraint names are in `uuid`'s alone,
-  listing one port.
-- **No case tells the index's units apart in `http`**: none has an index after a character
-  beyond ASCII, so a port that never converts from UTF-16 units passes.
-- **Entry points no case reaches** exist in every library, and each file lists its own: a
-  pointer's parent and child, an EUI's writer, a hex float's value, a network's algebra.
-- **A family named `module-tables` is the Java module's own test tables**, in hubs whose rule is
-  that no port is the reference. Its answers agreed everywhere; the lean is in the source.
+- **A hub's `docs/surface.md` leaves some of this port's cells empty**: the refusal answered
+  without raising in `uuid`, `http` and `jsonpointer`, and the binary32 read in `number`. The
+  reader asks them all, under the names this port gives them.
+- **Which value a rounding read's options judge is said two ways** in `number`: the contract
+  judges "the value read", the hub's README "the exact value the text writes". No binary64 gives
+  `0.1` and `0.10000000000000001` the answers their cases state, so the judge asks `violation` of
+  the text's exact value (`number.md`).
 - **The hubs' own documents are behind their cases**: several root `README.md` and `CLAUDE.md`
   files say the suite is not written.
 

@@ -232,7 +232,7 @@ fails the case where it could be read as no index.
 - **Needs:** none. A caller that must pass on whatever a peer sent does not put it through this
   library.
 
-## An index counts UTF-16 units, and the cases state code points (settled; no case tells the units apart)
+## An index counts UTF-16 units, and the cases state code points (settled)
 
 - **Java:** `MediaTypeSyntaxException.index()` is an index of `char`s, and its test of the hub's
   cases converts it.
@@ -246,8 +246,8 @@ fails the case where it could be read as no index.
   judged before the type's characters, so `é/*` is at 2 in units and code points and 3 in
   octets, and a type holding a character of two units is one further on in units than in code
   points (U+1F600 then `/*` is 3 here, 2 in code points, 5 in octets).
-- **Needs:** a case for it. None of the 2,660 has an index that follows a character beyond
-  ASCII (counted: 0), so a port that compares its own unit unconverted passes the whole suite.
+- **Needs:** none. `media-ranges.range.23` and `.24` state `é/*` and U+1F600 then `/*` at 2,
+  so a port that compared its own unit unconverted would fail the second.
   `media-ranges` wants a type beyond ASCII and one beyond the Basic Multilingual Plane before
   `/*`. Here `test/http/syntax-reason.test.ts` holds the UTF-16 answers.
 
