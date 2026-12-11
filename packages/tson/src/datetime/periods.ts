@@ -18,7 +18,6 @@ import {
   resolvedBounds,
   type Kind,
   type OptionViolation,
-  type Refusal,
 } from './options.js';
 import { scanPeriod } from './spanGrammar.js';
 import { requirePeriodText, writePeriod } from './text.js';
@@ -157,21 +156,23 @@ export function periodText(period: Period): string {
   return writePeriod(period);
 }
 
-function refusals(options: PeriodOptions): Refusal<PeriodConstraint>[] {
+function violationsOf(options: PeriodOptions): OptionViolation<keyof PeriodOptions>[] {
   requireOptions(options);
   const step = options.multipleOf;
   const stepFault = step === undefined ? undefined : periodFault(step, 'multipleOf');
-  const out: Refusal<PeriodConstraint>[] = [...boundsOutOfRange(options, PERIOD)];
+  const out: OptionViolation<keyof PeriodOptions>[] = [...boundsOutOfRange(options, PERIOD)];
   if (stepFault !== undefined) {
     out.push({
-      violation: { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      rule: 'OUT_OF_RANGE',
+      option: 'multipleOf',
       message: stepFault,
     });
   }
   out.push(...boundConflicts(options, PERIOD));
   if (step !== undefined && stepFault === undefined && step.months <= 0) {
     out.push({
-      violation: { option: 'MULTIPLE_OF', violation: 'OUT_OF_RANGE' },
+      rule: 'OUT_OF_RANGE',
+      option: 'multipleOf',
       message: `multipleOf ${writePeriod(step)} is not more than zero months, and a step is`,
     });
   }
@@ -180,18 +181,20 @@ function refusals(options: PeriodOptions): Refusal<PeriodConstraint>[] {
 
 /**
  * Every option of `options` that no period parser can be built with, none where one can: first
- * each period whose months are out of their range, in the order `MIN`, `EXCLUSIVE_MIN`, `MAX`,
- * `EXCLUSIVE_MAX`, `MULTIPLE_OF`; then the bounds that conflict, both forms of the lower side,
- * both of the upper, then a range left empty; then `MULTIPLE_OF` not more than zero. An option
+ * each period whose months are out of their range, in the order `min`, `exclusiveMin`, `max`,
+ * `exclusiveMax`, `multipleOf`; then the bounds that conflict, both forms of the lower side,
+ * both of the upper, then a range left empty; then `multipleOf` not more than zero. An option
  * is listed once.
+ *
+ * Each violation is frozen.
  *
  * @throws TypeError if `options` is not an object, or a bound or `multipleOf` is not a period by
  *   its types
  */
 export function periodOptionViolations(
   options: PeriodOptions,
-): readonly OptionViolation<PeriodConstraint>[] {
-  return refusals(options).map((refused) => refused.violation);
+): readonly OptionViolation<keyof PeriodOptions>[] {
+  return violationsOf(options).map((violation) => Object.freeze(violation));
 }
 
 /**
@@ -203,7 +206,7 @@ export function periodOptionViolations(
  *   its types
  */
 export function periodParser(options: PeriodOptions = {}): PeriodParser {
-  requireNone(refusals(options));
+  requireNone(violationsOf(options));
   const bounds = resolvedBounds(options, PERIOD);
   const multipleOf = options.multipleOf === undefined ? undefined : PERIOD.copy(options.multipleOf);
   const resolved: PeriodOptions = Object.freeze({

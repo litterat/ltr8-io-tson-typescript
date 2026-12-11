@@ -446,8 +446,11 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 - **Here:** `ipv4AddressOptionViolations`, `ipv6AddressOptionViolations`,
   `ipv4NetworkOptionViolations`, `ipv6NetworkOptionViolations`, `uriOptionViolations` and
   `iriOptionViolations` return every violation, in the order the Java checks them, and the
-  factory throws a `RangeError` with the first. A reference's one violation is an empty
-  `schemes`. The host-name and mailbox parsers have no option that can be wrong in value, only
+  factory throws a `RangeError` with the first. Each is the seven libraries' one shape,
+  `OptionViolation<Option>`: `EMPTY` for an empty `within` or `schemes`; `OUT_OF_RANGE` for a
+  `minPrefix` or `maxPrefix` outside the family's prefix lengths, and for a `within` or
+  `excluding` entry of the other family, with its `index`; `CONFLICT` for `minPrefix` above
+  `maxPrefix`, with `other`. A reference's one violation is an empty `schemes`. The host-name and mailbox parsers have no option that can be wrong in value, only
   in type (`TypeError`).
 - **Why:** the port's idiom for a configured parser. The hub test asks a reference case that
   refuses its options of `uriOptionViolations` or `iriOptionViolations` and of the factory.

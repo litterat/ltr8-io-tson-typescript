@@ -47,36 +47,35 @@ export interface ResolvedMediaTypeParserOptions {
 }
 
 /**
- * What no parser can be made with in `types` or `suffixes`: the list empty, or one entry of it.
+ * What is wrong with options no parser can be made with, as
+ * {@link mediaTypeOptionViolations} reports it:
+ *
+ * - `EMPTY`: `types` or `suffixes` is an empty list, which admits no media type.
+ * - `OUT_OF_RANGE`: the entry of the list at {@link MediaTypeOptionViolation.index} is not one
+ *   the option can hold: a name {@link isMediaTypeName} refuses, or a suffix holding `+`, a
+ *   suffix being the text after a subtype's last `+`. A suffix that is both is told of the `+`.
  */
-export type MediaTypeOptionViolation =
-  | {
-      /** The option whose list is empty. */
-      readonly option: 'types' | 'suffixes';
-      /** The list admits no media type. */
-      readonly reason: 'EMPTY';
-      /** A sentence for reading, which may change. */
-      readonly message: string;
-    }
-  | {
-      /** The option whose list holds the entry. */
-      readonly option: 'types' | 'suffixes';
-      /** The index of the entry in that list. */
-      readonly index: number;
-      /** The entry, as given. */
-      readonly name: string;
-      /**
-       * What is wrong with it: `SUFFIX_HOLDS_PLUS`, a suffix being the text after a subtype's
-       * last `+`; or `NOT_A_NAME`, where {@link isMediaTypeName} refuses it. A suffix that is
-       * both is the first.
-       */
-      readonly reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS';
-      /**
-       * A sentence for reading, which may change, and which quotes the entry as a refusal's
-       * message quotes a text.
-       */
-      readonly message: string;
-    };
+export type MediaTypeOptionRule = 'EMPTY' | 'OUT_OF_RANGE';
+
+/** An option of a parser that a violation names, as the options object spells it. */
+export type MediaTypeOption = 'types' | 'suffixes';
+
+/** One reason options make no parser, as frozen plain data. */
+export interface MediaTypeOptionViolation {
+  /** What is wrong. */
+  readonly rule: MediaTypeOptionRule;
+  /** The option at fault. */
+  readonly option: MediaTypeOption;
+  /** For `CONFLICT`, the option it admits no value with: never present, no two conflicting. */
+  readonly other?: MediaTypeOption;
+  /** For `OUT_OF_RANGE`: the index in the list of the entry at fault. Absent otherwise. */
+  readonly index?: number;
+  /**
+   * The violation in words, for reading: it may change. An entry is quoted as a refusal's
+   * message quotes a text.
+   */
+  readonly message: string;
+}
 
 /**
  * A parser of media types made by {@link mediaTypeParser}: it reads the grammar as
@@ -288,10 +287,9 @@ function violationsOf(
     if (name.includes('+')) {
       found.push(
         Object.freeze({
+          rule: 'OUT_OF_RANGE',
           option: 'suffixes',
           index,
-          name,
-          reason: 'SUFFIX_HOLDS_PLUS',
           message: `suffixes holds "${quote(name)}", and a suffix is the text after a subtype's last '+'`,
         }),
       );
@@ -302,24 +300,19 @@ function violationsOf(
   return Object.freeze(found);
 }
 
-function empty(option: 'types' | 'suffixes'): MediaTypeOptionViolation {
+function empty(option: MediaTypeOption): MediaTypeOptionViolation {
   return Object.freeze({
+    rule: 'EMPTY',
     option,
-    reason: 'EMPTY',
     message: `${option} is empty, and admits no media type`,
   });
 }
 
-function notAName(
-  option: 'types' | 'suffixes',
-  index: number,
-  name: string,
-): MediaTypeOptionViolation {
+function notAName(option: MediaTypeOption, index: number, name: string): MediaTypeOptionViolation {
   return Object.freeze({
+    rule: 'OUT_OF_RANGE',
     option,
     index,
-    name,
-    reason: 'NOT_A_NAME',
     message: `${option} holds "${quote(name)}", which is not an RFC 6838 name`,
   });
 }

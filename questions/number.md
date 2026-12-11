@@ -48,8 +48,8 @@ in the Java and an absent property here.
 | The reasons                             | `Reason`: `CHARACTER`, `END`, `DECIMAL`, `SPECIAL_VALUE`, `RANGE`             | `NumberSyntaxReason`, the same five as strings                                                                                                                                         |
 | A value the options refuse              | `NumberConstraintException`, an `IllegalArgumentException`                    | `NumberConstraintError`, a `RangeError`, with no `index`                                                                                                                               |
 | Which option                            | `constraint()`: `MIN`, `EXCLUSIVE_MIN`, `MAX`, `EXCLUSIVE_MAX`, `MULTIPLE_OF` | `constraint`, a `NumberConstraint`, the same five as strings                                                                                                                           |
-| Options that make no parser             | `IllegalArgumentException` from `build()`                                     | `RangeError` from `numberParser`; `numberOptionViolations(options)` lists each as `{ rule, option, message }`                                                                          |
-| Why they make none                      | the message                                                                   | `NumberOptionRule`: `MIN_AND_EXCLUSIVE_MIN`, `MAX_AND_EXCLUSIVE_MAX`, `MULTIPLE_OF_NOT_POSITIVE`, `LOWER_ABOVE_UPPER`, `BOUNDS_EXCLUDE_THEIR_VALUE`, `NO_MULTIPLE_BETWEEN_BOUNDS`      |
+| Options that make no parser             | `IllegalArgumentException` from `build()`                                     | `RangeError` from `numberParser`; `numberOptionViolations(options)` lists each as `{ rule, option, other?, message }`                                                                  |
+| Why they make none                      | the message                                                                   | `NumberOptionRule`: `OUT_OF_RANGE` or `CONFLICT`                                                                                                                                       |
 | A refusal answered without an exception | `NumberRefusal<T>`, and `NumberRefusal.throwing()`                            | `grammar.refusal`, `scanRefusal`, `<form>Refusal`, `binary32Refusal` and `parser.<target>Refusal`: frozen data, a `NumberSyntaxRefusal` or a `NumberConstraintRefusal`, or `undefined` |
 | An argument of the wrong type           | `NullPointerException` for `null`                                             | `TypeError` from a `parse...`, a `scan` or a `...Refusal`; `undefined` or `false` from the others                                                                                      |
 
@@ -221,8 +221,11 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 
 - **Java:** `NumberConstraints.of` refuses with `IllegalArgumentException` and finds a multiple
   between two bounds by dividing them by the step (`quotientFloor`).
-- **Here:** `numberOptionViolations(options)` answers every reason, each as a rule, the option
-  it names and a message, and `numberParser` throws a `RangeError` with the first. Whether a
+- **Here:** `numberOptionViolations(options)` answers every reason, each frozen in the seven
+  libraries' one shape: `OUT_OF_RANGE` for a `multipleOf` not above zero, and `CONFLICT`, with
+  `other`, for a bound set in both forms, the lower bound above the upper, two bounds one value
+  an exclusive one excludes, and no multiple of `multipleOf` between the bounds, where `option`
+  is `multipleOf` and `other` the lower bound. `numberParser` throws a `RangeError` with the first. Whether a
   multiple lies between two bounds is decided by the places of their leading digits and, where
   those are close, by remainders in the step's own units, so no power of ten as long as an
   exponent is formed: options whose exponents are near 2^53 are judged at the cost of their
@@ -230,8 +233,8 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **Why:** an option is data a schema or a caller supplies, and a `Decimal` holds an exponent a
   `BigDecimal` cannot. A bound of `1e9000000000000000` must not cost its length.
 - **Needs:** none for the answers, which the hub's 36 cases of refused options and a count of
-  multiples in `constraints.test.ts` hold. The rule names are this port's own: the hub states
-  only that the options are refused.
+  multiples in `constraints.test.ts` hold. The rules are the seven's (`README.md`): the hub
+  states only that the options are refused.
 
 ## Does a parser answer whether, as a grammar does?
 

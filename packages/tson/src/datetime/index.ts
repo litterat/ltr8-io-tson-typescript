@@ -95,7 +95,7 @@ export {
 } from './periods.js';
 
 // Options no parser can be built with.
-export { type OptionViolation } from './options.js';
+export { type OptionRule, type OptionViolation } from './options.js';
 
 // Why and where a text was refused and which option refused a value, thrown and as data, and
 // why a value has no text.

@@ -84,6 +84,7 @@ export {
   type CidrNetworkParserOptions,
   type InternetAddressParser,
   type InternetAddressParserOptions,
+  type OptionRule,
   type OptionViolation,
   type ResolvedCidrNetworkParserOptions,
   type ResolvedInternetAddressParserOptions,

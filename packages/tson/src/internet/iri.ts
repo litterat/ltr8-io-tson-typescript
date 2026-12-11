@@ -625,7 +625,13 @@ function optionViolations(options: IriParserOptions): OptionViolation<'schemes'>
   flag(options.allowRelative, 'allowRelative');
   flag(options.allowFragment, 'allowFragment');
   return schemes?.length === 0
-    ? [{ option: 'schemes', message: 'schemes is empty, so the parser would admit nothing' }]
+    ? [
+        Object.freeze({
+          rule: 'EMPTY',
+          option: 'schemes',
+          message: 'schemes is empty, so the parser would admit nothing',
+        }),
+      ]
     : [];
 }
 

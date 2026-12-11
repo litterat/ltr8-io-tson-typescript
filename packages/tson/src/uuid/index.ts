@@ -22,6 +22,7 @@ export {
   uuidParser,
   uuidRefusal,
   type UuidOption,
+  type UuidOptionRule,
   type UuidOptionViolation,
   type UuidParser,
   type UuidParserOptions,

@@ -167,7 +167,13 @@ describe('an address parser', () => {
   });
 
   it('makes no parser of an empty within, which would admit nothing', () => {
-    expect(ipv4AddressOptionViolations({ within: [] }).map((v) => v.option)).toEqual(['within']);
+    expect(ipv4AddressOptionViolations({ within: [] })).toEqual([
+      {
+        rule: 'EMPTY',
+        option: 'within',
+        message: 'within is empty, so the parser would admit nothing',
+      },
+    ]);
     expect(() => ipv4AddressParser({ within: [] })).toThrow(RangeError);
     expect(() => ipv6NetworkParser({ within: [] })).toThrow(RangeError);
     expect(ipv4NetworkOptionViolations({ minPrefix: 8, within: [] }).map((v) => v.option)).toEqual([
@@ -198,7 +204,15 @@ describe('an address parser', () => {
     const violations = ipv6AddressOptionViolations({
       excluding: v4('10.0.0.0/8') as unknown as Ipv6Network[],
     });
-    expect(violations.map((violation) => violation.option)).toEqual(['excluding']);
+    expect(violations).toEqual([
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'excluding',
+        index: 0,
+        message: 'excluding holds 10.0.0.0/8, which is not an IPv6 network',
+      },
+    ]);
+    expect(violations.every((violation) => Object.isFrozen(violation))).toBe(true);
     const thrown = thrownBy(() =>
       ipv6AddressParser({ excluding: v4('10.0.0.0/8') as unknown as Ipv6Network[] }),
     );
@@ -294,10 +308,45 @@ describe('a network parser', () => {
       ipv4NetworkOptionViolations({
         minPrefix: 40,
         maxPrefix: -1,
-        within: v6('::/0') as unknown as Ipv4Network[],
+        within: v6('2001:db8::/32', '::/0') as unknown as Ipv4Network[],
         excluding: v6('fe80::/10') as unknown as Ipv4Network[],
-      }).map((violation) => violation.option),
-    ).toEqual(['minPrefix', 'maxPrefix', 'minPrefix', 'within', 'excluding']);
+      }),
+    ).toEqual([
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'minPrefix',
+        message: 'minPrefix 40 is outside 0-32, the prefix lengths of an IPv4 network',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'maxPrefix',
+        message: 'maxPrefix -1 is outside 0-32, the prefix lengths of an IPv4 network',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'minPrefix',
+        other: 'maxPrefix',
+        message: 'minPrefix 40 is above maxPrefix -1',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'within',
+        index: 0,
+        message: 'within holds 2001:db8::/32, which is not an IPv4 network',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'within',
+        index: 1,
+        message: 'within holds ::/0, which is not an IPv4 network',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'excluding',
+        index: 0,
+        message: 'excluding holds fe80::/10, which is not an IPv4 network',
+      },
+    ]);
     expect(ipv6NetworkOptionViolations({ minPrefix: 32, maxPrefix: 64 })).toEqual([]);
     expect(ipv4NetworkOptionViolations({ minPrefix: 1.5 })[0]?.option).toBe('minPrefix');
   });
@@ -394,8 +443,12 @@ describe('a reference parser', () => {
       [uriOptionViolations, uriParser],
       [iriOptionViolations, iriParser],
     ] as const) {
-      expect(violations({ schemes: [], allowRelative: true }).map((v) => v.option)).toEqual([
-        'schemes',
+      expect(violations({ schemes: [], allowRelative: true })).toEqual([
+        {
+          rule: 'EMPTY',
+          option: 'schemes',
+          message: 'schemes is empty, so the parser would admit nothing',
+        },
       ]);
       expect(violations({ schemes: ['http'] })).toEqual([]);
       expect(() => factory({ schemes: [] })).toThrow(RangeError);

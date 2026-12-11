@@ -21,7 +21,6 @@ import {
   resolvedBounds,
   type Kind,
   type OptionViolation,
-  type Refusal,
 } from './options.js';
 import { requireDateTimeText, writeDateTime } from './text.js';
 import {
@@ -170,7 +169,7 @@ export function dateTimeText(dateTime: OffsetDateTime): string {
   return writeDateTime(dateTime);
 }
 
-function refusals(options: DateTimeOptions): Refusal<DateTimeConstraint>[] {
+function violationsOf(options: DateTimeOptions): OptionViolation<keyof DateTimeOptions>[] {
   requireOptions(options);
   return [
     ...boundsOutOfRange(options, DATE_TIME),
@@ -181,18 +180,20 @@ function refusals(options: DateTimeOptions): Refusal<DateTimeConstraint>[] {
 
 /**
  * Every option of `options` that no date-time parser can be built with, none where one can:
- * first each bound that is not a date-time, in the order `MIN`, `EXCLUSIVE_MIN`, `MAX`,
- * `EXCLUSIVE_MAX`; then the bounds that conflict, both forms of the lower side, both of the
- * upper, then a range left empty in the order of the instant; then `FRACTION_DIGITS` out of its
+ * first each bound that is not a date-time, in the order `min`, `exclusiveMin`, `max`,
+ * `exclusiveMax`; then the bounds that conflict, both forms of the lower side, both of the
+ * upper, then a range left empty in the order of the instant; then `fractionDigits` out of its
  * range.
+ *
+ * Each violation is frozen.
  *
  * @throws TypeError if `options` is not an object, a bound is not a date-time by its types, or
  *   `fractionDigits` is not a number
  */
 export function dateTimeOptionViolations(
   options: DateTimeOptions,
-): readonly OptionViolation<DateTimeConstraint>[] {
-  return refusals(options).map((refused) => refused.violation);
+): readonly OptionViolation<keyof DateTimeOptions>[] {
+  return violationsOf(options).map((violation) => Object.freeze(violation));
 }
 
 /**
@@ -204,7 +205,7 @@ export function dateTimeOptionViolations(
  *   `fractionDigits` is not a number
  */
 export function dateTimeParser(options: DateTimeOptions = {}): DateTimeParser {
-  requireNone(refusals(options));
+  requireNone(violationsOf(options));
   const bounds = resolvedBounds(options, DATE_TIME);
   const fractionDigits = options.fractionDigits;
   const step = fractionStep(fractionDigits);

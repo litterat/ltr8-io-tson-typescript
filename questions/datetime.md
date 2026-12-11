@@ -309,16 +309,18 @@ duSecondFrag?) | (duMinuteFrag duSecondFrag?) | duSecondFrag)`.
 ## Every violation of a set of options is listed
 
 - **Java:** `build()` throws `IllegalArgumentException` at the first and lists none.
-- **Here:** `<x>OptionViolations(options)` returns each as
-  `{ option, violation: 'OUT_OF_RANGE' | 'CONFLICT', other? }`, in the order the Java's
+- **Here:** `<x>OptionViolations(options)` returns each, frozen, as
+  `{ rule: 'OUT_OF_RANGE' | 'CONFLICT', option, other?, message }`, the option named as the
+  options object spells it (`min`, `exclusiveMax`, `fractionDigits`, `multipleOf`) and the
+  message the factory's `RangeError` states for the first, in the order the Java's
   `build()` checks: for a date, time and date-time, each bound that is no value, then the bounds
   that conflict, then `fractionDigits`; for a duration, the conflicts, `fractionDigits`, a
   `multipleOf` not above zero, then each bound and step past the magnitude; for a period, each
   bound and step out of range, the conflicts, then a `multipleOf` not above zero.
-- **Why:** the family's rule. The names `OUT_OF_RANGE` and `CONFLICT` are this port's: the Java
-  has no constant to take them from, and a hub case states only that the options are refused
-  (`{"options": true}`, 46 cases), so no case holds them.
-- **Needs:** the two names confirmed or replaced, for the seven libraries together.
+- **Why:** the one shape and the three rules of the seven libraries (`README.md`). No option is
+  a list, so no violation has an `index`. A hub case states only that the options are refused
+  (`{"options": true}`, 46 cases), so no case holds a violation's fields.
+- **Needs:** none: the shape is the owner's ruling for the seven.
 
 ## A refusal is answered as data, with no error made
 

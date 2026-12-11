@@ -205,7 +205,7 @@ describe('the options of a parser', () => {
 
   it('make no parser of an empty list, which admits no media type', () => {
     expect(mediaTypeOptionViolations({ types: [] })).toEqual([
-      { option: 'types', reason: 'EMPTY', message: 'types is empty, and admits no media type' },
+      { rule: 'EMPTY', option: 'types', message: 'types is empty, and admits no media type' },
     ]);
     expect(mediaTypeOptionViolations({ suffixes: [], types: [] }).map((v) => v.option)).toEqual([
       'types',
@@ -294,10 +294,20 @@ describe('options no parser is made with', () => {
 
   it.each(notNames)('are a type or a suffix that is no name: %j', (name) => {
     expect(mediaTypeOptionViolations({ types: ['text', name] })).toEqual([
-      expect.objectContaining({ option: 'types', index: 1, name, reason: 'NOT_A_NAME' }),
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'types',
+        index: 1,
+        message: expect.stringMatching(/, which is not an RFC 6838 name$/) as unknown,
+      },
     ]);
     expect(mediaTypeOptionViolations({ suffixes: [name] })).toEqual([
-      expect.objectContaining({ option: 'suffixes', index: 0, name, reason: 'NOT_A_NAME' }),
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'suffixes',
+        index: 0,
+        message: expect.stringMatching(/, which is not an RFC 6838 name$/) as unknown,
+      },
     ]);
     expect(() => mediaTypeParser({ types: ['text', name] })).toThrow(RangeError);
     expect(() => mediaTypeParser({ suffixes: [name] })).toThrow(RangeError);
@@ -308,10 +318,9 @@ describe('options no parser is made with', () => {
     (suffix) => {
       expect(mediaTypeOptionViolations({ suffixes: [suffix] })).toEqual([
         {
+          rule: 'OUT_OF_RANGE',
           option: 'suffixes',
           index: 0,
-          name: suffix,
-          reason: 'SUFFIX_HOLDS_PLUS',
           message: `suffixes holds "${suffix}", and a suffix is the text after a subtype's last '+'`,
         },
       ]);
@@ -331,38 +340,33 @@ describe('options no parser is made with', () => {
     });
     expect(violations).toEqual([
       {
+        rule: 'OUT_OF_RANGE',
         option: 'types',
         index: 1,
-        name: '*',
-        reason: 'NOT_A_NAME',
         message: 'types holds "*", which is not an RFC 6838 name',
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'types',
         index: 3,
-        name: '',
-        reason: 'NOT_A_NAME',
         message: 'types holds "", which is not an RFC 6838 name',
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'suffixes',
         index: 1,
-        name: 'ld+json',
-        reason: 'SUFFIX_HOLDS_PLUS',
         message: "suffixes holds \"ld+json\", and a suffix is the text after a subtype's last '+'",
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'suffixes',
         index: 2,
-        name: '-xml',
-        reason: 'NOT_A_NAME',
         message: 'suffixes holds "-xml", which is not an RFC 6838 name',
       },
       {
+        rule: 'OUT_OF_RANGE',
         option: 'suffixes',
         index: 4,
-        name: '+',
-        reason: 'SUFFIX_HOLDS_PLUS',
         message: "suffixes holds \"+\", and a suffix is the text after a subtype's last '+'",
       },
     ]);

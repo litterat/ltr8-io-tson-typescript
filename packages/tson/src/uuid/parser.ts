@@ -26,22 +26,34 @@ export interface UuidParserOptions {
   readonly versions?: readonly number[];
 }
 
-/** An option of a parser, as a violation of the options names it. */
-export type UuidOption = 'VARIANTS' | 'VERSIONS';
+/** An option of a parser, named as the options object spells it. */
+export type UuidOption = 'variants' | 'versions';
 
 /**
  * What is wrong with options no parser can be made with:
  *
  * - `EMPTY`: the option is set to an empty list, which admits no UUID.
- * - `OUT_OF_RANGE`: `value`, which the option holds, is not one a UUID can have: a version that
- *   is not a whole number from 0 to 15.
- * - `CONFLICT`: the option and the `other` admit no UUID between them: `versions` is set while
- *   `variants` is set without `IETF`, the only variant in which a UUID has a version.
+ * - `OUT_OF_RANGE`: the entry of `versions` at {@link UuidOptionViolation.index} is not one a
+ *   UUID can have: a whole number from 0 to 15.
+ * - `CONFLICT`: the option and {@link UuidOptionViolation.other} admit no UUID between them:
+ *   `versions` is set while `variants` is set without `IETF`, the only variant in which a UUID
+ *   has a version.
  */
-export type UuidOptionViolation =
-  | { readonly option: UuidOption; readonly violation: 'EMPTY' }
-  | { readonly option: UuidOption; readonly violation: 'OUT_OF_RANGE'; readonly value: number }
-  | { readonly option: UuidOption; readonly violation: 'CONFLICT'; readonly other: UuidOption };
+export type UuidOptionRule = 'EMPTY' | 'OUT_OF_RANGE' | 'CONFLICT';
+
+/** One reason options make no parser, as frozen plain data. */
+export interface UuidOptionViolation {
+  /** What is wrong. */
+  readonly rule: UuidOptionRule;
+  /** The option at fault. */
+  readonly option: UuidOption;
+  /** For `CONFLICT`: the option it admits no UUID with. Absent otherwise. */
+  readonly other?: UuidOption;
+  /** For `OUT_OF_RANGE`: the index in the list of the entry at fault. Absent otherwise. */
+  readonly index?: number;
+  /** The violation in words, for reading: it may change. */
+  readonly message: string;
+}
 
 /**
  * Reads a UUID as `parseUuid` does, from a string or from the octets of its text, and judges it
@@ -203,9 +215,9 @@ function isHexDigit(unit: number): boolean {
 
 /**
  * Judges options without making a parser: every violation, in this order. First `variants`, and
- * then `versions`, set to an empty list, as `EMPTY`. Then each value of `versions` that is not a
- * whole number from 0 to 15, in the order given, as `OUT_OF_RANGE` with that value. Then
- * `versions` set while `variants` is set without `IETF`, as `CONFLICT` with `VARIANTS`. Options a
+ * then `versions`, set to an empty list, as `EMPTY`. Then each entry of `versions` that is not a
+ * whole number from 0 to 15, in the order given, as `OUT_OF_RANGE` with its index. Then
+ * `versions` set while `variants` is set without `IETF`, as `CONFLICT` with `variants`. Options a
  * parser can be made with answer an empty list. The list and each violation are frozen.
  *
  * @throws TypeError if `options` is not an object, an option is not an array, `variants` holds
@@ -237,7 +249,7 @@ export function uuidParser(options: UuidParserOptions = {}): UuidParser {
   const held = resolved(options);
   const [first] = violationsOf(held);
   if (first !== undefined) {
-    throw new RangeError(wording(first, held.variants));
+    throw new RangeError(first.message);
   }
   const { variants, versions } = held;
 
@@ -330,17 +342,31 @@ function copied<T>(list: readonly T[] | undefined, option: string): readonly T[]
 function violationsOf(options: Readonly<UuidParserOptions>): readonly UuidOptionViolation[] {
   const { variants, versions } = options;
   const violations: UuidOptionViolation[] = [];
+  const admitsNothing = (option: UuidOption): UuidOptionViolation =>
+    Object.freeze({
+      rule: 'EMPTY',
+      option,
+      message: `${option} is empty, so the parser would admit nothing`,
+    });
   if (variants?.length === 0) {
-    violations.push(Object.freeze({ option: 'VARIANTS', violation: 'EMPTY' }));
+    violations.push(admitsNothing('variants'));
   }
   if (versions?.length === 0) {
-    violations.push(Object.freeze({ option: 'VERSIONS', violation: 'EMPTY' }));
+    violations.push(admitsNothing('versions'));
   }
-  for (const value of versions ?? []) {
+  (versions ?? []).forEach((value, index) => {
     if (!(Number.isInteger(value) && value >= 0 && value < VERSIONS)) {
-      violations.push(Object.freeze({ option: 'VERSIONS', violation: 'OUT_OF_RANGE', value }));
+      violations.push(
+        Object.freeze({
+          rule: 'OUT_OF_RANGE',
+          option: 'versions',
+          index,
+          // A number is written in ASCII, so the message is safe to log.
+          message: `versions holds ${String(value)}, outside 0-15, the versions a UUID can have`,
+        }),
+      );
     }
-  }
+  });
   if (
     versions !== undefined &&
     versions.length > 0 &&
@@ -349,26 +375,16 @@ function violationsOf(options: Readonly<UuidParserOptions>): readonly UuidOption
     !variants.includes('IETF')
   ) {
     violations.push(
-      Object.freeze({ option: 'VERSIONS', violation: 'CONFLICT', other: 'VARIANTS' }),
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: 'versions',
+        other: 'variants',
+        // Every part is a variant's own name, so the message is safe to log.
+        message:
+          `versions is set and variants [${variants.join(', ')}] does not hold IETF, the only ` +
+          'variant in which a UUID has a version, so the parser would admit nothing',
+      }),
     );
   }
   return Object.freeze(violations);
-}
-
-/** Every part is a number or a variant's own name, so the message is safe to log. */
-function wording(
-  violation: UuidOptionViolation,
-  variants: readonly UuidVariant[] | undefined,
-): string {
-  switch (violation.violation) {
-    case 'OUT_OF_RANGE':
-      return `versions holds ${String(violation.value)}, outside 0-15, the versions a UUID can have`;
-    case 'EMPTY':
-      return `${violation.option.toLowerCase()} is empty, so the parser would admit nothing`;
-    case 'CONFLICT':
-      return (
-        `versions is set and variants [${(variants ?? []).join(', ')}] does not hold IETF, the only ` +
-        'variant in which a UUID has a version, so the parser would admit nothing'
-      );
-  }
 }

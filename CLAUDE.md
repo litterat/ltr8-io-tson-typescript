@@ -137,7 +137,8 @@ weight:
   or throws; `tryParse<X>` and `isValid<X>` throw nothing, a non-string included; `<x>Text`
   writes the canonical text. `<x>Parser(options)` is a frozen parser of some values only, with
   `violation(value)` and the options as resolved, and `<x>OptionViolations(options)` judges
-  options no parser can be made with. Text not of the form is an `<X>SyntaxError`, a
+  options no parser can be made with, each violation `{ rule, option, other?, index?, message }`
+  under the rules `EMPTY`, `OUT_OF_RANGE` and `CONFLICT`. Text not of the form is an `<X>SyntaxError`, a
   `SyntaxError` with `reason` and `index`; a value the options refuse is an
   `<X>ConstraintError`, a `RangeError` with `constraint`. `<x>Refusal(text)`, beside each
   `parse<X>` and on each parser, answers the same refusal as frozen data and makes no error,

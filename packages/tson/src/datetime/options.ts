@@ -1,32 +1,37 @@
 /** What every configured parser judges of its options and its values, stated once. */
 
 /**
- * An option of a parser that no parser can be built with, as plain data, so that the caller, who
- * holds the values it set, words its own refusal. An option is named as the constraint it sets
- * is: `MIN` is `min`, `EXCLUSIVE_MAX` is `exclusiveMax`, `FRACTION_DIGITS` is `fractionDigits`.
+ * What is wrong with options that make no parser:
  *
  * - `OUT_OF_RANGE`: the option's value is not one it can have: a bound that is not a value of
  *   the format, `fractionDigits` that is not an integer from 0 to 9, `multipleOf` that is not
- *   greater than zero.
- * - `CONFLICT`: the option and {@link other} admit no value between them. Both forms of one
- *   side are set, `MIN` with `EXCLUSIVE_MIN` or `MAX` with `EXCLUSIVE_MAX`, where a bound is one
- *   or the other; or the lower bound is after the upper; or the two are one value and either is
- *   exclusive.
+ *   greater than zero or not a value of the format.
+ * - `CONFLICT`: the option and {@link OptionViolation.other} admit no value between them. Both
+ *   forms of one side are set, `min` with `exclusiveMin` or `max` with `exclusiveMax`, where a
+ *   bound is one or the other; or the lower bound is after the upper; or the two are one value
+ *   and either is exclusive.
+ */
+export type OptionRule = 'OUT_OF_RANGE' | 'CONFLICT';
+
+/**
+ * One reason options make no parser, as frozen plain data. An option is named as the options
+ * object spells it: `min`, `exclusiveMax`, `fractionDigits`, `multipleOf`.
  */
 export interface OptionViolation<Option extends string> {
-  /** The option that is wrong. */
+  /** What is wrong. */
+  readonly rule: OptionRule;
+  /** The option at fault, named as the options object spells it. */
   readonly option: Option;
-  /** What is wrong with it. */
-  readonly violation: 'OUT_OF_RANGE' | 'CONFLICT';
-  /** The option it conflicts with, where {@link violation} is `CONFLICT`. */
+  /** For `CONFLICT`: the option it admits no value with. Absent otherwise. */
   readonly other?: Option;
-}
-
-/** A violation with the words the factory refuses it in. */
-export interface Refusal<Option extends string> {
-  readonly violation: OptionViolation<Option>;
+  /** The index of a list entry at fault: never present, no option being a list. */
+  readonly index?: number;
+  /** The violation in words, for reading: it may change. */
   readonly message: string;
 }
+
+/** An option of a bound, named as the options object spells it. */
+export type BoundOption = 'min' | 'exclusiveMin' | 'max' | 'exclusiveMax';
 
 export type Bound = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX';
 
@@ -107,20 +112,27 @@ export function requireOptions(options: unknown): void {
  *
  * @throws TypeError if a bound is not a value by its types
  */
-export function boundConflicts<T>(bounds: Bounds<T>, kind: Kind<T>): Refusal<Bound>[] {
+export function boundConflicts<T>(
+  bounds: Bounds<T>,
+  kind: Kind<T>,
+): OptionViolation<BoundOption>[] {
   const { min, exclusiveMin, max, exclusiveMax } = bounds;
-  const out: Refusal<Bound>[] = [];
+  const out: OptionViolation<BoundOption>[] = [];
   const show = (value: T): string =>
     kind.fault(value, 'bound') === undefined ? kind.text(value) : 'a value out of its range';
   if (min !== undefined && exclusiveMin !== undefined) {
     out.push({
-      violation: { option: 'MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MIN' },
+      rule: 'CONFLICT',
+      option: 'min',
+      other: 'exclusiveMin',
       message: `min ${show(min)} and exclusiveMin ${show(exclusiveMin)} are both set, and a lower bound is one or the other`,
     });
   }
   if (max !== undefined && exclusiveMax !== undefined) {
     out.push({
-      violation: { option: 'MAX', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
+      rule: 'CONFLICT',
+      option: 'max',
+      other: 'exclusiveMax',
       message: `max ${show(max)} and exclusiveMax ${show(exclusiveMax)} are both set, and an upper bound is one or the other`,
     });
   }
@@ -135,11 +147,9 @@ export function boundConflicts<T>(bounds: Bounds<T>, kind: Kind<T>): Refusal<Bou
     const lowerName = min !== undefined ? 'min' : 'exclusiveMin';
     const upperName = max !== undefined ? 'max' : 'exclusiveMax';
     out.push({
-      violation: {
-        option: min !== undefined ? 'MIN' : 'EXCLUSIVE_MIN',
-        violation: 'CONFLICT',
-        other: max !== undefined ? 'MAX' : 'EXCLUSIVE_MAX',
-      },
+      rule: 'CONFLICT',
+      option: lowerName,
+      other: upperName,
       message:
         `${lowerName} ${show(lower)} and ${upperName} ${show(upper)} leave nothing between them: ` +
         (sign > 0
@@ -156,18 +166,21 @@ export function boundConflicts<T>(bounds: Bounds<T>, kind: Kind<T>): Refusal<Bou
  *
  * @throws TypeError if a bound is not a value by its types
  */
-export function boundsOutOfRange<T>(bounds: Bounds<T>, kind: Kind<T>): Refusal<Bound>[] {
-  const out: Refusal<Bound>[] = [];
-  const judge = (option: Bound, name: string, value: T | undefined): void => {
-    const fault = value === undefined ? undefined : kind.fault(value, name);
+export function boundsOutOfRange<T>(
+  bounds: Bounds<T>,
+  kind: Kind<T>,
+): OptionViolation<BoundOption>[] {
+  const out: OptionViolation<BoundOption>[] = [];
+  const judge = (option: BoundOption, value: T | undefined): void => {
+    const fault = value === undefined ? undefined : kind.fault(value, option);
     if (fault !== undefined) {
-      out.push({ violation: { option, violation: 'OUT_OF_RANGE' }, message: fault });
+      out.push({ rule: 'OUT_OF_RANGE', option, message: fault });
     }
   };
-  judge('MIN', 'min', bounds.min);
-  judge('EXCLUSIVE_MIN', 'exclusiveMin', bounds.exclusiveMin);
-  judge('MAX', 'max', bounds.max);
-  judge('EXCLUSIVE_MAX', 'exclusiveMax', bounds.exclusiveMax);
+  judge('min', bounds.min);
+  judge('exclusiveMin', bounds.exclusiveMin);
+  judge('max', bounds.max);
+  judge('exclusiveMax', bounds.exclusiveMax);
   return out;
 }
 
@@ -178,7 +191,7 @@ export function boundsOutOfRange<T>(bounds: Bounds<T>, kind: Kind<T>): Refusal<B
  */
 export function fractionDigitsOutOfRange(
   fractionDigits: number | undefined,
-): Refusal<'FRACTION_DIGITS'>[] {
+): OptionViolation<'fractionDigits'>[] {
   if (fractionDigits === undefined) {
     return [];
   }
@@ -190,7 +203,8 @@ export function fractionDigitsOutOfRange(
   }
   return [
     {
-      violation: { option: 'FRACTION_DIGITS', violation: 'OUT_OF_RANGE' },
+      rule: 'OUT_OF_RANGE',
+      option: 'fractionDigits',
       message: `fractionDigits is ${String(fractionDigits)}, outside 0 to 9, the fractional-second digits of a nanosecond`,
     },
   ];
@@ -268,10 +282,10 @@ export function refusal(constraint: string, value: string, limit: string): strin
 /**
  * Refuses options no parser can be built with.
  *
- * @throws RangeError at the first of `refusals`, in its words
+ * @throws RangeError at the first of `violations`, in its words
  */
-export function requireNone(refusals: readonly Refusal<string>[]): void {
-  const first = refusals[0];
+export function requireNone(violations: readonly OptionViolation<string>[]): void {
+  const first = violations[0];
   if (first !== undefined) {
     throw new RangeError(first.message);
   }

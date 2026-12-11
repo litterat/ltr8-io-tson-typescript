@@ -49,8 +49,8 @@ The Java names are those of tson-java's copy.
 | The first option a UUID breaks             | `parser.violation(uuid)` → `Optional<Constraint>`                   | `parser.violation(uuid)` → `'VARIANTS'`, `'VERSIONS'` or `undefined`             |     |
 | Its options                                | `parser.variants()`, `parser.versions()`, an unset one empty        | `parser.options` → `{ variants, versions }`, frozen, an unset one empty          |     |
 | Options judged without a parser            | `builder.validate(refusal)`, a call for each violation              | `uuidOptionViolations(options)` → a list                                         |     |
-| A violation of the options                 | `(option, violation, other, value)`                                 | `{ option, violation }`, with `value` or `other` where they apply                | new |
-| The options and what is wrong              | `VARIANTS`, `VERSIONS`; `EMPTY`, `OUT_OF_RANGE`, `CONFLICT`         | the same, as strings                                                             | new |
+| A violation of the options                 | `(option, violation, other, value)`                                 | `{ rule, option, message }`, with `other` or `index` where they apply            | new |
+| The options and what is wrong              | `VARIANTS`, `VERSIONS`; `EMPTY`, `OUT_OF_RANGE`, `CONFLICT`         | `variants`, `versions`; the same three rules, as strings                         | new |
 | Text that is no UUID is refused            | `UuidSyntaxException`                                               | `UuidSyntaxError`, a `SyntaxError`                                               |     |
 | Why, and where                             | `reason()`, `index()`                                               | `error.reason`, `error.index`                                                    |     |
 | A UUID the options refuse                  | `UuidConstraintException`                                           | `UuidConstraintError`, a `RangeError`                                            |     |
@@ -129,7 +129,7 @@ The Java names are those of tson-java's copy.
   `IllegalArgumentException`, "variants is empty, so the parser would admit nothing".
   `parser.variants()` and `parser.versions()` answer an unset option as an empty list.
 - **Here:** the same, in the same order and the same words: `uuidOptionViolations` answers
-  `{ option: 'VARIANTS', violation: 'EMPTY' }` and `uuidParser` throws a `RangeError`. A list's
+  `{ rule: 'EMPTY', option: 'variants', message }` and `uuidParser` throws a `RangeError`. A list's
   order and repeats change nothing a parser admits. `parser.options` answers an unset option as
   an empty list, which no parser holds, so the two cannot be confused.
 - **Why:** the owner's ruling for every library: an option list is the set it holds, never a way
@@ -225,12 +225,14 @@ The Java names are those of tson-java's copy.
   given. `validate` reports `(option, violation, other, value)` with `other` null and `value` 0
   where they do not apply.
 - **Here:** a list set empty is `EMPTY`. A member of `versions` that is a `number` and not a
-  whole number from 0 to 15 is `OUT_OF_RANGE` with that value: `-1`, `16`, and also `4.5`, `NaN`
+  whole number from 0 to 15 is `OUT_OF_RANGE` with its index: `-1`, `16`, and also `4.5`, `NaN`
   and `Infinity`, which Java cannot be given. `-0` is 0. A `TypeError` is thrown, by
   `uuidOptionViolations` and `uuidParser` alike, for options that are not an object, an option
   that is not an array, a member of `variants` that is not one of the four strings, and a member
-  of `versions` that is not a `number` (a `bigint` included). A violation is a frozen object that
-  has `value` only where it is `OUT_OF_RANGE` and `other` only where it is `CONFLICT`.
+  of `versions` that is not a `number` (a `bigint` included). A violation is a frozen object in
+  the seven libraries' one shape (`README.md`), `{ rule, option, other?, index?, message }`: it
+  has `index` only where it is `OUT_OF_RANGE` and `other` only where it is `CONFLICT`, and holds
+  no value, the caller holding its options; the message states the value.
 - **Why:** a number outside the field, and a list that admits nothing, are wrong values of the
   right type, which is what a violation is; anything else is the wrong type. A `TypeError`'s
   message holds no value given, and the `RangeError`'s only a number or a variant's own name, so

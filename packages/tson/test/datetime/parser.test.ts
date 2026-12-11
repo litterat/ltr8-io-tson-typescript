@@ -397,14 +397,26 @@ describe('options no parser can be built with', () => {
   it('are both forms of one side', () => {
     const lower: DateOptions = { min: date('2026-01-01'), exclusiveMin: date('2025-01-01') };
     expect(dateOptionViolations(lower)).toEqual([
-      { option: 'MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MIN' },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'exclusiveMin',
+        message:
+          'min 2026-01-01 and exclusiveMin 2025-01-01 are both set, and a lower bound is one or the other',
+      },
     ]);
     expect(messageOf(() => dateParser(lower))).toBe(
       'min 2026-01-01 and exclusiveMin 2025-01-01 are both set, and a lower bound is one or the other',
     );
     const upper: TimeOptions = { max: time('12:00:00Z'), exclusiveMax: time('13:00:00Z') };
     expect(timeOptionViolations(upper)).toEqual([
-      { option: 'MAX', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'max',
+        other: 'exclusiveMax',
+        message:
+          'max 12:00:00Z and exclusiveMax 13:00:00Z are both set, and an upper bound is one or the other',
+      },
     ]);
     expect(messageOf(() => timeParser(upper))).toBe(
       'max 12:00:00Z and exclusiveMax 13:00:00Z are both set, and an upper bound is one or the other',
@@ -414,7 +426,13 @@ describe('options no parser can be built with', () => {
       exclusiveMax: dateTime('2026-01-01T00:00:00Z'),
     };
     expect(dateTimeOptionViolations(same)).toEqual([
-      { option: 'MAX', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'max',
+        other: 'exclusiveMax',
+        message:
+          'max 2026-01-01T00:00:00Z and exclusiveMax 2026-01-01T00:00:00Z are both set, and an upper bound is one or the other',
+      },
     ]);
     expect(messageOf(() => dateTimeParser(same))).toBe(
       'max 2026-01-01T00:00:00Z and exclusiveMax 2026-01-01T00:00:00Z are both set, and an upper bound is one or the other',
@@ -424,21 +442,39 @@ describe('options no parser can be built with', () => {
   it('are bounds that admit nothing in the order of the format', () => {
     const after: DateOptions = { min: date('2026-01-02'), max: date('2026-01-01') };
     expect(dateOptionViolations(after)).toEqual([
-      { option: 'MIN', violation: 'CONFLICT', other: 'MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'max',
+        message:
+          'min 2026-01-02 and max 2026-01-01 leave nothing between them: the lower is after the upper',
+      },
     ]);
     expect(messageOf(() => dateParser(after))).toBe(
       'min 2026-01-02 and max 2026-01-01 leave nothing between them: the lower is after the upper',
     );
     const one: DateOptions = { exclusiveMin: date('2026-01-01'), max: date('2026-01-01') };
     expect(dateOptionViolations(one)).toEqual([
-      { option: 'EXCLUSIVE_MIN', violation: 'CONFLICT', other: 'MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'exclusiveMin',
+        other: 'max',
+        message:
+          'exclusiveMin 2026-01-01 and max 2026-01-01 leave nothing between them: they are one value, which an exclusive bound excludes',
+      },
     ]);
     expect(messageOf(() => dateParser(one))).toBe(
       'exclusiveMin 2026-01-01 and max 2026-01-01 leave nothing between them: they are one value, which an exclusive bound excludes',
     );
     const oneTime: TimeOptions = { min: time('10:00:00+01:00'), exclusiveMax: time('09:00:00Z') };
     expect(timeOptionViolations(oneTime)).toEqual([
-      { option: 'MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'exclusiveMax',
+        message:
+          'min 10:00:00+01:00 and exclusiveMax 09:00:00Z leave nothing between them: they are one value, which an exclusive bound excludes',
+      },
     ]);
     expect(messageOf(() => timeParser(oneTime))).toBe(
       'min 10:00:00+01:00 and exclusiveMax 09:00:00Z leave nothing between them: they are one value, which an exclusive bound excludes',
@@ -451,7 +487,13 @@ describe('options no parser can be built with', () => {
       exclusiveMax: dateTime('2026-01-01T00:00:00Z'),
     };
     expect(dateTimeOptionViolations(oneInstant)).toEqual([
-      { option: 'EXCLUSIVE_MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
+      {
+        rule: 'CONFLICT',
+        option: 'exclusiveMin',
+        other: 'exclusiveMax',
+        message:
+          'exclusiveMin 2026-01-01T01:00:00+01:00 and exclusiveMax 2026-01-01T00:00:00Z leave nothing between them: they are one value, which an exclusive bound excludes',
+      },
     ]);
     expect(messageOf(() => dateTimeParser(oneInstant))).toBe(
       'exclusiveMin 2026-01-01T01:00:00+01:00 and exclusiveMax 2026-01-01T00:00:00Z leave nothing between them: they are one value, which an exclusive bound excludes',
@@ -460,7 +502,12 @@ describe('options no parser can be built with', () => {
 
   it('are fractionDigits outside 0 to 9', () => {
     expect(timeOptionViolations({ fractionDigits: 10 })).toEqual([
-      { option: 'FRACTION_DIGITS', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'fractionDigits',
+        message:
+          'fractionDigits is 10, outside 0 to 9, the fractional-second digits of a nanosecond',
+      },
     ]);
     expect(messageOf(() => timeParser({ fractionDigits: 10 }))).toBe(
       'fractionDigits is 10, outside 0 to 9, the fractional-second digits of a nanosecond',
@@ -477,10 +524,20 @@ describe('options no parser can be built with', () => {
 
   it('are a bound that is not a value of the format', () => {
     const options: DateOptions = { max: { year: 2026, month: 2, day: 30 } };
-    expect(dateOptionViolations(options)).toEqual([{ option: 'MAX', violation: 'OUT_OF_RANGE' }]);
+    expect(dateOptionViolations(options)).toEqual([
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'max',
+        message: 'max.day is 30, not an integer from 1 to 28',
+      },
+    ]);
     expect(messageOf(() => dateParser(options))).toBe('max.day is 30, not an integer from 1 to 28');
     expect(timeOptionViolations({ exclusiveMin: { ...time('12:00:00Z'), second: 60 } })).toEqual([
-      { option: 'EXCLUSIVE_MIN', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'exclusiveMin',
+        message: 'exclusiveMin.second is 60, not an integer from 0 to 59',
+      },
     ]);
     expect(
       messageOf(() => dateTimeParser({ min: { ...dateTime('2026-01-01T00:00:00Z'), year: -1 } })),
@@ -496,12 +553,40 @@ describe('options no parser can be built with', () => {
       fractionDigits: 12,
     };
     expect(timeOptionViolations(options)).toEqual([
-      { option: 'EXCLUSIVE_MAX', violation: 'OUT_OF_RANGE' },
-      { option: 'MIN', violation: 'CONFLICT', other: 'EXCLUSIVE_MIN' },
-      { option: 'MAX', violation: 'CONFLICT', other: 'EXCLUSIVE_MAX' },
-      { option: 'MIN', violation: 'CONFLICT', other: 'MAX' },
-      { option: 'FRACTION_DIGITS', violation: 'OUT_OF_RANGE' },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'exclusiveMax',
+        message: 'exclusiveMax.minute is 60, not an integer from 0 to 59',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'exclusiveMin',
+        message:
+          'min 12:00:00Z and exclusiveMin 11:00:00Z are both set, and a lower bound is one or the other',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'max',
+        other: 'exclusiveMax',
+        message:
+          'max 10:00:00Z and exclusiveMax a value out of its range are both set, and an upper bound is one or the other',
+      },
+      {
+        rule: 'CONFLICT',
+        option: 'min',
+        other: 'max',
+        message:
+          'min 12:00:00Z and max 10:00:00Z leave nothing between them: the lower is after the upper',
+      },
+      {
+        rule: 'OUT_OF_RANGE',
+        option: 'fractionDigits',
+        message:
+          'fractionDigits is 12, outside 0 to 9, the fractional-second digits of a nanosecond',
+      },
     ]);
+    expect(timeOptionViolations(options).every((found) => Object.isFrozen(found))).toBe(true);
     expect(messageOf(() => timeParser(options))).toBe(
       'exclusiveMax.minute is 60, not an integer from 0 to 59',
     );

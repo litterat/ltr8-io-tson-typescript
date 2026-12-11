@@ -39,11 +39,29 @@ import {
 } from './errors.js';
 import { requireString } from './quote.js';
 
-/** One reason a set of options makes no parser: the option at fault, and why, for a person. */
+/**
+ * What is wrong with options that make no parser:
+ *
+ * - `EMPTY`: `within` or `schemes` is an empty list, which admits nothing.
+ * - `OUT_OF_RANGE`: the option's value, or the entry of its list at
+ *   {@link OptionViolation.index}, is not one the option can have: a prefix length outside the
+ *   family's, or a network of the other family.
+ * - `CONFLICT`: the option and {@link OptionViolation.other} admit no value between them:
+ *   `minPrefix` above `maxPrefix`.
+ */
+export type OptionRule = 'EMPTY' | 'OUT_OF_RANGE' | 'CONFLICT';
+
+/** One reason options make no parser, as frozen plain data. */
 export interface OptionViolation<Option extends string> {
-  /** The option's name, as the options object spells it. */
+  /** What is wrong. */
+  readonly rule: OptionRule;
+  /** The option at fault, named as the options object spells it. */
   readonly option: Option;
-  /** What is wrong with it, in English. Its words may change. */
+  /** For `CONFLICT`: the option it admits no value with. Absent otherwise. */
+  readonly other?: Option;
+  /** Where the fault is one entry of a list option: that entry's index in the list. */
+  readonly index?: number;
+  /** The violation in words, for reading: it may change. */
   readonly message: string;
 }
 
@@ -128,10 +146,16 @@ function networkList<Option extends string>(
   const entries = list(value, option);
   if (entries === undefined) return undefined;
   if (option === 'within' && entries.length === 0) {
-    violations.push({ option, message: 'within is empty, so the parser would admit nothing' });
+    violations.push(
+      Object.freeze({
+        rule: 'EMPTY',
+        option,
+        message: 'within is empty, so the parser would admit nothing',
+      }),
+    );
   }
   const networks: NetworkBits[] = [];
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     if (typeof entry !== 'string') {
       throw new TypeError(`${option} must hold networks`);
     }
@@ -140,10 +164,14 @@ function networkList<Option extends string>(
       throw new TypeError(`${option} must hold networks`);
     }
     if (read.family !== family) {
-      violations.push({
-        option,
-        message: `${option} holds ${entry}, which is not an ${familyLabel(family)} network`,
-      });
+      violations.push(
+        Object.freeze({
+          rule: 'OUT_OF_RANGE',
+          option,
+          index,
+          message: `${option} holds ${entry}, which is not an ${familyLabel(family)} network`,
+        }),
+      );
     } else {
       networks.push(read);
     }
@@ -368,12 +396,15 @@ function checkBound(
 ): void {
   const bits = familyOctets(family) * 8;
   if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > bits)) {
-    violations.push({
-      option,
-      message:
-        `${option} ${String(value)} is outside 0-${String(bits)}, the prefix lengths of an ` +
-        `${familyLabel(family)} network`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'OUT_OF_RANGE',
+        option,
+        message:
+          `${option} ${String(value)} is outside 0-${String(bits)}, the prefix lengths of an ` +
+          `${familyLabel(family)} network`,
+      }),
+    );
   }
 }
 
@@ -395,10 +426,14 @@ function cidrOptions(
   checkBound(family, 'minPrefix', minPrefix, violations);
   checkBound(family, 'maxPrefix', maxPrefix, violations);
   if (minPrefix !== undefined && maxPrefix !== undefined && minPrefix > maxPrefix) {
-    violations.push({
-      option: 'minPrefix',
-      message: `minPrefix ${String(minPrefix)} is above maxPrefix ${String(maxPrefix)}`,
-    });
+    violations.push(
+      Object.freeze({
+        rule: 'CONFLICT',
+        option: 'minPrefix',
+        other: 'maxPrefix',
+        message: `minPrefix ${String(minPrefix)} is above maxPrefix ${String(maxPrefix)}`,
+      }),
+    );
   }
   const within = networkList<CidrOption>(family, 'within', options.within, violations);
   const excluding =

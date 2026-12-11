@@ -350,17 +350,18 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
   first entry it refuses, with a message and no code: every entry of `types` in order, then each
   entry of `suffixes`, a `+` judged before the name.
 - **Here:** `mediaTypeOptionViolations(options)` returns every violation in that order, each
-  frozen: `{ option: 'types' | 'suffixes', reason: 'EMPTY', message }` for a list that is empty,
-  and `{ option, index, name, reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS', message }` for an
-  entry; `mediaTypeParser` throws `RangeError(first.message)`. The message is the Java's sentence
-  with the entry quoted in `"` and escaped as an error's text is.
-- **Why:** the port's rules ask for the violations as plain data in the order the Java's `validate`
-  reports them, and the Java has none to take the shape and the codes from. The three reason
-  names are this port's. An empty list is refused by the owner's ruling for the seven: a list is
+  frozen, in the seven libraries' one shape: `{ rule: 'EMPTY', option, message }` for a list
+  that is empty, and `{ rule: 'OUT_OF_RANGE', option, index, message }` for an entry that is no
+  name or a suffix that holds `+`, `option` being `types` or `suffixes`. No two options
+  conflict, so no violation has an `other`. `mediaTypeParser` throws `RangeError(first.message)`.
+  The message is the Java's sentence with the entry quoted in `"` and escaped as an error's text
+  is, and is what tells a `+` from a name refused; the entry itself is the caller's, at `index`.
+- **Why:** the port's rules ask for the violations as plain data in the order the Java's `build()`
+  judges them, in the shape and rules the seven share (`README.md`). An empty list is refused by the owner's ruling for the seven: a list is
   the set it holds, and an empty admitting list admits nothing, so no parser is made with it
   (`options.refused-empty.*`). `parser.options` holds a list as it was given and leaves out a
   list not given, an unset option being no list at all.
-- **Needs:** the shape and the three codes confirmed, or the Java given a `validate` to copy.
+- **Needs:** none: the shape is the owner's ruling for the seven.
 
 ## A refusal without an exception, and what the library does not port
 

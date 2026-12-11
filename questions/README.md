@@ -91,9 +91,28 @@ Each library answers these the same way, and each file states its own case.
   cases stating a position for every reason.
 - **Text is a `string`, and in three libraries a `Uint8Array` of its octets** (`uuid`,
   `datetime`, `jsonpointer`), by the same functions and not a second set of names.
-- **A violation of the options is data.** `<x>OptionViolations` lists every one; where the
-  reference has no `validate` to copy (bytes, the media type), the shape and the names are this
-  port's.
+- **A violation of the options is data, in one shape.** `<x>OptionViolations` lists every one,
+  in the order the factory judges them, and the factory throws a `RangeError` in the words of
+  the first. Each is frozen plain data, `{ rule, option, other?, index?, message }`: `option`
+  and `other` named as the options object spells them, `index` the place of the entry at fault
+  where that is one entry of a list, `message` for reading and free to change. Three rules, the
+  same in every library:
+  - `EMPTY`: an admitting list holds nothing, so the parser would admit nothing (`variants`,
+    `versions`, `types`, `suffixes`, `within`, `schemes`).
+  - `OUT_OF_RANGE`: the option's value, or the entry at `index`, is not one the option can have:
+    a negative length, a version outside 0 to 15, `fractionDigits` outside 0 to 9, a step not
+    above zero, a bound that is no value of the format, a media type entry that is no name, a
+    network of the other family, a prefix length outside the family's.
+  - `CONFLICT`: the option and `other` admit no value between them: both forms of one bound, a
+    lower bound above the upper, two bounds one value that an exclusive one excludes, no
+    multiple of `multipleOf` between the bounds (`other` the lower bound), a length outside
+    `minLength` and `maxLength`, `versions` beside `variants` without `IETF`, `minPrefix` above
+    `maxPrefix`.
+
+  The rule names are the reference's UUID `validate`'s, the one list the reference has; the
+  shape is the owner's ruling for the seven. A hub case states only `{"options": true}`, so no
+  case holds a violation's fields.
+
 - **A newer host type would change a value.** `Temporal` for the dates, times and the time a
   UUID carries; `Uint8Array.fromBase64` and its kin for octets. Neither is on the oldest runtime
   admitted.
