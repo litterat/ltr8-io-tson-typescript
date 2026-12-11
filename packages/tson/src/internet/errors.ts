@@ -20,8 +20,8 @@ function words(reason: string): string {
 }
 
 /** ` at index N`, or nothing where a reason names no place. */
-function at(index: number): string {
-  return index < 0 ? '' : ` at index ${String(index)}`;
+function at(index: number | undefined): string {
+  return index === undefined ? '' : ` at index ${String(index)}`;
 }
 
 /** An address family, as the two differ in a message and in a width. */
@@ -316,7 +316,8 @@ export class MacAddressSyntaxError extends SyntaxError {
  * - `BIDI_RULE`: the name holds right-to-left text and a label breaks RFC 5893's Bidi rule:
  *   `idnaViolation` says which condition. The index is the first character of the first label
  *   that breaks it.
- * - `NAME_TOO_LONG`: the name is more than 253 octets in its A-label form; the index is -1.
+ * - `NAME_TOO_LONG`: the name is more than 253 octets in its A-label form; it names no place,
+ *   and the refusal has no index.
  * - `ZONE_IDENTIFIER`: a host holding `:` or beginning `[` carries a zone identifier, which is
  *   local to one machine; the index is its `%`.
  * - `NOT_IPV6`: a host holding `:` or beginning `[` is not an IPv6 address, bare or in brackets
@@ -354,10 +355,13 @@ export class HostSyntaxError extends SyntaxError {
   readonly reason: HostSyntaxReason;
 
   /**
-   * The index, from 0, the {@link reason} names, or -1 where it names none. It counts UTF-16
-   * units. ASCII letters are folded before a label is judged, which moves no index.
+   * The index, from 0, the {@link reason} names, absent where it names none (`NAME_TOO_LONG`).
+   * It counts UTF-16 units, what `String.prototype.charAt` takes: a label before it may hold a
+   * supplementary character, which is two. ASCII letters are folded before a label is judged,
+   * which moves no index. Where it is absent the error has no such property, so `'index' in
+   * error` is false.
    */
-  readonly index: number;
+  declare readonly index?: number;
 
   /** The text that was refused, as given. */
   readonly text: string;
@@ -380,14 +384,16 @@ export class HostSyntaxError extends SyntaxError {
   constructor(
     form: 'a host name' | 'a host',
     reason: HostSyntaxReason,
-    index: number,
+    index: number | undefined,
     detail: string,
     text: string,
     idnaViolation?: IdnaViolation,
   ) {
     super(`not ${form}: ${words(reason)}${at(index)} in ${quote(text)}`);
     this.reason = reason;
-    this.index = index;
+    if (index !== undefined) {
+      this.index = index;
+    }
     this.text = text;
     this.detail = detail;
     if (idnaViolation !== undefined) {
@@ -549,23 +555,46 @@ export class IriConstraintError extends RangeError {
 }
 
 /**
- * What was wrong with a text refused as a mailbox. The text is judged from the left and refused
- * at its first fault: a character that cannot continue the mailbox, or the text's end where it
- * cannot end.
+ * What was wrong with a text refused as a mailbox.
+ *
+ * **The order a mailbox is judged in**, which decides the reason where text breaks two rules: the
+ * local part from the left up to the first `@`, refused at its first fault; then `MISSING_AT`,
+ * `LOCAL_PART_TOO_LONG` and `EMPTY_DOMAIN`; then a second `@`; then, without
+ * `allowInternationalized`, a character beyond US-ASCII in the domain; then the domain as a host
+ * name. Under `allowDotAtomDomain` the whole text is read from the left, the domain as the local
+ * part is, and the two length reasons do not arise.
  *
  * - `MISSING_AT`: the text ends with no `@`, each of its characters `atext` or a dot that follows
  *   an atom; the index is the text's length.
  * - `SECOND_AT`: an `@` after the first; the index is that `@`.
  * - `EMPTY_LOCAL_PART`: the text begins with the `@`; the index is that `@`.
  * - `EMPTY_DOMAIN`: the text ends with the `@`; the index is the text's length.
- * - `EMPTY_ATOM`: a dot that begins a side, follows a dot, or ends a side: an atom with no
- *   character. The index is where the atom's first character belongs, which holds the dot, the
- *   `@`, or is the text's length.
- * - `CHARACTER`: a character other than `atext`, `.` or `@`, any character beyond US-ASCII among
- *   them; the index is that character, the first unit of a surrogate pair.
+ * - `EMPTY_ATOM`: a dot that begins the local part, follows a dot, or ends the local part, and
+ *   the domain's too under `allowDotAtomDomain`: an atom with no character. The index is where
+ *   the atom's first character belongs, which holds the dot, the `@`, or is the text's length.
+ * - `CHARACTER`: a character other than `atext`, `.` or `@` in the local part, or in the domain
+ *   under `allowDotAtomDomain`; or, without `allowInternationalized`, a character beyond US-ASCII
+ *   in a host-name domain. Beyond US-ASCII, `atext` under that option is any character but a
+ *   surrogate standing alone. The index is that character, the first unit of a surrogate pair.
+ * - `LOCAL_PART_TOO_LONG`: the local part is more than 64 octets of UTF-8 (RFC 5321 section
+ *   4.5.3.1.1); it names no place, and the refusal has no index.
+ * - `DOMAIN`: the domain is not a host name, as `parseHostName` judges one; the index is where
+ *   that judgement refuses it, counted from the mailbox's start, and the `cause` is its
+ *   {@link HostSyntaxError}.
+ * - `DOMAIN_TOO_LONG`: the domain is a host name of more than 253 octets in its A-label form,
+ *   beyond RFC 5321 section 4.5.3.1.2's 255 with the root; it names no place, and the refusal
+ *   has no index.
  */
 export type MailboxSyntaxReason =
-  'MISSING_AT' | 'SECOND_AT' | 'EMPTY_LOCAL_PART' | 'EMPTY_DOMAIN' | 'EMPTY_ATOM' | 'CHARACTER';
+  | 'MISSING_AT'
+  | 'SECOND_AT'
+  | 'EMPTY_LOCAL_PART'
+  | 'EMPTY_DOMAIN'
+  | 'EMPTY_ATOM'
+  | 'CHARACTER'
+  | 'LOCAL_PART_TOO_LONG'
+  | 'DOMAIN'
+  | 'DOMAIN_TOO_LONG';
 
 const MAILBOX_MESSAGES: Readonly<Record<MailboxSyntaxReason, string>> = Object.freeze({
   MISSING_AT: "expected '@'",
@@ -574,9 +603,12 @@ const MAILBOX_MESSAGES: Readonly<Record<MailboxSyntaxReason, string>> = Object.f
   EMPTY_DOMAIN: "expected a domain after '@'",
   EMPTY_ATOM: 'expected an atom',
   CHARACTER: "expected an atext character, '.' or '@'",
+  LOCAL_PART_TOO_LONG: 'expected a local part of at most 64 octets',
+  DOMAIN: 'expected a host name as the domain',
+  DOMAIN_TOO_LONG: 'expected a domain of at most 253 octets',
 });
 
-/** Thrown when text is not a mailbox. */
+/** Thrown when text is not a mailbox under the options it was read with. */
 export class MailboxSyntaxError extends SyntaxError {
   override readonly name = 'MailboxSyntaxError';
 
@@ -584,14 +616,33 @@ export class MailboxSyntaxError extends SyntaxError {
   readonly reason: MailboxSyntaxReason;
 
   /**
-   * The index, from 0, the {@link reason} names. Every character before it is ASCII, so it is the
-   * same counted in UTF-16 units, in code points or in UTF-8 octets.
+   * The index, from 0, the {@link reason} names, absent where it names none
+   * (`LOCAL_PART_TOO_LONG`, `DOMAIN_TOO_LONG`). It counts UTF-16 units, what
+   * `String.prototype.charAt` takes: under `allowInternationalized` a character before it may be
+   * a supplementary one, which is two. Where it is absent the error has no such property, so
+   * `'index' in error` is false.
    */
-  readonly index: number;
+  declare readonly index?: number;
 
-  constructor(reason: MailboxSyntaxReason, index: number, text: string) {
-    super(`not a mailbox: ${MAILBOX_MESSAGES[reason]} at index ${String(index)} in ${quote(text)}`);
+  /**
+   * The domain's own refusal where the {@link reason} is `DOMAIN` or `DOMAIN_TOO_LONG`, its
+   * index counted from the domain's start, and otherwise absent.
+   */
+  declare readonly cause?: HostSyntaxError;
+
+  constructor(
+    reason: MailboxSyntaxReason,
+    index: number | undefined,
+    text: string,
+    cause?: HostSyntaxError,
+  ) {
+    super(
+      `not a mailbox: ${MAILBOX_MESSAGES[reason]}${at(index)} in ${quote(text)}`,
+      cause === undefined ? undefined : { cause },
+    );
     this.reason = reason;
-    this.index = index;
+    if (index !== undefined) {
+      this.index = index;
+    }
   }
 }

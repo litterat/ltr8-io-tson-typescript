@@ -86,8 +86,8 @@ describe('the message of a refusal', () => {
     ],
     [
       'a mailbox',
-      () => parseMailbox('a@b\u007F'),
-      "not a mailbox: expected an atext character, '.' or '@' at index 3 in \"a@b\\u007F\"",
+      () => parseMailbox('a\u007F@b'),
+      "not a mailbox: expected an atext character, '.' or '@' at index 1 in \"a\\u007F@b\"",
     ],
     [
       'an address an option refuses',

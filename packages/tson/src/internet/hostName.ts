@@ -67,7 +67,8 @@ export interface JudgedName {
 /** A host refused, as plain data: what a judgement answers, so that only a throwing form builds an error. */
 export interface HostRefusal {
   readonly reason: HostSyntaxReason;
-  readonly index: number;
+  /** In UTF-16 units; absent where the reason names no place. */
+  readonly index?: number;
   readonly detail: string;
   readonly idnaViolation?: IdnaViolation;
   /** Whether the detail ends with the fix {@link suggestion} names, found only for the error. */
@@ -389,7 +390,6 @@ export function judgeHostName(text: string): JudgedName | HostRefusal {
   if (ascii.length > MAX_NAME_OCTETS) {
     return {
       reason: 'NAME_TOO_LONG',
-      index: -1,
       detail:
         `is ${String(ascii.length)} octets as A-labels, and a host name is at most ` +
         String(MAX_NAME_OCTETS),

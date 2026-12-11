@@ -3,7 +3,7 @@
  * RFC 3987), IPv4 and IPv6 addresses (RFC 3986, RFC 4291, written in RFC 5952's form), CIDR
  * networks (RFC 4632, RFC 4291), EUI-48 and EUI-64 addresses (RFC 9542), host names (RFC 1123
  * and IDNA2008, RFC 5890 to 5893, with RFC 3492's Punycode), hosts (RFC 3987's `ihost` with a DNS
- * name) and mailboxes (RFC 5322's `addr-spec` as `dot-atom-text`).
+ * name) and mailboxes (RFC 5321's `Mailbox` with a `Dot-string` local part).
  *
  * A parse returns a value or refuses the text; it never rewrites the text into something it
  * would accept. Each format reads three ways: `parse...` returns the value or throws,
@@ -137,14 +137,18 @@ export {
   type Uri,
 } from './iri.js';
 
-// Mailboxes.
+// Mailboxes, and a mailbox widened by options.
 export {
   isValidMailbox,
   mailboxDomain,
   mailboxLocalPart,
+  mailboxParser,
   parseMailbox,
   tryParseMailbox,
   type Mailbox,
+  type MailboxParser,
+  type MailboxParserOptions,
+  type ResolvedMailboxParserOptions,
 } from './mailbox.js';
 
 // IDNA2008 over one label of a domain name: the derived property, the Bidi rule and Punycode.
@@ -152,6 +156,7 @@ export {
   idnaCharacterViolation,
   idnaPermitted,
   idnaProperty,
+  type IdnaCharacterViolation,
   type IdnaProperty,
   type IdnaRule,
   type IdnaViolation,

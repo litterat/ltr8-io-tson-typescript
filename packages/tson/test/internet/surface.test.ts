@@ -83,6 +83,7 @@ describe('the surface of the library', () => {
         'isValidMailbox',
         'mailboxLocalPart',
         'mailboxDomain',
+        'mailboxParser',
         // IDNA2008 over one label.
         'IDNA_UNICODE_VERSION',
         'idnaProperty',
