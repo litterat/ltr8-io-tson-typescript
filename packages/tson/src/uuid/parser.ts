@@ -2,7 +2,9 @@ import {
   UuidConstraintError,
   UuidSyntaxError,
   type UuidConstraint,
+  type UuidRefusal,
   type UuidSyntaxReason,
+  type UuidSyntaxRefusal,
 } from './errors.js';
 import { uuidVariant, uuidVersion, type UuidVariant } from './fields.js';
 import { minted, type Uuid } from './uuid.js';
@@ -58,6 +60,15 @@ export interface UuidParser {
   readonly tryParse: (text: string | Uint8Array) => Uuid | undefined;
   /** Whether `parse` would return a UUID. It throws nothing. */
   readonly isValid: (text: string | Uint8Array) => boolean;
+  /**
+   * Why `parse` would refuse `text`, as data and without an error made, or `undefined` where it
+   * would return a UUID: where the text is not a UUID's, the reason and the index a
+   * `UuidSyntaxError` states, and where it is and an option refuses the UUID, the constraint and
+   * the UUID a `UuidConstraintError` states. The answer is frozen.
+   *
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+   */
+  readonly refusal: (text: string | Uint8Array) => UuidRefusal | undefined;
   /** The first option the UUID breaks, or `undefined` where every one admits it. */
   readonly violation: (uuid: Uuid) => UuidConstraint | undefined;
   /** The options as the parser holds them: each list as given, an unset one empty. Frozen. */
@@ -96,12 +107,9 @@ const VARIANTS: Readonly<Record<UuidVariant, true>> = {
  * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
 export function parseUuid(text: string | Uint8Array): Uuid {
-  if (!isText(text)) {
-    throw new TypeError('text must be a string or a Uint8Array');
-  }
-  const index = faultIndex(text);
-  if (index !== undefined) {
-    throw new UuidSyntaxError(reasonAt(index, text), index, text);
+  const refusal = uuidRefusal(text);
+  if (refusal !== undefined) {
+    throw new UuidSyntaxError(refusal.reason, refusal.index, text);
   }
   return lowerCase(text);
 }
@@ -117,6 +125,22 @@ export function tryParseUuid(text: string | Uint8Array): Uuid | undefined {
 /** Whether {@link parseUuid} would return a UUID. It throws nothing. */
 export function isValidUuid(text: string | Uint8Array): boolean {
   return isText(text) && faultIndex(text) === undefined;
+}
+
+/**
+ * Why and where {@link parseUuid} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return a UUID. The answer is frozen, and is what the
+ * `UuidSyntaxError` of {@link parseUuid} states: the same reason and the same index, which
+ * counts the UTF-16 units of a string and the octets of an array.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ */
+export function uuidRefusal(text: string | Uint8Array): UuidSyntaxRefusal | undefined {
+  if (!isText(text)) {
+    throw new TypeError('text must be a string or a Uint8Array');
+  }
+  const index = faultIndex(text);
+  return index === undefined ? undefined : Object.freeze({ reason: reasonAt(index, text), index });
 }
 
 /** Judged as `unknown`: a caller without types can pass anything. */
@@ -240,7 +264,17 @@ export function uuidParser(options: UuidParserOptions = {}): UuidParser {
     return tryParse(text) !== undefined;
   }
 
-  return Object.freeze({ parse, tryParse, isValid, violation, options: held });
+  function refusal(text: string | Uint8Array): UuidRefusal | undefined {
+    const syntax = uuidRefusal(text);
+    if (syntax !== undefined) {
+      return syntax;
+    }
+    const uuid = lowerCase(text);
+    const broken = violation(uuid);
+    return broken === undefined ? undefined : Object.freeze({ constraint: broken, uuid });
+  }
+
+  return Object.freeze({ parse, tryParse, isValid, refusal, violation, options: held });
 }
 
 /** The options as a parser holds them, each list a frozen copy, or a `TypeError`. */

@@ -20,6 +20,7 @@ export {
   tryParseUuid,
   uuidOptionViolations,
   uuidParser,
+  uuidRefusal,
   type UuidOption,
   type UuidOptionViolation,
   type UuidParser,
@@ -37,10 +38,13 @@ export {
   type UuidVariant,
 } from './fields.js';
 
-// Why and where a text was refused, and which option refused a UUID.
+// Why and where a text was refused, and which option refused a UUID: thrown, and as data.
 export {
   UuidConstraintError,
   UuidSyntaxError,
   type UuidConstraint,
+  type UuidConstraintRefusal,
+  type UuidRefusal,
   type UuidSyntaxReason,
+  type UuidSyntaxRefusal,
 } from './errors.js';

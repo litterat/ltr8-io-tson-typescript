@@ -32,6 +32,37 @@ const QUOTED = 40;
 export type UuidConstraint = 'VARIANTS' | 'VERSIONS';
 
 /**
+ * Why and where a text is not a UUID's, as data: what `uuidRefusal` answers and a
+ * {@link UuidSyntaxError} states.
+ */
+export interface UuidSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: UuidSyntaxReason;
+  /**
+   * The index, from 0, of the character refused: into the UTF-16 units of a string and into the
+   * octets of an array, as that of a {@link UuidSyntaxError} is. Every reason states one.
+   */
+  readonly index: number;
+}
+
+/**
+ * The option of a parser that refused the UUID a text names, as data: what a
+ * {@link UuidConstraintError} states.
+ */
+export interface UuidConstraintRefusal {
+  /** The first option, in the order a parser judges them, that refused the UUID. */
+  readonly constraint: UuidConstraint;
+  /** The UUID the text names. */
+  readonly uuid: Uuid;
+}
+
+/**
+ * Why a parser refused a text, as data: `'reason' in refusal` where the text is not a UUID's,
+ * `'constraint' in refusal` where it is and an option refused the UUID.
+ */
+export type UuidRefusal = UuidSyntaxRefusal | UuidConstraintRefusal;
+
+/**
  * Thrown by `parseUuid`, and by the `parse` of a parser made by `uuidParser`, when the text is
  * not a UUID's 36-character form, and by nothing else. {@link reason} and {@link index} say what
  * was wrong and where, and are the same in every port of this library. The message is for

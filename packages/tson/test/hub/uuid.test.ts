@@ -10,6 +10,7 @@ import {
   uuidFromBytes,
   uuidOptionViolations,
   uuidParser,
+  uuidRefusal,
   UuidSyntaxError,
   uuidTimestamp,
   uuidTimestampField,
@@ -19,6 +20,7 @@ import {
   type Uuid,
   type UuidParser,
   type UuidParserOptions,
+  type UuidRefusal,
   type UuidVariant,
 } from '../../src/uuid/index.js';
 import {
@@ -42,8 +44,8 @@ import {
 
 /**
  * ltr8-uuid's stated cases, each asked of every entry point of `src/uuid`: the three reads and
- * the three of a parser, of the text as a string and as its octets, the two judges of a
- * parser's options, a parser's judgement of a value, every function over the value read, and
+ * the three of a parser, and the refusal answered as data by each, of the text as a string and
+ * as its octets, the two judges of a parser's options, a parser's judgement of a value, every function over the value read, and
  * the conversion from the 16 octets, which is this library's writer: a `Uuid` is its text.
  */
 
@@ -142,7 +144,7 @@ function question(
   of: string,
   parser: UuidParser,
   plain: boolean,
-): Question<Uuid> {
+): Question<Uuid, UuidRefusal> {
   return {
     raising: {
       ...(plain ? { [`parseUuid(${of})`]: () => parseUuid(text) } : {}),
@@ -171,6 +173,18 @@ function question(
     differs: (value, expected) => jsonDiffers(valueOf(value), expected),
     // A `Uuid` is its lower-case text, so the value read is what is written.
     write: (value) => value,
+    refusal: {
+      ...(plain ? { [`uuidRefusal(${of})`]: () => uuidRefusal(text) } : {}),
+      [`parser.refusal(${of})`]: () => parser.refusal(text),
+    },
+    // The data counts as the error does: UTF-16 units of a string, octets of octets.
+    refused: (answer) =>
+      'constraint' in answer
+        ? { constraint: answer.constraint.toLowerCase() }
+        : {
+            reason: answer.reason,
+            index: typeof text === 'string' ? codePointIndex(text, answer.index) : answer.index,
+          },
   };
 }
 
