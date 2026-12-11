@@ -26,10 +26,12 @@ export {
   type JsonPointer,
 } from './pointer.js';
 
-// The value from its text and from a fragment, each a string or octets.
+// The value from its text and from a fragment, each a string or octets, and why either refuses.
 export {
   isValidJsonPointer,
   isValidJsonPointerFragment,
+  jsonPointerFragmentRefusal,
+  jsonPointerRefusal,
   parseJsonPointer,
   parseJsonPointerFragment,
   tryParseJsonPointer,
@@ -43,5 +45,9 @@ export {
   jsonPointerArrayIndex,
 } from './arrayIndex.js';
 
-// Why and where a text was refused.
-export { JsonPointerSyntaxError, type JsonPointerSyntaxReason } from './errors.js';
+// Why and where a text was refused: thrown, and as data.
+export {
+  JsonPointerSyntaxError,
+  type JsonPointerSyntaxReason,
+  type JsonPointerSyntaxRefusal,
+} from './errors.js';

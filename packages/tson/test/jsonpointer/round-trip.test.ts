@@ -9,7 +9,7 @@ import {
   parseJsonPointer,
   parseJsonPointerFragment,
 } from '../../src/jsonpointer/index.js';
-import { ascii, utf8 } from './support.js';
+import { ascii, generator, utf8 } from './support.js';
 
 /**
  * Any tokens written in either form read back to the same tokens, as a string and as octets,
@@ -40,20 +40,6 @@ const CODE_POINTS: readonly number[] = [
   0x1f600,
   0x10ffff,
 ];
-
-/** A generator of whole numbers below a bound, the same sequence on every run and every host. */
-function generator(seed: number): (bound: number) => number {
-  let state = seed >>> 0;
-  return (bound) => {
-    // xorshift32.
-    state ^= state << 13;
-    state >>>= 0;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    state >>>= 0;
-    return state % bound;
-  };
-}
 
 function token(next: (bound: number) => number): string {
   let out = '';

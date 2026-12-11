@@ -1,13 +1,6 @@
-import { JsonPointerSyntaxError } from './errors.js';
+import { JsonPointerSyntaxError, type JsonPointerSyntaxRefusal } from './errors.js';
 import { minted, type JsonPointer } from './pointer.js';
-import {
-  decodeUtf8,
-  fragmentOctets,
-  scanFragment,
-  scanOctets,
-  scanText,
-  type Fault,
-} from './scan.js';
+import { decodeUtf8, fragmentOctets, scanFragment, scanOctets, scanText } from './scan.js';
 
 /**
  * Reads a pointer from its text, RFC 6901 section 3's: empty, or each token after a `/`, a `~`
@@ -25,9 +18,9 @@ import {
  * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
 export function parseJsonPointer(text: string | Uint8Array): JsonPointer {
-  const fault = faultOfText(checked(text));
-  if (fault !== undefined) {
-    throw new JsonPointerSyntaxError(fault.reason, fault.index, text);
+  const refusal = scanPointer(checked(text));
+  if (refusal !== undefined) {
+    throw new JsonPointerSyntaxError(refusal.reason, refusal.index, text);
   }
   return pointerOfText(text);
 }
@@ -42,7 +35,23 @@ export function tryParseJsonPointer(text: string | Uint8Array): JsonPointer | un
 
 /** Whether {@link parseJsonPointer} would return a pointer. It throws nothing. */
 export function isValidJsonPointer(text: string | Uint8Array): boolean {
-  return isText(text) && faultOfText(text) === undefined;
+  return isText(text) && scanPointer(text) === undefined;
+}
+
+/**
+ * Why and where {@link parseJsonPointer} would refuse `text`, as data and without an error
+ * made, or `undefined` where it would return a pointer. No pointer is made. The answer is
+ * frozen, and is what the `JsonPointerSyntaxError` of {@link parseJsonPointer} states: the same
+ * reason, and the same index, which counts UTF-16 units of a string and octets of a
+ * `Uint8Array`.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ */
+export function jsonPointerRefusal(
+  text: string | Uint8Array,
+): JsonPointerSyntaxRefusal | undefined {
+  const refusal = scanPointer(checked(text));
+  return refusal === undefined ? undefined : Object.freeze(refusal);
 }
 
 /**
@@ -66,9 +75,9 @@ export function isValidJsonPointer(text: string | Uint8Array): boolean {
  * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
 export function parseJsonPointerFragment(text: string | Uint8Array): JsonPointer {
-  const fault = scanFragment(checked(text));
-  if (fault !== undefined) {
-    throw new JsonPointerSyntaxError(fault.reason, fault.index, text);
+  const refusal = scanFragment(checked(text));
+  if (refusal !== undefined) {
+    throw new JsonPointerSyntaxError(refusal.reason, refusal.index, text);
   }
   return pointerOfFragment(text);
 }
@@ -87,7 +96,24 @@ export function isValidJsonPointerFragment(text: string | Uint8Array): boolean {
   return isText(text) && scanFragment(text) === undefined;
 }
 
-function faultOfText(text: string | Uint8Array): Fault | undefined {
+/**
+ * Why and where {@link parseJsonPointerFragment} would refuse `text`, as data and without an
+ * error made, or `undefined` where it would return a pointer. No pointer is made. The answer is
+ * frozen, and is what the `JsonPointerSyntaxError` of {@link parseJsonPointerFragment} states:
+ * the same reason, and the same index, which counts UTF-16 units of a string and octets of a
+ * `Uint8Array`.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ */
+export function jsonPointerFragmentRefusal(
+  text: string | Uint8Array,
+): JsonPointerSyntaxRefusal | undefined {
+  const refusal = scanFragment(checked(text));
+  return refusal === undefined ? undefined : Object.freeze(refusal);
+}
+
+/** Judges a pointer's text, a string or its UTF-8 octets. */
+function scanPointer(text: string | Uint8Array): JsonPointerSyntaxRefusal | undefined {
   return typeof text === 'string' ? scanText(text) : scanOctets(text);
 }
 
