@@ -3,7 +3,8 @@ import { ALL_ON } from './grammars.js';
 
 /**
  * The grammar with every switch on: each of the four alternatives of `number` with its parts as
- * written, what is no number, and the three forms read only through their own entry points.
+ * written, what is no number, the three forms read only through their own entry points, and a
+ * binary32's value.
  */
 const parse = ALL_ON.tryParse;
 
@@ -287,6 +288,49 @@ describe('a hex float', () => {
       expect(ALL_ON.tryParseHexFloat(text)).toBeUndefined();
     },
   );
+});
+
+describe('a binary32', () => {
+  const bits = (value: number): string => {
+    const view = new DataView(new ArrayBuffer(4));
+    view.setFloat32(0, value);
+    return view.getUint32(0).toString(16).padStart(8, '0');
+  };
+
+  it.each([
+    ['1', '3f800000'],
+    ['-0', '80000000'],
+    ['0.1', '3dcccccd'],
+    ['0x1.8p3', '41400000'],
+    ['0x1F', '41f80000'],
+    ['1_000.5', '447a2000'],
+    ['1e39', '7f800000'],
+    ['-1e-46', '80000000'],
+    ['-.inf', 'ff800000'],
+  ])('reads %s as the nearest, %s', (text, expected) => {
+    expect(bits(ALL_ON.parseBinary32(text))).toBe(expected);
+  });
+
+  it('reads .nan as NaN', () => {
+    expect(ALL_ON.parseBinary32('.nan')).toBeNaN();
+  });
+
+  // Through the nearest binary64, which is the point halfway between two binary32 values.
+  it.each([
+    ['0x1.000001000000001p0', '3f800000'],
+    ['1.0000000596046447753906251', '3f800000'],
+  ])('rounds %s twice, to %s', (text, expected) => {
+    expect(bits(ALL_ON.parseBinary32(text))).toBe(expected);
+  });
+
+  it('is refused at the end of the longer prefix a number or a hex float begins with', () => {
+    expect(ALL_ON.binary32Refusal('0x1p')).toStrictEqual({ reason: 'END', index: 4 });
+    expect(ALL_ON.binary32Refusal('0x1p0f')).toStrictEqual({ reason: 'CHARACTER', index: 5 });
+    expect(ALL_ON.binary32Refusal('1f')).toStrictEqual({ reason: 'CHARACTER', index: 1 });
+    expect(ALL_ON.isBinary32(null as unknown as string)).toBe(false);
+    expect(ALL_ON.tryParseBinary32(1 as unknown as string)).toBeUndefined();
+    expect(() => ALL_ON.parseBinary32(1 as unknown as string)).toThrow(TypeError);
+  });
 });
 
 describe('a rational', () => {

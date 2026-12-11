@@ -259,6 +259,28 @@ export function hexFloat(t: string, at: number, g: Switches): number {
   return digits(t, sign(t, i + 1), 10, g);
 }
 
+/**
+ * `binary32 = number / hex-float`, of the whole text from `at`: its end where either rule reads
+ * all of it, and otherwise `~i` at the end of the longer prefix either rule begins with. The two
+ * read no text in common, since a hex float's `p` is no digit of a based integer.
+ */
+export function binary32(t: string, at: number, g: Switches): number {
+  const asNumber = number(t, at, g);
+  if (asNumber === t.length) {
+    return asNumber;
+  }
+  const asHexFloat = hexFloat(t, at, g);
+  if (asHexFloat === t.length) {
+    return asHexFloat;
+  }
+  return ~Math.max(stopped(asNumber), stopped(asHexFloat));
+}
+
+/** The index a rule that read part of a text stopped at: its end, or where it refused. */
+function stopped(result: number): number {
+  return result < 0 ? ~result : result;
+}
+
 /** `rational = [lead-sign] decimal-natural "/" denominator`. */
 export function rational(t: string, at: number, g: Switches): number {
   const i = decimalNatural(t, leadSign(t, at, g), g);

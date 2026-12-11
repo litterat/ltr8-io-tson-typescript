@@ -23,9 +23,10 @@ export function decimalOf(bound: Decimal): TsonDecimal {
 
 /**
  * What `read` answers, a token's exact decimal value. The number library refuses, with a
- * `RangeError`, a decimal whose exponent is past the safe integers, which this processor cannot
- * hold exactly (§5.6 has the value kept as written, never rounded): the token is then refused as
- * none `typeRef` reads, a diagnostic and not a fault.
+ * `RangeError`, a decimal whose scale, the count of its fraction digits less its exponent, is
+ * outside -2^31 to 2^31 - 1, which this processor does not hold (§5.6 has the value kept as
+ * written, never rounded): the token is then refused as none `typeRef` reads, a diagnostic and
+ * not a fault.
  */
 export function heldExactly<T>(typeRef: string, text: string, read: () => T): T {
   try {
@@ -34,8 +35,8 @@ export function heldExactly<T>(typeRef: string, text: string, read: () => T): T 
     if (!(error instanceof RangeError)) throw error;
     throw new TsonAtomParseError(
       typeRef,
-      `'${text}' has an exponent this processor cannot hold exactly`,
-      'an exponent within the safe integers',
+      `'${text}' has a scale this processor does not hold`,
+      'a scale within -2^31 to 2^31 - 1',
       { cause: error },
     );
   }

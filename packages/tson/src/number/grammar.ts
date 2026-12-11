@@ -1,6 +1,7 @@
 import { NumberSyntaxError, type NumberSyntaxReason, type NumberSyntaxRefusal } from './errors.js';
 import type { ComplexForm, HexFloatForm, NumberForm, RationalForm } from './forms.js';
 import {
+  binary32,
   complex,
   complexForm,
   hexFloat,
@@ -13,6 +14,7 @@ import {
   refusal,
   type Switches,
 } from './scanner.js';
+import { hexFloatFormToNumber, numberFormToNumber } from './values.js';
 
 /**
  * The switches of a number grammar. Each is off unless given as `true`, and each adds texts to
@@ -40,11 +42,12 @@ export interface NumberGrammarOptions {
  * A number grammar: its switches, and the entry points that read a text against it. There are
  * four forms, each read only through its own entry points: `number`, which is one of four
  * alternatives no two of which match one text, and beside it a hex float, a rational and a
- * complex number, none of which `parse` reads.
+ * complex number, none of which `parse` reads. A fifth read, `binary32`, takes a `number` or a
+ * hex float to the nearest binary32 and answers that value in place of a form.
  *
- * Each form has four entry points, which read the whole text or nothing: a text the grammar
- * does not match in full is refused, never read as the number it begins with. `scan`, `tryScan`
- * and `scanRefusal` alone read a `number` out of a larger text.
+ * Each has four entry points, which read the whole text or nothing: a text the grammar does not
+ * match in full is refused, never read as the number it begins with. `scan`, `tryScan` and
+ * `scanRefusal` alone read a `number` out of a larger text.
  *
  * - `parse...` answers the form, or throws a {@link NumberSyntaxError} whose reason is
  *   `CHARACTER` or `END` and whose index is the first character no text of the form continues
@@ -112,6 +115,29 @@ export interface NumberGrammar {
   readonly isHexFloat: (text: string) => boolean;
   /** Why and where {@link parseHexFloat} would refuse `text`, or `undefined` where it would not. */
   readonly hexFloatRefusal: (text: string) => NumberSyntaxRefusal | undefined;
+
+  /**
+   * The binary32 nearest the value `text` names in full, a `number` or a `hex-float`, as the
+   * `number` that holds it exactly. A special value reads as what it says and a minus sign is
+   * kept on a zero; a value past the largest finite binary32 is an infinity and one below half
+   * the smallest is a zero, each of the text's sign, so no text is refused for its range.
+   *
+   * The value is rounded twice: to the nearest binary64, as `numberFormToNumber` and
+   * `hexFloatFormToNumber` read it, and that to the nearest binary32 by `Math.fround`, ties to
+   * the even one each time. A text just beside the point halfway between two binary32 values
+   * can so round to the other of the two from the one nearest its exact value:
+   * `0x1.000001000000001p0` reads as 1, where the binary32 nearest it is 1 + 2^-23.
+   */
+  readonly parseBinary32: (text: string) => number;
+  /** The binary32 nearest the value `text` names in full, as {@link parseBinary32} reads it, or `undefined`. */
+  readonly tryParseBinary32: (text: string) => number | undefined;
+  /** Whether `text` is in full a `number` or a `hex-float`. */
+  readonly isBinary32: (text: string) => boolean;
+  /**
+   * Why and where {@link parseBinary32} would refuse `text`, or `undefined` where it would not:
+   * at the end of the longer prefix that a `number` or a `hex-float` begins with.
+   */
+  readonly binary32Refusal: (text: string) => NumberSyntaxRefusal | undefined;
 
   /** The `rational` that `text` is in full, as its form. */
   readonly parseRational: (text: string) => RationalForm;
@@ -196,6 +222,7 @@ function decided(options: NumberGrammarOptions): Switches {
  * hex-float       = [lead-sign] "0x" hex-digits [ "." hex-digits ] hex-exponent
  *                 / [lead-sign] "0x" "." hex-digits hex-exponent
  * hex-exponent    = ( "p" / "P" ) [sign] digits
+ * binary32        = number / hex-float
  * complex         = [lead-sign] magnitude sign magnitude imag-unit
  *                 / [lead-sign] magnitude imag-unit
  * magnitude       = decimal-natural [ "." digits ] [ exponent ]
@@ -220,6 +247,7 @@ export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar
   const hexFloats = entryPoints(hexFloat, hexFloatForm, switches);
   const rationals = entryPoints(rational, rationalForm, switches);
   const complexes = entryPoints(complex, complexForm, switches);
+  const binary32s = entryPoints(binary32, binary32Value, switches);
   /** The end of the `number` at `from`, or the complement of the index it is refused at. */
   const scanned = (text: string, from: number): number => {
     if (typeof text !== 'string') {
@@ -261,6 +289,10 @@ export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar
     tryParseHexFloat: hexFloats.tryParse,
     isHexFloat: hexFloats.is,
     hexFloatRefusal: hexFloats.refusal,
+    parseBinary32: binary32s.parse,
+    tryParseBinary32: binary32s.tryParse,
+    isBinary32: binary32s.is,
+    binary32Refusal: binary32s.refusal,
     parseRational: rationals.parse,
     tryParseRational: rationals.tryParse,
     isRational: rationals.is,
@@ -280,6 +312,18 @@ const SWITCHES_OF = new WeakMap<object, Switches>();
 /** The switches of a grammar {@link numberGrammar} made, or `undefined` for any other value. */
 export function switchesOf(grammar: unknown): Switches | undefined {
   return typeof grammar === 'object' && grammar !== null ? SWITCHES_OF.get(grammar) : undefined;
+}
+
+/**
+ * The binary32 nearest the value of `text`, which {@link binary32} has read in full: through the
+ * nearest binary64, ECMAScript's `Math.fround` being its one conversion to a binary32.
+ */
+function binary32Value(text: string, switches: Switches): number {
+  const value =
+    number(text, 0, switches) === text.length
+      ? numberFormToNumber(numberForm(text, switches))
+      : hexFloatFormToNumber(hexFloatForm(text, switches));
+  return Math.fround(value);
 }
 
 /** Why a text is refused at `index`: its end, or a character no text of the form continues with. */

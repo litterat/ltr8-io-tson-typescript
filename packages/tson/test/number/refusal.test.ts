@@ -143,6 +143,11 @@ function formReads(grammar: NumberGrammar): Readonly<Record<string, Asked>> {
       accepts: grammar.isHexFloat,
       refusal: grammar.hexFloatRefusal,
     },
+    binary32Refusal: {
+      raising: grammar.parseBinary32,
+      accepts: grammar.isBinary32,
+      refusal: grammar.binary32Refusal,
+    },
     rationalRefusal: {
       raising: grammar.parseRational,
       accepts: grammar.isRational,

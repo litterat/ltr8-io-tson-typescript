@@ -20,7 +20,7 @@ declares none there.
 | ------------- | ----: | ----: | ---- | --------------------: |
 | `bytes`       |    11 | 2,757 | all  |                     0 |
 | `uuid`        |    17 | 1,690 | all  |                     0 |
-| `number`      |    15 | 2,954 | all  |                     0 |
+| `number`      |    16 | 3,104 | all  |                     0 |
 | `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,665 | all  |                     0 |
 | `jsonpointer` |    17 | 2,957 | all  |                     0 |
@@ -34,8 +34,9 @@ host's limit. The entries that argue against a case are the ones to read first:
 - `http.md`: a quoted value beyond ASCII is refused, where RFC 9110 admits `obs-text`; a
   parameter's name is RFC 9110's `token`, where RFC 6838 says `restricted-name`, in a family not
   named a choice.
-- `number.md`: a decimal's scale is held to 32 bits and an integer's zeros to 2^31 - 1, which
-  are `BigDecimal`'s and `int`'s.
+- `number.md`: a binary32 is rounded twice, through the nearest binary64, the one difference
+  the hub lists for this port; and `violation` of a `binary64` read is asked of the text's
+  exact value, the hub's README and its contract naming two values.
 - `internet.md`: a reason and its index are one scan's order of judging, which no RFC names.
 
 ## What the cases' contract leaves to a second reader

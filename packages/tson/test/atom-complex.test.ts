@@ -53,11 +53,11 @@ describe('§5.6 complex -- rejected forms', () => {
     expect(() => createComplexParser('complex').read(token('0xFF'))).toThrow(TsonAtomParseError);
   });
 
-  it('refuses a part whose exponent this processor cannot hold exactly', () => {
+  it('refuses a part whose scale this processor does not hold', () => {
     const parser = createComplexParser('complex');
-    expect(() => parser.read(token('1e9007199254740993'))).toThrow(TsonAtomParseError);
-    expect(() => parser.read(token('3+1e9007199254740993i'))).toThrow(TsonAtomParseError);
-    expect(() => parser.read(token('1e-9007199254740993j'))).toThrow(TsonAtomParseError);
+    expect(() => parser.read(token('1e2147483649'))).toThrow(TsonAtomParseError);
+    expect(() => parser.read(token('3+1e2147483649i'))).toThrow(TsonAtomParseError);
+    expect(() => parser.read(token('1e-2147483648j'))).toThrow(TsonAtomParseError);
   });
 });
 
