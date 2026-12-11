@@ -84,11 +84,15 @@ Each library answers these the same way, and each file states its own case.
 
 - **`tryParse` and `isValid` throw nothing.** Given what is no text they answer `undefined`
   and `false`, where the reference throws for `null`. Only `parse` throws a `TypeError`.
-- **A refusal without an exception has no reason or index.** The reference's caller's functions
-  (a value function and a refusal function, per call or bound once) are not here: they exist to
-  avoid allocation on the JVM. So `tryParse` says only that the text was refused, and a caller
-  that wants the reason catches the error `parse` throws. Whether a function that returns the
-  refusal as data belongs on every library is one question, not seven.
+- **A refusal is answered as data, by a function beside the read.** `<x>Refusal(text)`, and
+  `refusal(text)` on a parser, answer why and where a text is refused with no error made:
+  frozen data holding the reason and the index, or the constraint, and what else the error
+  carries, or `undefined` where the text is read. What is no text is a `TypeError`, as it is of
+  `parse`. It is a function that explains a refusal and not a fourth read: `tryParse` answers
+  the accepted text with the bare value and nothing made, and the text is scanned again only
+  once it is refused. The reference's caller's functions (a value function and a refusal
+  function, per call or bound once) are not here; `<X>Refusal` names the data here and the
+  callback there.
 - **A range of a larger text is not read.** `(text, from, to)` is not here: a slice of a string
   is cheap on this host. `number`'s `scan` takes a start, a scan existing to find where a number
   ends.

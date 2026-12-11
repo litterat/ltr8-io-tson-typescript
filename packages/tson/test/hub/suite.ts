@@ -953,6 +953,17 @@ export function judgeRead<V, R extends object = object>(
       continue;
     }
     if (!Object.isFrozen(answer)) out.push(`${name} answered data that is not frozen`);
+    // Held where the library's reason is the case's own: a judge that restates a reason the
+    // hub does not have also drops what that reason carries.
+    if (
+      refused.reason !== undefined &&
+      refused.index === undefined &&
+      'reason' in answer &&
+      answer.reason === refused.reason &&
+      'index' in answer
+    ) {
+      out.push(`${name} answered an index property, and the refusal names no position`);
+    }
     const stated = question.refused?.(answer);
     if (stated === undefined) {
       out.push(`${name} answered ${JSON.stringify(answer)}, expected ${refusalText(refused)}`);

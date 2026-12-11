@@ -47,7 +47,7 @@ in the Java and an absent property here.
 | Options that make no parser             | `IllegalArgumentException` from `build()`                                     | `RangeError` from `numberParser`; `numberOptionViolations(options)` lists each as `{ rule, option, message }`                                                                     |
 | Why they make none                      | the message                                                                   | `NumberOptionRule`: `MIN_AND_EXCLUSIVE_MIN`, `MAX_AND_EXCLUSIVE_MAX`, `MULTIPLE_OF_NOT_POSITIVE`, `LOWER_ABOVE_UPPER`, `BOUNDS_EXCLUDE_THEIR_VALUE`, `NO_MULTIPLE_BETWEEN_BOUNDS` |
 | A refusal answered without an exception | `NumberRefusal<T>`, and `NumberRefusal.throwing()`                            | `grammar.refusal`, `scanRefusal`, `<form>Refusal` and `parser.<target>Refusal`: frozen data, a `NumberSyntaxRefusal` or a `NumberConstraintRefusal`, or `undefined`               |
-| An argument of the wrong type           | `NullPointerException` for `null`                                             | `TypeError` from a `parse...` or `scan`; `undefined` or `false` from the others                                                                                                   |
+| An argument of the wrong type           | `NullPointerException` for `null`                                             | `TypeError` from a `parse...`, a `scan` or a `...Refusal`; `undefined` or `false` from the others                                                                                 |
 
 ## The typed reads
 
@@ -89,7 +89,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 
 ## What is not done
 
-- **Ranges, the caller's refusal function, the readers bound once, and the allocation and speed
+- **Ranges, the caller's refusal callback, the readers bound once, and the allocation and speed
   tables** of the Java are not ported, by the port's rules. `scan` alone reads from a place in a larger
   text. See the entries on `NumberRefusal` and on `scan`.
 - **No text of a binary32 at its own shortest length**, the Java's `floatToken(Float)`, and no
@@ -414,7 +414,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   there.
 - **Here:** `json/lexer.ts`'s `scanNumber` reads the run of number characters (`0-9`, `-`, `+`,
   `.`, `e`, `E`) through the cursor, suspending wherever the input starves, asks
-  `JSON_NUMBER_GRAMMAR.scan` where the number ends, and gives back to the cursor what the number
+  `JSON_NUMBER_GRAMMAR.tryScan` where the number ends, and `scanRefusal` where it is none, and gives back to the cursor what the number
   did not take, to be read again before the input. The four messages are chosen as the Java
   chooses them, by the character before the refusal. Every token, text, message and position is
   as before: the two lexers were compared over every text to five characters of a twelve-letter

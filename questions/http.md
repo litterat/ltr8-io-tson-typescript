@@ -56,7 +56,8 @@ subtype named by RFC 6838's `restricted-name`, with RFC 6839's structured syntax
 as a difference.
 
 - A `media-type` case is asked of `parseMediaType`, `tryParseMediaType` and `isValidMediaType`
-  where it sets no option, and always of a parser's `parse`, `tryParse` and `isValid`, built by
+  where it sets no option, and always of a parser's `parse`, `tryParse` and `isValid`, and of
+  `mediaTypeRefusal` and the parser's `refusal` as each raising read is, the parser built by
   `mediaTypeParser` from the case's options with `mediaTypeOptionViolations` beside it. The value
   read is held to the case's, `mediaTypeSuffix` giving its `suffix` and `mediaTypeText` its
   `written`. Beyond what the contract asks: `parser.violation` of the media type read,
@@ -81,7 +82,7 @@ fails the case where it could be read as no index.
 - **No raising read of a name alone.** The hub's `restricted-name` format states a reason and an
   index, and the library, as the Java's, answers a name with a boolean (its entry below).
 - **Not ported**, each for the reason its entry gives: the `(text, from, to)` ranges,
-  `MediaTypeValue`, `MediaTypeRefusal`, `MediaTypeReader`, `MediaTypeParser.reader`,
+  `MediaTypeValue`, the caller's `MediaTypeRefusal` callback, `MediaTypeReader`, `MediaTypeParser.reader`,
   `MediaType.of`, the static `MediaTypeSyntaxException.detail(...)`, `text()`, `hashCode`,
   `MediaTypeParser.ANY`, and `MediaTypeParseAllocationTest`.
 - **No value is made from parts.** A caller that holds a type, a subtype and parameters writes
