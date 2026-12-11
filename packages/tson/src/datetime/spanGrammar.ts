@@ -1,13 +1,14 @@
 /**
- * The one scanner behind every reading of a duration and a period. Where `refuse` is false a
- * fault answers undefined and nothing is thrown, so that the forms that do not throw build no
- * error and catch none. The form is walked once from the left, each component added to the sum
- * as it is passed, and what the walk found is judged after it in the order `SpanSyntaxReason`
- * states. The sum is a `bigint`, so it is exact whatever the digits, and a value is built only
- * from a sum in range.
+ * The one scanner behind every reading of a duration and a period. A fault is answered and
+ * never thrown: where `explain`, as the frozen data of why and where, of which a read that
+ * raises makes its error and which a refusal function returns; and otherwise as undefined, so
+ * that the forms that only say whether a text is read build nothing. The form is walked once
+ * from the left, each component added to the sum as it is passed, and what the walk found is
+ * judged after it in the order `SpanSyntaxReason` states. The sum is a `bigint`, so it is exact
+ * whatever the digits, and a value is built only from a sum in range.
  */
 
-import { shown, SpanSyntaxError, type SpanSyntaxReason } from './errors.js';
+import { shown, type SpanSyntaxReason, type SpanSyntaxRefusal } from './errors.js';
 import {
   FEWEST_MONTHS,
   LONGEST_NANOSECONDS,
@@ -43,9 +44,12 @@ const UPPER_T = 0x54;
 const UPPER_W = 0x57;
 const UPPER_Y = 0x59;
 
-export function scanDuration(text: string, refuse: true): Duration;
-export function scanDuration(text: string, refuse: boolean): Duration | undefined;
-export function scanDuration(text: string, refuse: boolean): Duration | undefined {
+/** What a scan answers of a text it refuses: the refusal where it explains, and else nothing. */
+type Refused = SpanSyntaxRefusal | undefined;
+
+export function scanDuration(text: string, explain: true): Duration | SpanSyntaxRefusal;
+export function scanDuration(text: string, explain: false): Duration | undefined;
+export function scanDuration(text: string, explain: boolean): Duration | Refused {
   const to = text.length;
   let i = 0;
   const negative = i < to && text.charCodeAt(i) === MINUS;
@@ -54,8 +58,7 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
   }
   if (i === to || text.charCodeAt(i) !== UPPER_P) {
     const reason = i === to ? 'END' : 'DESIGNATOR';
-    refused(refuse, true, reason, i, negative ? P : SIGN_OR_P, text);
-    return;
+    return refused(explain, true, reason, i, negative ? P : SIGN_OR_P, text);
   }
   i++;
   let sum = 0n;
@@ -65,17 +68,14 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
     const start = i;
     i = digitsEnd(text, i);
     if (i === to) {
-      refused(refuse, true, 'END', i, "'W' or 'D'", text);
-      return;
+      return refused(explain, true, 'END', i, "'W' or 'D'", text);
     }
     const d = text.charCodeAt(i);
     if (d === UPPER_Y || d === UPPER_M) {
-      refused(refuse, true, 'COMPONENT', i, '', text);
-      return;
+      return refused(explain, true, 'COMPONENT', i, '', text);
     }
     if (d !== UPPER_W && d !== UPPER_D) {
-      refused(refuse, true, 'DESIGNATOR', i, "'W' or 'D'", text);
-      return;
+      return refused(explain, true, 'DESIGNATOR', i, "'W' or 'D'", text);
     }
     sum = amount(text, start, i) * (d === UPPER_W ? NANOS_PER_WEEK : NANOS_PER_DAY);
     if (sum > LONGEST_NANOSECONDS) {
@@ -84,15 +84,20 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
     any = true;
     i++;
     if (d === UPPER_W && i < to) {
-      refused(refuse, true, 'TRAILING', i, '', text);
-      return;
+      return refused(explain, true, 'TRAILING', i, '', text);
     }
   }
   let fraction = -1;
   if (i < to) {
     if (text.charCodeAt(i) !== UPPER_T) {
-      refused(refuse, true, any ? 'DESIGNATOR' : 'DIGIT', i, any ? "'T'" : "a digit or 'T'", text);
-      return;
+      return refused(
+        explain,
+        true,
+        any ? 'DESIGNATOR' : 'DIGIT',
+        i,
+        any ? "'T'" : "a digit or 'T'",
+        text,
+      );
     }
     i++;
     // A `T` may end the text: after a day it is the day alone, and with no component before it
@@ -100,15 +105,13 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
     let passed = 0;
     while (i < to) {
       if (!isDigit(text.charCodeAt(i))) {
-        refused(refuse, true, 'DIGIT', i, DIGIT, text);
-        return;
+        return refused(explain, true, 'DIGIT', i, DIGIT, text);
       }
       const start = i;
       i = digitsEnd(text, i);
       const expected = TIME_DESIGNATORS[passed] ?? '';
       if (i === to) {
-        refused(refuse, true, 'END', i, expected, text);
-        return;
+        return refused(explain, true, 'END', i, expected, text);
       }
       let c = text.charCodeAt(i);
       let nano = 0n;
@@ -116,25 +119,21 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
       if (c === DOT) {
         fraction = ++i;
         if (i === to || !isDigit(text.charCodeAt(i))) {
-          refused(refuse, true, i === to ? 'END' : 'DIGIT', i, DIGIT, text);
-          return;
+          return refused(explain, true, i === to ? 'END' : 'DIGIT', i, DIGIT, text);
         }
         i = digitsEnd(text, i);
         if (i === to || text.charCodeAt(i) !== UPPER_S) {
-          refused(refuse, true, i === to ? 'END' : 'DESIGNATOR', i, "'S'", text);
-          return;
+          return refused(explain, true, i === to ? 'END' : 'DESIGNATOR', i, "'S'", text);
         }
         c = UPPER_S;
         nano = nanoOf(text, fraction, i);
       }
       const rank = c === UPPER_H ? 1 : c === UPPER_M ? 2 : c === UPPER_S ? 3 : 0;
       if (rank === 0) {
-        refused(refuse, true, 'DESIGNATOR', i, expected, text);
-        return;
+        return refused(explain, true, 'DESIGNATOR', i, expected, text);
       }
       if (rank <= passed) {
-        refused(refuse, true, 'ORDER', i, '', text);
-        return;
+        return refused(explain, true, 'ORDER', i, '', text);
       }
       const unit = rank === 1 ? NANOS_PER_HOUR : rank === 2 ? NANOS_PER_MINUTE : NANOS_PER_SECOND;
       sum += amount(text, start, end) * unit + nano;
@@ -149,28 +148,24 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
       }
     }
     if (i < to) {
-      refused(refuse, true, 'TRAILING', i, '', text);
-      return;
+      return refused(explain, true, 'TRAILING', i, '', text);
     }
   }
   if (!any) {
-    refused(refuse, true, 'EMPTY', to, '', text);
-    return;
+    return refused(explain, true, 'EMPTY', to, '', text);
   }
   if (fraction >= 0 && isDigit(text.charCodeAt(fraction + NANO_DIGITS))) {
-    refused(refuse, true, 'FRACTION_LENGTH', fraction + NANO_DIGITS, '', text);
-    return;
+    return refused(explain, true, 'FRACTION_LENGTH', fraction + NANO_DIGITS, '', text);
   }
   if (pastAt >= 0) {
-    refused(refuse, true, 'MAGNITUDE', pastAt, '', text);
-    return;
+    return refused(explain, true, 'MAGNITUDE', pastAt, '', text);
   }
   return Object.freeze({ nanoseconds: negative ? -sum : sum });
 }
 
-export function scanPeriod(text: string, refuse: true): Period;
-export function scanPeriod(text: string, refuse: boolean): Period | undefined;
-export function scanPeriod(text: string, refuse: boolean): Period | undefined {
+export function scanPeriod(text: string, explain: true): Period | SpanSyntaxRefusal;
+export function scanPeriod(text: string, explain: false): Period | undefined;
+export function scanPeriod(text: string, explain: boolean): Period | Refused {
   const to = text.length;
   let i = 0;
   const negative = i < to && text.charCodeAt(i) === MINUS;
@@ -179,8 +174,7 @@ export function scanPeriod(text: string, refuse: boolean): Period | undefined {
   }
   if (i === to || text.charCodeAt(i) !== UPPER_P) {
     const reason = i === to ? 'END' : 'DESIGNATOR';
-    refused(refuse, false, reason, i, negative ? P : SIGN_OR_P, text);
-    return;
+    return refused(explain, false, reason, i, negative ? P : SIGN_OR_P, text);
   }
   i++;
   // The range reaches one further below zero than above it.
@@ -191,30 +185,25 @@ export function scanPeriod(text: string, refuse: boolean): Period | undefined {
   while (i < to) {
     let c = text.charCodeAt(i);
     if (c === UPPER_T) {
-      refused(refuse, false, 'COMPONENT', i, '', text);
-      return;
+      return refused(explain, false, 'COMPONENT', i, '', text);
     }
     if (!isDigit(c)) {
-      refused(refuse, false, 'DIGIT', i, DIGIT, text);
-      return;
+      return refused(explain, false, 'DIGIT', i, DIGIT, text);
     }
     const start = i;
     i = digitsEnd(text, i);
     const expected = passed === 0 ? "'Y' or 'M'" : "'M'";
     if (i === to) {
-      refused(refuse, false, 'END', i, expected, text);
-      return;
+      return refused(explain, false, 'END', i, expected, text);
     }
     c = text.charCodeAt(i);
     const rank = c === UPPER_Y ? 1 : c === UPPER_M ? 2 : 0;
     if (rank === 0) {
       const reason = c === UPPER_W || c === UPPER_D ? 'COMPONENT' : 'DESIGNATOR';
-      refused(refuse, false, reason, i, expected, text);
-      return;
+      return refused(explain, false, reason, i, expected, text);
     }
     if (rank <= passed) {
-      refused(refuse, false, 'ORDER', i, '', text);
-      return;
+      return refused(explain, false, 'ORDER', i, '', text);
     }
     sum += amount(text, start, i) * (rank === 1 ? MONTHS_PER_YEAR : 1n);
     if (pastAt < 0 && sum > limit) {
@@ -227,16 +216,13 @@ export function scanPeriod(text: string, refuse: boolean): Period | undefined {
     }
   }
   if (i < to) {
-    refused(refuse, false, 'TRAILING', i, '', text);
-    return;
+    return refused(explain, false, 'TRAILING', i, '', text);
   }
   if (passed === 0) {
-    refused(refuse, false, 'EMPTY', to, '', text);
-    return;
+    return refused(explain, false, 'EMPTY', to, '', text);
   }
   if (pastAt >= 0) {
-    refused(refuse, false, 'MONTHS_RANGE', pastAt, '', text);
-    return;
+    return refused(explain, false, 'MONTHS_RANGE', pastAt, '', text);
   }
   // Zero months under a sign is zero, and not the negative zero a `number` has.
   return Object.freeze({ months: sum === 0n ? 0 : Number(negative ? -sum : sum) });
@@ -274,16 +260,16 @@ function isDigit(c: number): boolean {
 }
 
 function refused(
-  refuse: boolean,
+  explain: boolean,
   duration: boolean,
   reason: SpanSyntaxReason,
   index: number,
   expected: string,
   text: string,
-): void {
-  if (refuse) {
-    throw new SpanSyntaxError(reason, index, detail(duration, reason, index, expected, text), text);
-  }
+): Refused {
+  return explain
+    ? Object.freeze({ reason, index, detail: detail(duration, reason, index, expected, text) })
+    : undefined;
 }
 
 function detail(

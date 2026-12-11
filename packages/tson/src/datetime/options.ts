@@ -84,10 +84,10 @@ export function requireText(text: string | Uint8Array): string {
   return read;
 }
 
-/** What `scan` reads of `text` without refusing, or undefined for what is no text. */
+/** What `scan` reads of `text` without explaining, or undefined for what is no text. */
 export function scanned<T>(
   text: string | Uint8Array,
-  scan: (text: string, refuse: boolean) => T | undefined,
+  scan: (text: string, explain: false) => T | undefined,
 ): T | undefined {
   const read = textOf(text);
   return read === undefined ? undefined : scan(read, false);

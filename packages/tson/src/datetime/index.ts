@@ -4,12 +4,13 @@
  * is an exact length of time and a period that is a number of calendar months.
  *
  * Each is read from its text, a string or the octets of one, to a frozen plain value and written
- * back to it, by the strict form and nothing wider. A text refused says why and where, and a
- * value whose fields hold what the form does not write says why it has no text. A parser made
- * with options also holds a value within bounds, on a grid of the fraction of a second, or to a
- * step. A time keeps its offset as it is written, the unknown local offset included. Dates, times
- * and date-times are ordered, and a date-time answers its instant. Nothing here reads a clock or
- * a time zone, and nothing adds a span to a date.
+ * back to it, by the strict form and nothing wider. A text refused says why and where, in the
+ * error a read raises or as data with no error made, and a value whose fields hold what the form
+ * does not write says why it has no text. A parser made with options also holds a value within
+ * bounds, on a grid of the fraction of a second, or to a step. A time keeps its offset as it is
+ * written, the unknown local offset included. Dates, times and date-times are ordered, and a
+ * date-time answers its instant. Nothing here reads a clock or a time zone, and nothing adds a
+ * span to a date.
  *
  * This is the whole surface, an explicit list.
  */
@@ -32,6 +33,7 @@ export {
 export {
   dateOptionViolations,
   dateParser,
+  dateRefusal,
   dateText,
   isValidDate,
   parseDate,
@@ -46,6 +48,7 @@ export {
   parseTime,
   timeOptionViolations,
   timeParser,
+  timeRefusal,
   timeText,
   tryParseTime,
   type TimeOptions,
@@ -56,6 +59,7 @@ export {
 export {
   dateTimeOptionViolations,
   dateTimeParser,
+  dateTimeRefusal,
   dateTimeText,
   isValidDateTime,
   parseDateTime,
@@ -68,6 +72,7 @@ export {
 export {
   durationOptionViolations,
   durationParser,
+  durationRefusal,
   durationText,
   isValidDuration,
   parseDuration,
@@ -82,6 +87,7 @@ export {
   parsePeriod,
   periodOptionViolations,
   periodParser,
+  periodRefusal,
   periodText,
   tryParsePeriod,
   type PeriodOptions,
@@ -91,7 +97,8 @@ export {
 // Options no parser can be built with.
 export { type OptionViolation } from './options.js';
 
-// Why and where a text was refused, which option refused a value, and why a value has no text.
+// Why and where a text was refused and which option refused a value, thrown and as data, and
+// why a value has no text.
 export {
   DateConstraintError,
   DateTimeConstraintError,
@@ -103,12 +110,24 @@ export {
   SpanTextError,
   TimeConstraintError,
   type DateConstraint,
+  type DateConstraintRefusal,
+  type DateRefusal,
   type DateTimeConstraint,
+  type DateTimeConstraintRefusal,
+  type DateTimeRefusal,
   type DateTimeSyntaxReason,
+  type DateTimeSyntaxRefusal,
   type DateTimeTextReason,
   type DurationConstraint,
+  type DurationConstraintRefusal,
+  type DurationRefusal,
   type PeriodConstraint,
+  type PeriodConstraintRefusal,
+  type PeriodRefusal,
   type SpanSyntaxReason,
+  type SpanSyntaxRefusal,
   type SpanTextReason,
   type TimeConstraint,
+  type TimeConstraintRefusal,
+  type TimeRefusal,
 } from './errors.js';

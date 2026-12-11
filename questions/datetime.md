@@ -73,6 +73,7 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
 | A text that is no duration or period      | `SpanSyntaxException`: `reason()`, `index()`, `detail()`               | `SpanSyntaxError extends SyntaxError`: `reason`, `index`, `detail`                                                                                                       |
 | Its reasons                               | `SpanSyntaxException.Reason`, ten                                      | `SpanSyntaxReason`, the same ten names as strings                                                                                                                        |
 | A value the options refuse                | `DateConstraintException`: `constraint()`, `date()`; and of each       | `DateConstraintError extends RangeError`: `constraint`, `date`; and `TimeConstraintError`, `DateTimeConstraintError`, `DurationConstraintError`, `PeriodConstraintError` |
+| A refusal answered without an exception   | a caller's `DateRefusal<T>` and each, given to `parse` or a `reader`   | `dateRefusal(text)` and each, and a parser's `refusal(text)`: frozen `{ reason, index, detail }` or `{ constraint, date }`, or `undefined`                               |
 | A date, time or date-time with no text    | `DateTimeTextException`: `reason()`, `YEAR` or `OFFSET_SECONDS`        | `DateTimeTextError extends RangeError`: `reason`, the same two names, and no `index`                                                                                     |
 | A duration or period with no text         | `SpanTextException`: `reason()`, `MAGNITUDE`, `DAYS` or `MONTHS_RANGE` | `SpanTextError extends RangeError`: `reason`, `MAGNITUDE` or `MONTHS_RANGE`, and no `index`; a period here has no days                                                   |
 | An object that is no value at all         | cannot be made: the JDK's constructors refuse it                       | a plain `RangeError` from `<x>Text`, a comparison, a factory and `violation`                                                                                             |
@@ -82,9 +83,11 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
 
 - **Three parts of the Java's surface are not here**, by the family's rule that a port is
   written in its own idiom: the ranged reads `(text, from, to)`; the reads to a caller's own
-  value and refusal (`DateValue`, `DateRefusal`, `DateReader` and each), which exist so that the
-  JVM allocates nothing; and `writeText` into a caller's array. What they let a Java caller see
-  that `parse` does not, the offset as written and the unknown offset, is in the value here.
+  value (`DateValue`, `DateReader` and each), which exist so that the JVM allocates nothing; and
+  `writeText` into a caller's array. What they let a Java caller see that `parse` does not, the
+  offset as written and the unknown offset, is in the value here. What a caller's refusal
+  function (`DateRefusal` and each) receives is answered as data: see "A refusal is answered as
+  data, with no error made".
 - **The library is not compared with the Java by running both.** It was, once, before the hub
   held cases: 200,171 texts through the Java's jar and through this library. That run is not
   repeated and its counts are of a library that refused `P1DT`. What holds the two to one answer
@@ -338,6 +341,40 @@ duSecondFrag?) | duSecondFrag)`.
   has no constant to take them from, and a hub case states only that the options are refused
   (`{"options": true}`, 46 cases), so no case holds them.
 - **Needs:** the two names confirmed or replaced, for the seven libraries together.
+
+## A refusal is answered as data, with no error made
+
+- **Java:** a parse takes the caller's refusal function beside its value function:
+  `parse(text, value, refusal)` of `Dates` and of a `DateParser`, and `reader(value, refusal)`
+  binding the two once; the same of each format. `DateRefusal<T>.syntax` receives the reason and
+  the index, `constraint` the option broken and the value's fields, and each answers the parse's
+  result or throws. The detail is not handed over: the static `DateRefusal.detail` words it when
+  asked.
+- **Here:** one function beside each `parse<X>`, with its argument: `dateRefusal(text)`,
+  `timeRefusal`, `dateTimeRefusal`, `durationRefusal`, `periodRefusal`, each answering `undefined`
+  where the read would return a value and otherwise a frozen `{ reason, index, detail }`
+  (`DateTimeSyntaxRefusal` for the first three, `SpanSyntaxRefusal` for the spans). A parser has
+  `refusal(text)`, which answers that, or, where the text is of the form and an option refuses
+  its value, a frozen `{ constraint }` with the value refused under the name its error holds it
+  by: `date`, `time`, `dateTime`, `duration`, `period` (`DateConstraintRefusal` and each;
+  `DateRefusal`, `TimeRefusal`, `DateTimeRefusal`, `DurationRefusal` and `PeriodRefusal` are the
+  unions). `'reason' in refusal` tells the two apart. Every reason of the library names a
+  position, so `index` is always present. A text is a string or a `Uint8Array`, as every read
+  takes, and the index counts what was given. What is no text is a `TypeError`, as from `parse`.
+  The scanner answers the refusal and throws nothing: `parse<X>` makes its error of that data, so
+  the two cannot differ. A writer's refusal (`DateTimeTextError`, `SpanTextError`) has no such
+  function. The duration atom and the period's reading of months (`atom/temporal/duration.ts`,
+  `host.ts`) ask `tryParse` and then the refusal, and catch no error of the library's, so a
+  refused token makes one error.
+- **Why:** the owner's ruling for the seven libraries: the reason and index without a throw are
+  what the caller's functions carry that a JavaScript caller wants, and a function that returns
+  data is this host's form of it. The data is what a hub case states under `refused`, with what
+  else the error carries: the detail, worded when the refusal is made and not on request as the
+  Java's is, and the value an option refused. `packages/tson/test/hub/datetime.test.ts` asks
+  every case of each refusal function, of the text and of its octets.
+- **Needs:** none of the library. The hub's contract holds a read that answers without raising
+  to its verdict alone ("Every other entry point refuses"), so the reason, index and constraint
+  a refusal function answers are held by this port's reader and by no sentence of the contract.
 
 ## The wording of a refusal is not the Java's where the Java names the JDK
 

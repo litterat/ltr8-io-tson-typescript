@@ -23,12 +23,16 @@
  * the nanoseconds this module hands to the library.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
 import {
   durationParser,
+  durationRefusal,
   durationText,
-  parseDuration,
-  SpanSyntaxError,
+  tryParseDuration,
   type Duration,
 } from '../../datetime/index.js';
 import type { DurationType } from '../../schema/meta/atoms-temporal.js';
@@ -84,21 +88,23 @@ export function createDurationParser(
     // Judged before the library reads the text, so that a token ending in a `T` with no component
     // after it is not of the form whatever its magnitude.
     if (endsInBareT(text)) throw notOfTheForm(text);
-    try {
-      return parseDuration(text);
-    } catch (e) {
-      if (!(e instanceof SpanSyntaxError)) throw e;
-      if (e.reason === 'MAGNITUDE') {
-        throw new TsonAtomValidationError(
-          typeRef,
-          `'${text}' is longer than ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds, the widest ` +
-            'magnitude a duration carries -- a span this long is a calendar span (a period) or a ' +
-            'quantity in a unit a schema names (§5.4)',
-          `a magnitude of at most ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds`,
-        );
-      }
-      throw notOfTheForm(text);
+    const duration = tryParseDuration(text);
+    if (duration !== undefined) return duration;
+    // The library is asked why only once it has refused, and makes no error of its own.
+    const refused = durationRefusal(text);
+    if (refused === undefined) {
+      throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
     }
+    if (refused.reason === 'MAGNITUDE') {
+      throw new TsonAtomValidationError(
+        typeRef,
+        `'${text}' is longer than ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds, the widest ` +
+          'magnitude a duration carries -- a span this long is a calendar span (a period) or a ' +
+          'quantity in a unit a schema names (§5.4)',
+        `a magnitude of at most ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds`,
+      );
+    }
+    throw notOfTheForm(text);
   }
 
   function read(token: AtomToken): TsonDuration {
