@@ -10,13 +10,14 @@ import {
   requireNone,
   requireOptions,
   requireText,
+  scanned,
   resolvedBounds,
   type Kind,
   type OptionViolation,
   type Refusal,
 } from './options.js';
 import { scanDuration } from './spanGrammar.js';
-import { writeDuration } from './text.js';
+import { requireDurationText, writeDuration } from './text.js';
 import { durationFault, required, type Duration } from './values.js';
 
 /**
@@ -57,13 +58,13 @@ export interface DurationParser {
    *
    * @throws SpanSyntaxError if the text is not a duration
    * @throws DurationConstraintError if it is one and an option refuses it
-   * @throws TypeError if `text` is not a string
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
    */
-  readonly parse: (text: string) => Duration;
+  readonly parse: (text: string | Uint8Array) => Duration;
   /** The duration `text` names, or undefined where it is not one or an option refuses it. */
-  readonly tryParse: (text: string) => Duration | undefined;
+  readonly tryParse: (text: string | Uint8Array) => Duration | undefined;
   /** Whether `parse` would return a duration. */
-  readonly isValid: (text: string) => boolean;
+  readonly isValid: (text: string | Uint8Array) => boolean;
   /**
    * The first option `duration` breaks, or undefined where every one admits it.
    *
@@ -87,9 +88,10 @@ const DURATION: Kind<Duration> = {
  * length of time, which XML Schema 1.1 names `dayTimeDuration`, with the week RFC 3339 adds. An
  * optional `-`, then `P`, then either a number of weeks alone, `P2W`, or a number of days, a
  * `T` and a time part of hours, minutes and seconds, each optional and in that order, with at
- * least one component in all: `P1D`, `PT36H`, `P1DT12H`, `PT0.5S`. Only the seconds take a
- * fraction, of one to nine digits after a `.`; a number has any count of digits, leading zeros
- * among them; the designators are upper case. A `T` is followed by a component.
+ * least one component in all: `P1D`, `PT36H`, `P1DT12H`, `PT1H30S`, `PT0.5S`. Only the seconds
+ * take a fraction, of one to nine digits after a `.`; a number has any count of digits, leading
+ * zeros among them; the designators are upper case. A `T` may end the text after a day, `P1DT`
+ * being `P1D`, which neither RFC 3339 nor XML Schema admits.
  *
  * A day is 24 hours and a week seven days, so the value is a count of nanoseconds and `PT90M`,
  * `PT1H30M` and `PT5400S` are one duration. A year or a month is refused, having no fixed
@@ -97,24 +99,27 @@ const DURATION: Kind<Duration> = {
  * about 292 years, and a fraction of more than nine digits, are refused, each with a reason of
  * its own, and nothing is rounded.
  *
+ * The text is a string, or the octets of one as a `Uint8Array`, ASCII or UTF-8, read where they
+ * are: an octet past ASCII is refused where it stands, and a refusal's index counts octets.
+ *
  * @returns the duration the text names, frozen
  * @throws SpanSyntaxError if the text is not of the form, or is outside the range
- * @throws TypeError if `text` is not a string
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
-export function parseDuration(text: string): Duration {
+export function parseDuration(text: string | Uint8Array): Duration {
   return scanDuration(requireText(text), true);
 }
 
 /**
  * The duration `text` names, or undefined where `parseDuration` would refuse it. It throws
- * nothing: what is not a string names no duration.
+ * nothing: what is neither a string nor a `Uint8Array` names no duration.
  */
-export function tryParseDuration(text: string): Duration | undefined {
-  return typeof text === 'string' ? scanDuration(text, false) : undefined;
+export function tryParseDuration(text: string | Uint8Array): Duration | undefined {
+  return scanned(text, scanDuration);
 }
 
 /** Whether `parseDuration` would return a duration. It throws nothing. */
-export function isValidDuration(text: string): boolean {
+export function isValidDuration(text: string | Uint8Array): boolean {
   return tryParseDuration(text) !== undefined;
 }
 
@@ -123,11 +128,12 @@ export function isValidDuration(text: string): boolean {
  * and seconds that are not zero, the hours carrying what would be days, the seconds with a
  * fraction in the fewest digits that state it; a `-` before a negative one; `PT0S` for zero.
  *
+ * @throws SpanTextError if its magnitude is past 2^63 - 1 nanoseconds, which no text reads to:
+ *   reason `MAGNITUDE`
  * @throws TypeError if `duration` is not a duration by its types
- * @throws RangeError if its magnitude is past 2^63 - 1 nanoseconds
  */
 export function durationText(duration: Duration): string {
-  required(duration, 'duration', durationFault);
+  requireDurationText(duration, 'duration');
   return writeDuration(duration);
 }
 
@@ -216,12 +222,12 @@ export function durationParser(options: DurationOptions = {}): DurationParser {
     const limit = broken === 'MULTIPLE_OF' ? multipleOf : limitOf(bounds, broken);
     return limit === undefined ? '' : writeDuration(limit);
   };
-  const tryParse = (text: string): Duration | undefined => {
+  const tryParse = (text: string | Uint8Array): Duration | undefined => {
     const duration = tryParseDuration(text);
     return duration === undefined || judge(duration) !== undefined ? undefined : duration;
   };
   return Object.freeze({
-    parse: (text: string): Duration => {
+    parse: (text: string | Uint8Array): Duration => {
       const duration = parseDuration(text);
       const broken = judge(duration);
       if (broken !== undefined) {
@@ -234,7 +240,7 @@ export function durationParser(options: DurationOptions = {}): DurationParser {
       return duration;
     },
     tryParse,
-    isValid: (text: string): boolean => tryParse(text) !== undefined,
+    isValid: (text: string | Uint8Array): boolean => tryParse(text) !== undefined,
     violation: (duration: Duration): DurationConstraint | undefined => {
       required(duration, 'duration', durationFault);
       return judge(duration);

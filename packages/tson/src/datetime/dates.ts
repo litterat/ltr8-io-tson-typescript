@@ -9,12 +9,13 @@ import {
   requireNone,
   requireOptions,
   requireText,
+  scanned,
   resolvedBounds,
   type Kind,
   type OptionViolation,
   type Refusal,
 } from './options.js';
-import { writeDate } from './text.js';
+import { requireDateText, writeDate } from './text.js';
 import { dateFault, dateOrder, required, type PlainDate } from './values.js';
 
 /**
@@ -43,13 +44,13 @@ export interface DateParser {
    *
    * @throws DateTimeSyntaxError if the text is not a date
    * @throws DateConstraintError if it is one and an option refuses it
-   * @throws TypeError if `text` is not a string
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
    */
-  readonly parse: (text: string) => PlainDate;
+  readonly parse: (text: string | Uint8Array) => PlainDate;
   /** The date `text` names, or undefined where it is not one or an option refuses it. */
-  readonly tryParse: (text: string) => PlainDate | undefined;
+  readonly tryParse: (text: string | Uint8Array) => PlainDate | undefined;
   /** Whether `parse` would return a date. */
-  readonly isValid: (text: string) => boolean;
+  readonly isValid: (text: string | Uint8Array) => boolean;
   /**
    * The first option `date` breaks, or undefined where every one admits it.
    *
@@ -75,37 +76,41 @@ const DATE: Kind<PlainDate> = {
  * digit of year, no short field, no space before or after. Every year from `0000` to `9999` is
  * one, `0000` a leap year.
  *
+ * The text is a string, or the octets of one as a `Uint8Array`, ASCII or UTF-8, read where they
+ * are: an octet past ASCII is refused where it stands, and a refusal's index counts octets.
+ *
  * @returns the date the text names, frozen
  * @throws DateTimeSyntaxError if the text is not of the form, or names a day its month does not
  *   have
- * @throws TypeError if `text` is not a string
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
-export function parseDate(text: string): PlainDate {
+export function parseDate(text: string | Uint8Array): PlainDate {
   return scanDate(requireText(text), true);
 }
 
 /**
  * The date `text` names, or undefined where `parseDate` would refuse it. It throws nothing:
- * what is not a string names no date.
+ * what is neither a string nor a `Uint8Array` names no date.
  */
-export function tryParseDate(text: string): PlainDate | undefined {
-  return typeof text === 'string' ? scanDate(text, false) : undefined;
+export function tryParseDate(text: string | Uint8Array): PlainDate | undefined {
+  return scanned(text, scanDate);
 }
 
 /** Whether `parseDate` would return a date. It throws nothing. */
-export function isValidDate(text: string): boolean {
+export function isValidDate(text: string | Uint8Array): boolean {
   return tryParseDate(text) !== undefined;
 }
 
 /**
  * The date as RFC 3339's `full-date`, `YYYY-MM-DD`, which `parseDate` reads to the same date.
  *
+ * @throws DateTimeTextError if its year is an integer outside 0 to 9999, which the form's four
+ *   digits do not write: reason `YEAR`
+ * @throws RangeError if a field of it is otherwise out of its range
  * @throws TypeError if `date` is not a date by its types
- * @throws RangeError if a field of it is out of its range, a year past 9999 among them, which
- *   the form's four digits do not write
  */
 export function dateText(date: PlainDate): string {
-  required(date, 'date', dateFault);
+  requireDateText(date, 'date');
   return writeDate(date);
 }
 
@@ -141,12 +146,12 @@ export function dateParser(options: DateOptions = {}): DateParser {
   const resolved: DateOptions = Object.freeze(bounds);
   const judge = (date: PlainDate): DateConstraint | undefined =>
     brokenBound(date, bounds, dateOrder);
-  const tryParse = (text: string): PlainDate | undefined => {
+  const tryParse = (text: string | Uint8Array): PlainDate | undefined => {
     const date = tryParseDate(text);
     return date === undefined || judge(date) !== undefined ? undefined : date;
   };
   return Object.freeze({
-    parse: (text: string): PlainDate => {
+    parse: (text: string | Uint8Array): PlainDate => {
       const date = parseDate(text);
       const broken = judge(date);
       if (broken !== undefined) {
@@ -160,7 +165,7 @@ export function dateParser(options: DateOptions = {}): DateParser {
       return date;
     },
     tryParse,
-    isValid: (text: string): boolean => tryParse(text) !== undefined,
+    isValid: (text: string | Uint8Array): boolean => tryParse(text) !== undefined,
     violation: (date: PlainDate): DateConstraint | undefined => {
       required(date, 'date', dateFault);
       return judge(date);

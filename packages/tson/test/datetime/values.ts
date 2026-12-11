@@ -71,8 +71,19 @@ export function random(seed: number): () => number {
   };
 }
 
-/** What is not a string, given where one is asked for. */
-export const NOT_STRINGS: readonly unknown[] = [undefined, null, 20260101, {}, ['2026-01-01']];
+/** What is neither a string nor a `Uint8Array`, given where a text is asked for. */
+export const NOT_STRINGS: readonly unknown[] = [
+  undefined,
+  null,
+  20260101,
+  {},
+  ['2026-01-01'],
+  new Uint16Array([0x32]),
+  new ArrayBuffer(10),
+];
+
+/** What a read that throws says of what is no text. */
+export const NOT_A_TEXT = 'text must be a string or a Uint8Array';
 
 /** Whether every UTF-16 unit of `text` is printable ASCII, which a line of a log holds as written. */
 export function isPrintableAscii(text: string): boolean {

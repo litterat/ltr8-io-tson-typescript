@@ -39,10 +39,18 @@ export interface OffsetTime {
   /** 0 to 999: the seventh to ninth digits of the fraction, and not the whole of it. */
   readonly nanosecond: number;
   /**
-   * Minutes east of UTC, -1439 to 1439: `+05:30` is 330 and `-08:00` is -480. `Z`, `+00:00` and
-   * `-00:00` are all 0, and never negative zero.
+   * Minutes east of UTC, -1439 to 1439, as the offset is written: `+05:30` is 330, `-08:00` is
+   * -480 and `+23:59` is 1439. `Z`, `+00:00` and `-00:00` are all 0, and never negative zero.
    */
   readonly offsetMinutes: number;
+  /**
+   * True where the offset is RFC 3339 section 4.3's unknown local offset, which is written
+   * `-00:00`: the time is in UTC, and the offset of the place it was written in is not known.
+   * `offsetMinutes` is then 0. A time read from `-00:00` holds it, and a time read from any other
+   * offset, `Z` and `+00:00` among them, has no such field; in a value a caller makes, absent is
+   * false. It is no part of the order of two times, nor of an instant.
+   */
+  readonly unknownOffset?: boolean;
 }
 
 /**
@@ -170,6 +178,10 @@ export function timeFault(value: OffsetTime, name: string): string | undefined {
   const microsecond = numberField(value, name, 'microsecond');
   const nanosecond = numberField(value, name, 'nanosecond');
   const offsetMinutes = numberField(value, name, 'offsetMinutes');
+  const unknownOffset: unknown = value.unknownOffset;
+  if (unknownOffset !== undefined && typeof unknownOffset !== 'boolean') {
+    throw new TypeError(`${name}.unknownOffset must be a boolean`);
+  }
   return (
     outside(hour, name, 'hour', 0, 23) ??
     outside(minute, name, 'minute', 0, 59) ??
@@ -177,8 +189,48 @@ export function timeFault(value: OffsetTime, name: string): string | undefined {
     outside(millisecond, name, 'millisecond', 0, 999) ??
     outside(microsecond, name, 'microsecond', 0, 999) ??
     outside(nanosecond, name, 'nanosecond', 0, 999) ??
-    outside(offsetMinutes, name, 'offsetMinutes', -WIDEST_OFFSET_MINUTES, WIDEST_OFFSET_MINUTES)
+    outside(offsetMinutes, name, 'offsetMinutes', -WIDEST_OFFSET_MINUTES, WIDEST_OFFSET_MINUTES) ??
+    (unknownOffset === true && offsetMinutes !== 0
+      ? `${name}.unknownOffset is set with offsetMinutes ${String(offsetMinutes)}, ` +
+        'where the unknown local offset, -00:00, is 0'
+      : undefined)
   );
+}
+
+/**
+ * Whether the year alone keeps a date from being one: an integer outside 0 to 9999, which a
+ * host's count of years holds and the form's four digits do not write.
+ */
+export function yearUnwritten(value: PlainDate): boolean {
+  return Number.isInteger(value.year) && (value.year < 0 || value.year > LARGEST_YEAR);
+}
+
+/**
+ * Whether the offset alone keeps a time from being one, by holding seconds: a number of minutes
+ * that is not whole, within a day either way. Asked of a value whose fields are of their types.
+ */
+export function offsetSecondsUnwritten(value: OffsetTime, name: string): boolean {
+  const offsetMinutes = value.offsetMinutes;
+  return (
+    Number.isFinite(offsetMinutes) &&
+    !Number.isInteger(offsetMinutes) &&
+    Math.abs(offsetMinutes) <= WIDEST_OFFSET_MINUTES &&
+    timeFault({ ...timeCopy(value), offsetMinutes: 0, unknownOffset: false }, name) === undefined
+  );
+}
+
+/** A copy of a time holding the fields of the type and no other. */
+export function timeCopy(time: OffsetTime): OffsetTime {
+  return {
+    hour: time.hour,
+    minute: time.minute,
+    second: time.second,
+    millisecond: time.millisecond,
+    microsecond: time.microsecond,
+    nanosecond: time.nanosecond,
+    offsetMinutes: time.offsetMinutes,
+    ...(time.unknownOffset === true ? { unknownOffset: true } : {}),
+  };
 }
 
 /** As {@link dateFault}, for a date-time: its date is judged first. */

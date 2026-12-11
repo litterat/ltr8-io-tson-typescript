@@ -15,6 +15,7 @@ import {
   LONGEST,
   NANOS_PER_DAY,
   NANOS_PER_MINUTE,
+  NOT_A_TEXT,
   NOT_STRINGS,
   period,
 } from './values.js';
@@ -64,9 +65,8 @@ const REFUSALS: readonly (readonly [Span, string, SpanSyntaxReason, number])[] =
   ['DURATION', 'PT1H5', 'END', 5],
   ['DURATION', 'PT0.', 'END', 4],
   ['DURATION', 'PT0.5', 'END', 5],
-  ['DURATION', 'P1DT', 'END', 4],
-  ['DURATION', '-P0DT', 'END', 5],
-  ['DURATION', 'P400000DT', 'END', 9],
+  ['DURATION', 'P1DT1', 'END', 5],
+  ['DURATION', 'P400000DT', 'MAGNITUDE', 1],
   ['DURATION', 'P1W2D', 'TRAILING', 3],
   ['DURATION', 'P1WT1H', 'TRAILING', 3],
   ['DURATION', 'P1WT', 'TRAILING', 3],
@@ -189,7 +189,7 @@ describe('a text that is not a span of the form', () => {
     expect(detail('DURATION', 'PT1.5H')).toBe("has 'H' at index 5, where 'S' belongs");
     expect(detail('DURATION', '+PT1S')).toBe("has '+' at index 0, where '-' or 'P' belongs");
     expect(detail('DURATION', '--PT1S')).toBe("has '-' at index 1, where 'P' belongs");
-    expect(detail('DURATION', 'P1DT')).toBe('ends at index 4, where a digit belongs');
+    expect(detail('DURATION', 'P1DTS')).toBe("has 'S' at index 4, where a digit belongs");
     expect(detail('DURATION', 'P1W2D')).toBe("has '2' at index 3, after its form is complete");
     expect(detail('PERIOD', 'P1')).toBe("ends at index 2, where 'Y' or 'M' belongs");
     expect(detail('PERIOD', 'P1Y1')).toBe("ends at index 4, where 'M' belongs");
@@ -208,7 +208,7 @@ describe('a text that is not a span of the form', () => {
   it('is a TypeError where the text is not a string, and no value where nothing is thrown', () => {
     for (const text of NOT_STRINGS) {
       for (const span of ['DURATION', 'PERIOD'] as const) {
-        expect(() => PARSE[span](text as string)).toThrow(new TypeError('text must be a string'));
+        expect(() => PARSE[span](text as string)).toThrow(new TypeError(NOT_A_TEXT));
         expect(TRY_PARSE[span](text as string)).toBeUndefined();
         expect(IS_VALID[span](text as string)).toBe(false);
       }
@@ -224,6 +224,9 @@ describe('a span of the form', () => {
     expect(parseDuration('P3W')).toEqual(duration(21n * NANOS_PER_DAY));
     expect(parseDuration('P1D')).toEqual(duration(NANOS_PER_DAY));
     expect(parseDuration('P1DT12H')).toEqual(duration(36n * 60n * NANOS_PER_MINUTE));
+    expect(parseDuration('PT1H30S')).toEqual(
+      duration(60n * NANOS_PER_MINUTE + NANOS_PER_MINUTE / 2n),
+    );
     expect(parseDuration('PT36H')).toEqual(duration(36n * 60n * NANOS_PER_MINUTE));
     expect(parseDuration('-PT0S')).toEqual(duration(0n));
     expect(parseDuration('PT0S')).toEqual(duration(0n));
@@ -245,6 +248,19 @@ describe('a span of the form', () => {
     expect(parsePeriod('-P2147483648M')).toEqual(period(-2_147_483_648));
     expect(parsePeriod('P178956970Y7M')).toEqual(period(2_147_483_647));
     expect(parsePeriod('-P178956970Y8M')).toEqual(period(-2_147_483_648));
+  });
+
+  it('reads a T that ends the text after a day as the day alone', () => {
+    expect(parseDuration('P1DT')).toEqual(duration(NANOS_PER_DAY));
+    expect(parseDuration('-P1DT')).toEqual(duration(-NANOS_PER_DAY));
+    expect(parseDuration('P0DT')).toEqual(duration(0n));
+    expect(parseDuration('P106751DT')).toEqual(duration(106_751n * NANOS_PER_DAY));
+    expect(tryParseDuration('P1DT')).toEqual(duration(NANOS_PER_DAY));
+    expect(isValidDuration('P1DT')).toBe(true);
+    // With no component before it either, there is none at all; a week stands alone.
+    expect(refusal('DURATION', 'PT').reason).toBe('EMPTY');
+    expect(refusal('DURATION', '-PT').reason).toBe('EMPTY');
+    expect(refusal('DURATION', 'P1WT').reason).toBe('TRAILING');
   });
 
   it('reads zero under a sign as zero and never negative zero', () => {

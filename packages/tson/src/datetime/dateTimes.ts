@@ -11,17 +11,19 @@ import {
   requireNone,
   requireOptions,
   requireText,
+  scanned,
   resolvedBounds,
   type Kind,
   type OptionViolation,
   type Refusal,
 } from './options.js';
-import { writeDateTime } from './text.js';
+import { requireDateTimeText, writeDateTime } from './text.js';
 import {
   dateTimeFault,
   dateTimeOrder,
   nanoOfSecond,
   required,
+  timeCopy,
   type OffsetDateTime,
 } from './values.js';
 
@@ -57,13 +59,13 @@ export interface DateTimeParser {
    *
    * @throws DateTimeSyntaxError if the text is not a date-time
    * @throws DateTimeConstraintError if it is one and an option refuses it
-   * @throws TypeError if `text` is not a string
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
    */
-  readonly parse: (text: string) => OffsetDateTime;
+  readonly parse: (text: string | Uint8Array) => OffsetDateTime;
   /** The date-time `text` names, or undefined where it is not one or an option refuses it. */
-  readonly tryParse: (text: string) => OffsetDateTime | undefined;
+  readonly tryParse: (text: string | Uint8Array) => OffsetDateTime | undefined;
   /** Whether `parse` would return a date-time. */
-  readonly isValid: (text: string) => boolean;
+  readonly isValid: (text: string | Uint8Array) => boolean;
   /**
    * The first option `dateTime` breaks, or undefined where every one admits it.
    *
@@ -84,13 +86,7 @@ const DATE_TIME: Kind<OffsetDateTime> = {
       year: dateTime.year,
       month: dateTime.month,
       day: dateTime.day,
-      hour: dateTime.hour,
-      minute: dateTime.minute,
-      second: dateTime.second,
-      millisecond: dateTime.millisecond,
-      microsecond: dateTime.microsecond,
-      nanosecond: dateTime.nanosecond,
-      offsetMinutes: dateTime.offsetMinutes,
+      ...timeCopy(dateTime),
     }),
 };
 
@@ -103,24 +99,27 @@ const DATE_TIME: Kind<OffsetDateTime> = {
  * A leap second and a fraction of more than nine digits are refused as `parseTime` refuses them,
  * each with a reason of its own.
  *
+ * The text is a string, or the octets of one as a `Uint8Array`, ASCII or UTF-8, read where they
+ * are: an octet past ASCII is refused where it stands, and a refusal's index counts octets.
+ *
  * @returns the date-time the text names, frozen, in the offset it is written in
  * @throws DateTimeSyntaxError if the text is not of the form, or a field is out of its range
- * @throws TypeError if `text` is not a string
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
-export function parseDateTime(text: string): OffsetDateTime {
+export function parseDateTime(text: string | Uint8Array): OffsetDateTime {
   return scanDateTime(requireText(text), true);
 }
 
 /**
  * The date-time `text` names, or undefined where `parseDateTime` would refuse it. It throws
- * nothing: what is not a string names no date-time.
+ * nothing: what is neither a string nor a `Uint8Array` names no date-time.
  */
-export function tryParseDateTime(text: string): OffsetDateTime | undefined {
-  return typeof text === 'string' ? scanDateTime(text, false) : undefined;
+export function tryParseDateTime(text: string | Uint8Array): OffsetDateTime | undefined {
+  return scanned(text, scanDateTime);
 }
 
 /** Whether `parseDateTime` would return a date-time. It throws nothing. */
-export function isValidDateTime(text: string): boolean {
+export function isValidDateTime(text: string | Uint8Array): boolean {
   return tryParseDateTime(text) !== undefined;
 }
 
@@ -128,12 +127,13 @@ export function isValidDateTime(text: string): boolean {
  * The date-time as RFC 3339's `date-time`, which `parseDateTime` reads to the same date-time:
  * the date, an uppercase `T`, and the time as `timeText` writes it.
  *
+ * @throws DateTimeTextError if its year is an integer outside 0 to 9999, reason `YEAR`, or,
+ *   judged after it, its offset is not a whole number of minutes, reason `OFFSET_SECONDS`
+ * @throws RangeError if a field of it is otherwise out of its range
  * @throws TypeError if `dateTime` is not a date-time by its types
- * @throws RangeError if a field of it is out of its range, a year past 9999 among them, which
- *   the form's four digits do not write
  */
 export function dateTimeText(dateTime: OffsetDateTime): string {
-  required(dateTime, 'dateTime', dateTimeFault);
+  requireDateTimeText(dateTime, 'dateTime');
   return writeDateTime(dateTime);
 }
 
@@ -183,12 +183,12 @@ export function dateTimeParser(options: DateTimeOptions = {}): DateTimeParser {
     nanoOfSecond(dateTime) % step !== 0
       ? 'FRACTION_DIGITS'
       : brokenBound(dateTime, bounds, dateTimeOrder);
-  const tryParse = (text: string): OffsetDateTime | undefined => {
+  const tryParse = (text: string | Uint8Array): OffsetDateTime | undefined => {
     const dateTime = tryParseDateTime(text);
     return dateTime === undefined || judge(dateTime) !== undefined ? undefined : dateTime;
   };
   return Object.freeze({
-    parse: (text: string): OffsetDateTime => {
+    parse: (text: string | Uint8Array): OffsetDateTime => {
       const dateTime = parseDateTime(text);
       const broken = judge(dateTime);
       if (broken !== undefined) {
@@ -206,7 +206,7 @@ export function dateTimeParser(options: DateTimeOptions = {}): DateTimeParser {
       return dateTime;
     },
     tryParse,
-    isValid: (text: string): boolean => tryParse(text) !== undefined,
+    isValid: (text: string | Uint8Array): boolean => tryParse(text) !== undefined,
     violation: (dateTime: OffsetDateTime): DateTimeConstraint | undefined => {
       required(dateTime, 'dateTime', dateTimeFault);
       return judge(dateTime);
