@@ -1,4 +1,5 @@
 import type { Decimal } from './decimal.js';
+import type { Exact } from './exact.js';
 import type {
   BasedIntegerForm,
   ExponentPart,
@@ -122,8 +123,11 @@ export function numberFormToDecimal(form: FloatForm): Decimal {
   return decimal;
 }
 
-/** The decimal a float form is, or `undefined` where its exponent is not a safe integer. */
-export function floatFormDecimal(form: FloatForm): Decimal | undefined {
+/**
+ * The exact value a float form is, with the digits it is written with and its exponent of any
+ * size: the digits of the exponent are read and never multiplied out.
+ */
+export function floatFormExact(form: FloatForm): Exact {
   const integerDigits = form.integerPart === undefined ? '' : plainDigits(form.integerPart, 10);
   const fractionDigits =
     form.fractionDigits === undefined ? '' : plainDigits(form.fractionDigits, 10);
@@ -132,13 +136,16 @@ export function floatFormDecimal(form: FloatForm): Decimal | undefined {
   if (form.exponent !== undefined) {
     exponent += exponentValue(form.exponent);
   }
+  return { unscaled: form.sign === 'MINUS' ? -magnitude : magnitude, exponent };
+}
+
+/** The decimal a float form is, or `undefined` where its exponent is not a safe integer. */
+export function floatFormDecimal(form: FloatForm): Decimal | undefined {
+  const { unscaled, exponent } = floatFormExact(form);
   if (exponent < MIN_SAFE || exponent > MAX_SAFE) {
     return undefined;
   }
-  return Object.freeze({
-    unscaled: form.sign === 'MINUS' ? -magnitude : magnitude,
-    exponent: Number(exponent),
-  });
+  return Object.freeze({ unscaled, exponent: Number(exponent) });
 }
 
 const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
