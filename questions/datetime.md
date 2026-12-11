@@ -5,39 +5,50 @@ The library is `packages/tson/src/datetime/`, the TypeScript counterpart of the 
 Appendix A `duration` cut in two as XML Schema 1.1 cuts it, a duration (an exact length of time)
 and a period (a number of calendar months).
 
-Every index is a UTF-16 unit, as the Java's is. It is also the code point's: a refusal is at or
-before the first character that is not of the form, and every character of the form is ASCII.
+The hub `ltr8-datetime` states the answers: 3,305 cases in 22 files at `ad847f7`, read by
+`packages/tson/test/hub/datetime.test.ts`, which asks each of every entry point that answers it.
+All 3,305 pass and none is listed as a difference.
+
+An index is into the UTF-16 units of a string and into the octets of a `Uint8Array`. For a string
+it is also the code point's, and the octet's of its UTF-8: a refusal is at or before the first
+character that is not of the form, and every character of the form is ASCII.
 
 ## The values
 
-| Question                                    | Java                                                 | TypeScript                                                                                      |
-| ------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| A calendar date                             | `java.time.LocalDate`, the JDK's                     | `PlainDate`: `{ year, month, day }`                                                             |
-| A time of day with its offset               | `java.time.OffsetTime`, the JDK's                    | `OffsetTime`: `{ hour, minute, second, millisecond, microsecond, nanosecond, offsetMinutes }`   |
-| A date-time with its offset                 | `java.time.OffsetDateTime`, the JDK's                | `OffsetDateTime`: the fields of a `PlainDate` and of an `OffsetTime`, flat                      |
-| An exact length of time                     | `java.time.Duration`, the JDK's                      | `Duration`: `{ nanoseconds }`, a `bigint` of magnitude at most 2^63 - 1                         |
-| A number of calendar months                 | `java.time.Period` with no days, the JDK's           | `Period`: `{ months }`, an integer of 32 bits, signed                                           |
-| The order of two dates                      | `LocalDate.compareTo`, the JDK's                     | `compareDates(a, b)`                                                                            |
-| The order of two times, by time of day, UTC | none public: `TimeParser` orders its bounds this way | `compareTimes(a, b)`                                                                            |
-| The order of two date-times, by instant     | `OffsetDateTime.toInstant().compareTo`, the JDK's    | `compareDateTimes(a, b)`                                                                        |
-| The instant of a date-time                  | `OffsetDateTime.toInstant()`, the JDK's              | `dateTimeInstant(dateTime)` → `EpochInstant`: `{ epochMilliseconds, epochNanoseconds }`         |
-| Equality                                    | `equals`, the JDK's                                  | field by field for the same spelling; `compare…(a, b) === 0` for the same date, time or instant |
+| Question                                    | Java                                                 | TypeScript                                                                                                    |
+| ------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A calendar date                             | `java.time.LocalDate`, the JDK's                     | `PlainDate`: `{ year, month, day }`                                                                           |
+| A time of day with its offset               | `java.time.OffsetTime`, the JDK's                    | `OffsetTime`: `{ hour, minute, second, millisecond, microsecond, nanosecond, offsetMinutes, unknownOffset? }` |
+| A date-time with its offset                 | `java.time.OffsetDateTime`, the JDK's                | `OffsetDateTime`: the fields of a `PlainDate` and of an `OffsetTime`, flat                                    |
+| An exact length of time                     | `java.time.Duration`, the JDK's                      | `Duration`: `{ nanoseconds }`, a `bigint` of magnitude at most 2^63 - 1                                       |
+| A number of calendar months                 | `java.time.Period` with no days, the JDK's           | `Period`: `{ months }`, an integer of 32 bits, signed                                                         |
+| The fields of a value as written            | the arguments of a `DateValue`, `TimeValue` and each | the value itself: its offset is as written, and `unknownOffset` is the `-00:00`                               |
+| A value made from its fields                | `Times.of(…)`, `Periods.of(months)`, the JDK's `of`  | an object of the fields                                                                                       |
+| The order of two dates                      | `LocalDate.compareTo`, the JDK's                     | `compareDates(a, b)`                                                                                          |
+| The order of two times, by time of day, UTC | none public: `TimeParser` orders its bounds this way | `compareTimes(a, b)`                                                                                          |
+| The order of two date-times, by instant     | `OffsetDateTime.toInstant().compareTo`, the JDK's    | `compareDateTimes(a, b)`                                                                                      |
+| The instant of a date-time                  | `OffsetDateTime.toInstant()`, the JDK's              | `dateTimeInstant(dateTime)` → `EpochInstant`: `{ epochMilliseconds, epochNanoseconds }`                       |
+| Equality                                    | `equals`, the JDK's                                  | field by field for the same spelling; `compare…(a, b) === 0` for the same date, time or instant               |
 
 A value read is frozen. A value a caller makes is any object of the fields, frozen or not.
 
 ## Reading and writing
 
-| Question                             | Java                                             | TypeScript                                                             |
-| ------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| A date from its text, or a refusal   | `Dates.parse(text)`                              | `parseDate(text)`                                                      |
-| A date from its text, or nothing     | `Dates.tryParse(text)` → `Optional`              | `tryParseDate(text)` → `PlainDate \| undefined`                        |
-| Whether a text is a date             | `Dates.isValid(text)`                            | `isValidDate(text)`                                                    |
-| The text of a date                   | `Dates.text(date)`                               | `dateText(date)`                                                       |
-| The same four of a time              | `Times.parse`, `tryParse`, `isValid`, `text`     | `parseTime`, `tryParseTime`, `isValidTime`, `timeText`                 |
-| The same four of a date-time         | `DateTimes.parse`, `tryParse`, `isValid`, `text` | `parseDateTime`, `tryParseDateTime`, `isValidDateTime`, `dateTimeText` |
-| The same four of a duration          | `Durations.parse`, `tryParse`, `isValid`, `text` | `parseDuration`, `tryParseDuration`, `isValidDuration`, `durationText` |
-| The same four of a period            | `Periods.parse`, `tryParse`, `isValid`, `text`   | `parsePeriod`, `tryParsePeriod`, `isValidPeriod`, `periodText`         |
-| A part of a text, `(text, from, to)` | an overload of each of the three readers         | none: `text.slice(from, to)`                                           |
+| Question                               | Java                                                                    | TypeScript                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| A date from its text, or a refusal     | `Dates.parse(text)`                                                     | `parseDate(text)`                                                      |
+| A date from its text, or nothing       | `Dates.tryParse(text)` → `Optional`                                     | `tryParseDate(text)` → `PlainDate \| undefined`                        |
+| Whether a text is a date               | `Dates.isValid(text)`                                                   | `isValidDate(text)`                                                    |
+| The text of a date                     | `Dates.text(date)`                                                      | `dateText(date)`                                                       |
+| The same four of a time                | `Times.parse`, `tryParse`, `isValid`, `text`                            | `parseTime`, `tryParseTime`, `isValidTime`, `timeText`                 |
+| The same four of a date-time           | `DateTimes.parse`, `tryParse`, `isValid`, `text`                        | `parseDateTime`, `tryParseDateTime`, `isValidDateTime`, `dateTimeText` |
+| The same four of a duration            | `Durations.parse`, `tryParse`, `isValid`, `text`                        | `parseDuration`, `tryParseDuration`, `isValidDuration`, `durationText` |
+| The same four of a period              | `Periods.parse`, `tryParse`, `isValid`, `text`                          | `parsePeriod`, `tryParsePeriod`, `isValidPeriod`, `periodText`         |
+| A text given as its octets             | `parse(byte[], from, to)` and `isValid(byte[], from, to)`               | every read takes `string \| Uint8Array`, a parser's among them         |
+| A part of a text, `(text, from, to)`   | an overload of each reader                                              | none: `text.slice(from, to)`, `octets.subarray(from, to)`              |
+| A read to a caller's own value         | `parse(text, value, refusal)`, with `DateValue`, `DateRefusal` and each | none: the value read holds the fields as written                       |
+| A reader bound once to its functions   | `DateReader` and each                                                   | none                                                                   |
+| The text written into a caller's array | `writeText(fields…, byte[], offset)`                                    | none: `<x>Text` returns a string                                       |
 
 ## A configured parser
 
@@ -55,31 +66,242 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
 
 ## Refusals
 
-| Question                                  | Java                                                             | TypeScript                                                                                                                                                               |
-| ----------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A text that is no date, time or date-time | `DateTimeSyntaxException`: `reason()`, `index()`, `detail()`     | `DateTimeSyntaxError extends SyntaxError`: `reason`, `index`, `detail`                                                                                                   |
-| Its reasons                               | `DateTimeSyntaxException.Reason`, fourteen                       | `DateTimeSyntaxReason`, the same fourteen names as strings                                                                                                               |
-| A text that is no duration or period      | `SpanSyntaxException`: `reason()`, `index()`, `detail()`         | `SpanSyntaxError extends SyntaxError`: `reason`, `index`, `detail`                                                                                                       |
-| Its reasons                               | `SpanSyntaxException.Reason`, ten                                | `SpanSyntaxReason`, the same ten names as strings                                                                                                                        |
-| A value the options refuse                | `DateConstraintException`: `constraint()`, `date()`; and of each | `DateConstraintError extends RangeError`: `constraint`, `date`; and `TimeConstraintError`, `DateTimeConstraintError`, `DurationConstraintError`, `PeriodConstraintError` |
-| A value with no text                      | `DateTimeTextException`, `SpanTextException`, each a `reason()`  | `RangeError`                                                                                                                                                             |
-| An argument of the wrong type             | the compiler's                                                   | `TypeError` from `parse…`, `…Text`, a factory and `violation`; `tryParse…` answers `undefined` and `isValid…` `false`                                                    |
+| Question                                  | Java                                                                   | TypeScript                                                                                                                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A text that is no date, time or date-time | `DateTimeSyntaxException`: `reason()`, `index()`, `detail()`           | `DateTimeSyntaxError extends SyntaxError`: `reason`, `index`, `detail`                                                                                                   |
+| Its reasons                               | `DateTimeSyntaxException.Reason`, fourteen                             | `DateTimeSyntaxReason`, the same fourteen names as strings                                                                                                               |
+| A text that is no duration or period      | `SpanSyntaxException`: `reason()`, `index()`, `detail()`               | `SpanSyntaxError extends SyntaxError`: `reason`, `index`, `detail`                                                                                                       |
+| Its reasons                               | `SpanSyntaxException.Reason`, ten                                      | `SpanSyntaxReason`, the same ten names as strings                                                                                                                        |
+| A value the options refuse                | `DateConstraintException`: `constraint()`, `date()`; and of each       | `DateConstraintError extends RangeError`: `constraint`, `date`; and `TimeConstraintError`, `DateTimeConstraintError`, `DurationConstraintError`, `PeriodConstraintError` |
+| A date, time or date-time with no text    | `DateTimeTextException`: `reason()`, `YEAR` or `OFFSET_SECONDS`        | `DateTimeTextError extends RangeError`: `reason`, the same two names, and no `index`                                                                                     |
+| A duration or period with no text         | `SpanTextException`: `reason()`, `MAGNITUDE`, `DAYS` or `MONTHS_RANGE` | `SpanTextError extends RangeError`: `reason`, `MAGNITUDE` or `MONTHS_RANGE`, and no `index`; a period here has no days                                                   |
+| An object that is no value at all         | cannot be made: the JDK's constructors refuse it                       | a plain `RangeError` from `<x>Text`, a comparison, a factory and `violation`                                                                                             |
+| An argument of the wrong type             | the compiler's                                                         | `TypeError` from `parse…`, `…Text`, a factory and `violation`; `tryParse…` answers `undefined` and `isValid…` `false`                                                    |
 
 ## What is not done
 
-- **A configured parser is not compared with the Java by running both.** The unconfigured
-  readers and writers were: 200,171 texts (the Java tests' tables and a fuzz) through the Java's
-  jar and through this library, with the verdict, reason, index, value, written text and detail
-  compared. 195,049 were the same; 4,473 differ by the offset question below and 649 by the `T`
-  question below; none differ otherwise. The comparison is a script outside the repository and
-  is not a test. The parsers with options are held by the Java's test cases alone, ported.
+- **Three parts of the Java's surface are not here**, by the family's rule that a port is
+  written in its own idiom: the ranged reads `(text, from, to)`; the reads to a caller's own
+  value and refusal (`DateValue`, `DateRefusal`, `DateReader` and each), which exist so that the
+  JVM allocates nothing; and `writeText` into a caller's array. What they let a Java caller see
+  that `parse` does not, the offset as written and the unknown offset, is in the value here.
+- **The library is not compared with the Java by running both.** It was, once, before the hub
+  held cases: 200,171 texts through the Java's jar and through this library. That run is not
+  repeated and its counts are of a library that refused `P1DT`. What holds the two to one answer
+  now is the hub's cases, which the Java's `HubVectorsTest` reads too. The Java was not built or
+  run for this work.
 - **Four kinds of the Java's tests are not ported**: the allocation tests (`AllocationProbe`,
   `DateTimeParseAllocationTest`, `SpanParseAllocationTest`), `CharSequenceInputTest`, the
   comparisons with `java.time`'s own readers and the readers this library replaced
   (`EquivalenceTest`, `SpanEquivalenceTest`, `LegacyDateTimeReads`, `LegacySpanReads`), and the
   fuzz of a parser's options against those (`ConstraintEquivalenceTest`,
   `SpanConstraintEquivalenceTest`). Each tests the JVM or needs a second implementation.
-- **One host.** The six gates ran on one Node 24. The library reads no Unicode data.
+- **An octet text is scanned as a string of its octets.** Each octet is made one UTF-16 unit and
+  the one scanner reads it, so a read of octets allocates a string of the text's length. A
+  second scanner over octets would not; it would also be a second copy of the grammar.
+- **One host.** The gates ran on one Node 24. The library reads no Unicode data.
+
+## Is an offset beyond ±18:00 kept as written?
+
+- **Java:** `Times.parse` and `DateTimes.parse` admit an offset to `±23:59` and, because
+  `java.time.ZoneOffset` ends at `±18:00`, return a wider one at UTC: `10:00:00+19:00` is the
+  `OffsetTime` `15:00Z`. The fields as written are what its value functions (`TimeValue`,
+  `DateTimeValue`) receive and what `writeText` writes.
+- **Here:** `offsetMinutes` is -1439 to 1439 and a text is read as written:
+  `parseTime('10:00:00+19:00')` has `hour: 10`, `offsetMinutes: 1140`, and is written back as
+  read. The order and the instant are the Java's: the same time of day in UTC, the same instant.
+- **Why:** the hub's cases state the fields as written, which is this library's value: all 54
+  accepted cases with an offset past `±18:00` state `offset_seconds` as written and a `written`
+  text with that offset (`21:30:00-23:59` is `offset_seconds` -86340 and written
+  `21:30:00-23:59`). The hub's `conformance/cases/README.md` says "A port whose own value cannot
+  hold an offset past `±18:00` (Java's `ZoneOffset`) reads it as the same instant at UTC; the
+  fields are still as written". So the host value at UTC is the Java's allowed answer, not the
+  stated one, and no case is a difference here.
+- **Needs:** two things of the hub. Its `docs/differences.md` lists no difference ("No
+  difference is listed. No port holds an implementation"), though the common contract says a
+  port's allowed difference is named there: the Java's host value at UTC is one, stated only in
+  the cases' README. And no case states what the Java's `parse` returns, so the allowed answer
+  is held by no case: a second port with a narrow offset type has only that sentence to go by.
+
+## `-00:00` is the unknown local offset, and is written back
+
+- **Java:** `Times.parse` returns `ZoneOffset.UTC`, as for `Z`. Its value functions receive
+  `unknownOffset`, true for `-00:00` alone, and `writeText` writes `-00:00` when it is set.
+  `Times.text(OffsetTime)` writes `Z`.
+- **Here:** before: `-00:00` read to the value `Z` reads to, and was written `Z`. After: a time
+  or date-time read from `-00:00` holds `unknownOffset: true` beside `offsetMinutes: 0`, and is
+  written `-00:00`. A time read from any other offset has no such field; a caller's value may
+  state `false`. It is no part of `compareTimes`, `compareDateTimes`, `dateTimeInstant` or a
+  bound. Set with an offset that is not zero, the object is no value (`RangeError`).
+- **Why:** the hub's cases: nine accepted cases state `unknown_offset: true` and a `written`
+  ending `-00:00`. RFC 3339 section 4.3 gives `-00:00` a meaning `Z` does not have. The field is
+  optional so that every time not read from `-00:00` is the same object it was.
+- **Needs:** confirmation of the shape for a port whose value is its own: an optional boolean
+  (here), or a third state of the offset. TSON's answer is unchanged, below.
+
+## `P1DT`, a `T` with no component after a day, is a duration
+
+- **Java:** `Durations.parse("P1DT")` is one day; `SpanGrammar` admits a `T` that ends the text
+  after a day and says so, as wider than RFC 3339 and XML Schema. `PT` and `-PT` are refused
+  (`EMPTY`).
+- **Here:** before: refused, `END` at the text's length. After: read as the day alone, as the
+  Java; so `P400000DT` is `MAGNITUDE` at index 1, where it was `END`. `PT` and `-PT` are
+  `EMPTY`, and `P1WT` is `TRAILING`, as before.
+- **Why:** the hub's cases state it (four accepted cases, in `choice-duration-forms` and
+  `duration-grammar`), and its README names it a choice of the library's. The brief's rule is to
+  align with a case and record it. Both standards refuse the text: RFC 3339 Appendix A has
+  `dur-time = "T" (dur-hour / dur-minute / dur-second)`, and XML Schema 1.1 Part 2 production
+  [13] has `duTimeFrag ::= 'T' ((duHourFrag duMinuteFrag? duSecondFrag?) | (duMinuteFrag
+duSecondFrag?) | duSecondFrag)`.
+- **Needs:** the hub's owner to confirm the choice is meant and not the Java scanner's accident:
+  the case's `Answers from` is "the library's `Durations` Javadoc and README", and no standard
+  the hub names admits the text. TSON's answer is unchanged, below.
+
+## `PT1H30S`, hours then seconds with no minutes between, is a duration
+
+- **Java:** admitted, as each of `D`, `H`, `M`, `S` may be absent.
+- **Here:** admitted, as before.
+- **Why:** the hub's cases state it (`PT1H30S` in `duration-values`, `PT1H1S` in
+  `choice-duration-forms`). RFC 3339 Appendix A's ABNF, read to the letter, refuses it; XML
+  Schema's production [13], above, admits it, and the hub names XML Schema's `dayTimeDuration`
+  as the format's standard.
+- **Needs:** none: settled by the hub.
+
+## A leap second and a tenth fraction digit are refused, where RFC 3339 admits both
+
+- **Java:** `23:59:60` is refused (`LEAP_SECOND`), and a fraction of more than nine digits
+  (`FRACTION_LENGTH`). A space for the `T` is refused (`SEPARATOR`); `t` and `z` are read.
+- **Here:** the same, each with the Java's reason and index.
+- **Why:** the hub's `choice-leap-second` (11 cases, "its owner has ruled") and
+  `choice-fraction-length` (22 cases). RFC 3339 has `time-second = 2DIGIT ; 00-58, 00-59, 00-60`
+  and `time-secfrac = "." 1*DIGIT`.
+- **Needs:** none for the answers. The hub's stated ground for the leap second is "`java.time`
+  has no 61st second", which is a reason of one host: a port reads it as a ruling and not as
+  that argument, which no other host makes.
+
+## A period is held to 32 bits of months, and a duration to 2^63 - 1 nanoseconds
+
+- **Java:** `java.time.Period`, whose months are an `int`, and `java.time.Duration` held to a
+  `long` of nanoseconds: `P2147483648M` is refused (`MONTHS_RANGE`) and `PT2562047H47M16.854775808S`
+  (`MAGNITUDE`).
+- **Here:** the same ranges, reasons and indexes.
+- **Why:** the hub's `choice-span-range` (20 cases) and the edges in `duration-values` and
+  `period-values`. The ranges are the JDK's, not the form's: neither RFC 3339 nor XML Schema
+  bounds either. A JavaScript `number` holds a whole count to 2^53 and a `bigint` any.
+- **Needs:** none for the answers: settled by the hub as the library's choice. TSON here holds a
+  period of any size, below.
+
+## A value whose fields hold what the form does not write is refused with a reason
+
+- **Java:** `DateTimeTextException` (`YEAR`, `OFFSET_SECONDS`) and `SpanTextException`
+  (`MAGNITUDE`, `DAYS`, `MONTHS_RANGE`) from `text(value)`, because a `java.time` value can be
+  one the form does not write.
+- **Here:** before: a plain `RangeError` for every object that is not a value. After:
+  `DateTimeTextError` and `SpanTextError`, each a `RangeError` with a `reason` and no `index`
+  property, for the four the hub states:
+  - `YEAR`: a `year` that is an integer outside 0 to 9999, the other fields those of a date;
+  - `OFFSET_SECONDS`: an `offsetMinutes` that is not a whole number, within a day either way,
+    the other fields those of a time; in a date-time `YEAR` is judged first;
+  - `MAGNITUDE`: a `nanoseconds` past 2^63 - 1 either side of zero;
+  - `MONTHS_RANGE`: a `months` that is an integer outside 32 bits.
+
+  Any other object that is not a value (month 13, hour 24, an offset of 1440 minutes, months of
+  1.5) is a plain `RangeError` as before, and a field of the wrong type a `TypeError`. The
+  message of each is what it was. A caller that caught `RangeError` still catches all of them.
+
+- **Why:** the hub's `choice-writing` family: 20 cases hold a `value` the writer refuses, with a
+  reason. There is no `DAYS`: a period here has no days, and no case states it.
+- **Needs:** a ruling on `OFFSET_SECONDS` for a port whose offset is not seconds. This library's
+  offset is minutes, as RFC 3339's is, so a value with an offset of 30 seconds does not exist
+  here. The four cases (`offset_seconds` 30 and -3601) are answered by taking
+  `offsetMinutes: 0.5` to be that value, which is a reading made to answer the case. The
+  alternative is that such a case is not asked of a port whose value cannot state it, which the
+  contract has no rule for (see the next entry).
+
+## The hub's `value` cases are made of a host value wider than the form
+
+- **Java:** a `value` case's fields make a `java.time` value by its `of`, which holds a year of
+  any sign, an offset with seconds, a duration to a `long` of seconds, and a `Period` whose
+  total months pass an `int`. `HubVectorsTest` writes that with `text(value)`.
+- **Here:** the test makes this library's value of the same fields (`offset_seconds / 60` as
+  `offsetMinutes`, `seconds` and `nano` as one `bigint`, `nano` as three fields of 0 to 999) and
+  asks `<x>Text`. All 54 pass.
+- **Why:** the hub's README: "the reader makes its host's value from the fields and writes it as
+  text. A value … may hold what no read gives, where a host's value is wider than the form".
+- **Needs:** the hub to say what a port does whose value cannot hold the fields. The refused
+  values are each stated in terms of what `java.time` can hold and the form cannot: a year of
+  -1, an offset of 30 seconds, months past an `int`. A port with a typed value (a Rust struct
+  with an unsigned year and an offset of minutes) cannot make three of the four, and the
+  contract gives it neither a skip nor a refusal at construction to report. The README's
+  "`offset_seconds` within `±18:00`" in every value written is the same host's limit stated as
+  the suite's: no `value` case asks for `+19:00` to be written, though 54 read cases state it as
+  `written`.
+
+## What a `value` case's `written` is read against is two writers in the Java
+
+- **Java:** `text(hostValue)`, which refuses with a reason, and `writeText(fields…)`, which
+  writes `-00:00` and an offset past `±18:00` and throws `IllegalArgumentException` for fields
+  it cannot write. `HubVectorsTest` asks the first of a `value` case and the second of a read
+  case's `written`.
+- **Here:** one writer, `<x>Text`, asked of both: it writes the value read, with its offset and
+  its unknown offset, and refuses a caller's value with a reason.
+- **Why:** this library's value holds the fields as written, so the two are one.
+- **Needs:** the README to say which writer answers which: "`written` is what the library
+  writes from the fields read" and "the reader makes its host's value from the fields and writes
+  it" are two functions in the reference and the README names neither.
+
+## Reading octets is stated by the cases and required by no sentence
+
+- **Java:** `parse(byte[], from, to)` and `isValid(byte[], from, to)`; no `tryParse` of octets.
+- **Here:** every read, a parser's among them, takes a `Uint8Array`. Its index counts octets.
+  An octet of 0x80 or above is refused where it stands, by the reason of that place, and is
+  shown in a message as `U+0080` to `U+00FF`, the octet's own number. Before: a text was a
+  string alone, and a `Uint8Array` was a `TypeError`.
+- **Why:** the hub's `octets` family (48 cases of octets that are no UTF-8), and the common
+  contract's "a port reads a case's `input` as its UTF-8 octets" where it has such a read. The
+  test asks every case of both: the string, and its UTF-8.
+- **Needs:** the hub to say whether a port must read octets. The contract speaks of "a format
+  this README says reads octets" and the datetime README says "Octets are read where a text's
+  UTF-8 is"; neither says a port without an octet entry point fails, skips, or decodes first.
+  A port that decodes first cannot answer the 48: a decoder refuses or replaces them before the
+  scanner sees an index.
+
+## The text written of a duration is `java.time`'s, where XML Schema states a canonical one
+
+- **Java:** `Durations.text` writes hours carrying every day: `P3W` is `PT504H`.
+- **Here:** the same, as before.
+- **Why:** the hub's `choice-writing` and every accepted duration's `written`.
+- **Needs:** the hub's README corrected or its choice argued. It says "No standard fixes one
+  text of a value; this is the library's". XML Schema 1.1 Part 2 Appendix E.2 does fix one, for
+  the standard the hub names for the format: `duDayTimeCanonicalFragmentMap` has `d` = `ss div
+86400` written as `D`, so the canonical text of three weeks is `P21D`, and `PT504H` is what
+  `java.time.Duration.toString` writes. The period's text is the canonical one
+  (`duYearMonthCanonicalFragmentMap`), and zero is `PT0S` and `P0M` in both.
+
+## The value shapes of the cases are one host's field names
+
+- **Java:** `nano` and `offset_seconds` are `java.time`'s `getNano()` and
+  `ZoneOffset.getTotalSeconds()`; a duration's `seconds` and `nano` are `Duration.getSeconds()`
+  and `getNano()`, a floor division.
+- **Here:** `millisecond`, `microsecond` and `nanosecond`, each 0 to 999; `offsetMinutes`;
+  `nanoseconds`, one signed `bigint`. The test converts: `nano` is the three joined,
+  `offset_seconds` is sixty times the minutes, and `seconds` and `nano` are the floor division
+  of the count.
+- **Why:** the values here take `Temporal`'s property names (below).
+- **Needs:** none: the conversion is exact and the README states each field. Recorded because a
+  port reads `-PT1.5S` as `seconds` -2 and `nano` 500000000 only by knowing it is a floor
+  division, which the README says in one clause; a truncating host gets -1 and -500000000.
+
+## The Java's `main` is not the commit the brief names, and this checkout's hub pin is behind
+
+- **Java:** `main` of the Java repository is `066f55e8`. Its `HubVectorsTest` reads the cases
+  as merged.
+- **Here:** the hub was read at `ad847f7`, where `.references/hubs/ltr8-datetime` stands.
+  `scripts/fetch-references.sh` on this branch pins the hub at an earlier commit, `1502ba0`, of
+  3,311 cases and other formats; the script is not this area's to edit.
+- **Why:** the cases moved while the work ran.
+- **Needs:** the pin moved to `ad847f7` where the branches meet, or the test fails on a fresh
+  fetch.
 
 ## When the oldest runtime has `Temporal`, do the values become `Temporal`'s?
 
@@ -89,82 +311,19 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
   `Temporal.PlainDate.from(date)`, `Temporal.PlainTime.from(time)`,
   `Temporal.PlainDateTime.from(dateTime)` and `Temporal.Duration.from(period)` each take the
   value as it is, and `Temporal.Instant.fromEpochNanoseconds(dateTimeInstant(dateTime).epochNanoseconds)`
-  is its instant. Three things are not `Temporal`'s. The fraction of a second is three fields of
+  is its instant. Four things are not `Temporal`'s. The fraction of a second is three fields of
   0 to 999 (`millisecond`, `microsecond`, `nanosecond`), which is `Temporal`'s and is not the one
   count of nanoseconds `java.time` and TSON hold. The offset is `offsetMinutes`, a number, because
   `Temporal` has no time of day with an offset and no date-time with an offset that is not a
-  `ZonedDateTime`, whose offset is a string and whose zone is more than RFC 3339 states. A
-  duration is `{ nanoseconds: bigint }` and not `Temporal.Duration`'s ten fields, because the
-  value is one exact count and `Temporal.Duration` is a spelling: `PT90M` and `PT1H30M` are two
-  `Temporal.Duration`s.
+  `ZonedDateTime`, whose offset is a string and whose zone is more than RFC 3339 states.
+  `unknownOffset` is this library's. A duration is `{ nanoseconds: bigint }` and not
+  `Temporal.Duration`'s ten fields, because the value is one exact count and `Temporal.Duration`
+  is a spelling: `PT90M` and `PT1H30M` are two `Temporal.Duration`s.
 - **Why:** Node 24 has no `Temporal`, and `Date` holds neither an offset nor a nanosecond.
 - **Needs:** a decision, when `Temporal` is in every runtime admitted: keep the plain values
   (every `Temporal` type takes them), or return `Temporal.PlainDate` for a date and keep the
   library's own for the three `Temporal` has no type for. A change of a value's type is a major
   version.
-
-## Is an offset beyond ±18:00 kept as written?
-
-- **Java:** `Times.parse` and `DateTimes.parse` admit an offset to `±23:59` and, because
-  `java.time.ZoneOffset` ends at `±18:00`, return a wider one at UTC: `10:00:00+19:00` is the
-  `OffsetTime` `15:00Z`, and the written offset is gone. One result has no text:
-  `DateTimes.parse("0000-01-01T00:00:00+20:00")` is a date-time of year -1, which
-  `DateTimes.text` refuses with `DateTimeTextException` (`YEAR`).
-- **Here:** `offsetMinutes` is -1439 to 1439 and a text is read as written:
-  `parseTime('10:00:00+19:00')` has `hour: 10`, `offsetMinutes: 1140`, and is written back as
-  read. The order and the instant are the Java's: the same time of day in UTC, the same instant.
-- **Why:** RFC 3339's `time-numoffset = ("+" / "-") time-hour ":" time-minute` admits to
-  `23:59`, and a value that keeps what was written reads back; the 18 hours are the JDK's.
-- **Needs:** a ruling for the ports: the offset as written (here), or at UTC (the Java).
-
-## Is `P1DT`, a `T` with no component after it, a duration?
-
-- **Java:** `Durations.parse("P1DT")` is one day; `SpanGrammar` admits a trailing `T` after a
-  day and says so, as wider than RFC 3339 and XML Schema. `PT` and `-PT` are refused (`EMPTY`).
-- **Here:** refused: `SpanSyntaxError`, reason `END`, index the text's length, expecting a digit.
-  So a text the Java refuses for another reason after a trailing `T` has that reason first here:
-  `P400000DT` is `MAGNITUDE` in the Java and `END` here.
-- **Why:** RFC 3339 Appendix A: `dur-time = "T" (dur-hour / dur-minute / dur-second)`, and XML
-  Schema's `duTimeFrag` is the same: a `T` is followed by a component. The brief makes the RFC
-  right where the two differ.
-- **Needs:** a ruling for the ports. TSON here refused `P1DT` before this work and still does;
-  the Java TSON reads it as one day, and its `SPEC-FEEDBACK.md` (10) asks the specification to
-  make it an error.
-
-## Is `PT1H30S`, hours then seconds with no minutes between, a duration?
-
-- **Java:** admitted, as each of `D`, `H`, `M`, `S` may be absent.
-- **Here:** admitted, as the Java.
-- **Why:** RFC 3339 Appendix A's ABNF, read to the letter, refuses it:
-  `dur-hour = 1*DIGIT "H" [dur-minute]` and `dur-minute = 1*DIGIT "M" [dur-second]`, so seconds
-  follow minutes alone. XML Schema's `dayTimeDuration`, which the library's cut is stated in,
-  admits it, as does ISO 8601, which the appendix collects and is informative. TSON read it
-  before this work and its specification states "any of D, H, M and S omitted". This is the one
-  place the port follows the Java where the RFC's letter differs.
-- **Needs:** a ruling: XML Schema's reading (here, the Java) or the ABNF's letter. The Java
-  TSON's `SPEC-FEEDBACK.md` (10) takes the first as intended.
-
-## A leap second and a tenth fraction digit are refused, where RFC 3339 admits both
-
-- **Java:** `23:59:60` is refused (`LEAP_SECOND`), and a fraction of more than nine digits
-  (`FRACTION_LENGTH`): no `java.time` value holds either. A space for the `T` is refused
-  (`SEPARATOR`); `t` and `z` are read.
-- **Here:** the same, each with the Java's reason and index.
-- **Why:** RFC 3339 has `time-second = 2DIGIT ; 00-58, 00-59, 00-60` and
-  `time-secfrac = "." 1*DIGIT`. The brief names these as answers to port. A value here could
-  hold second 60 only by ceasing to be a `Temporal.PlainTime`'s fields.
-- **Needs:** none: recorded as a difference from the RFC that the Java and this port share.
-
-## Is a period held to 32 bits of months?
-
-- **Java:** `java.time.Period`, whose months of years and months together are an `int`:
-  `Periods.parse("P2147483648M")` is refused (`MONTHS_RANGE`).
-- **Here:** the same: `months` is an integer from -2147483648 to 2147483647, and the reason and
-  index are the Java's.
-- **Why:** the range is the JDK's, not the form's: neither RFC 3339 nor XML Schema bounds it. A
-  JavaScript `number` holds a whole count to 2^53 and a `bigint` any.
-- **Needs:** a ruling for the ports: the Java's range everywhere, or a wider one. TSON here
-  holds a period as a `bigint` of any size (see "TSON reads a period past 32 bits").
 
 ## The order of two values and the instant of a date-time are on the surface
 
@@ -175,20 +334,7 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
 - **Why:** plain data has no methods, and a caller of a parser with bounds needs the order the
   bounds are judged in. TSON's equality needs the instant.
 - **Needs:** confirmation that the four are the surface of every port whose values are not its
-  platform's.
-
-## What does `<x>Text` throw for a value with no text?
-
-- **Java:** `DateTimeTextException` (`YEAR`, `OFFSET_SECONDS`) and `SpanTextException`
-  (`MAGNITUDE`, `DAYS`, `MONTHS_RANGE`), because a `java.time` value can be one the form does
-  not spell.
-- **Here:** a `RangeError` whose message names the field and its range
-  (`date.day is 30, not an integer from 1 to 28`), and a `TypeError` for a field of the wrong
-  type. No class and no reason.
-- **Why:** a value of the library's types that is in range always has a text. What remains is an
-  object that is not a value, which is an argument error.
-- **Needs:** none, unless a port's caller must route on why: then a class with the Java's
-  reasons.
+  platform's. The hub's `docs/surface.md` holds no row to check them against.
 
 ## Every violation of a set of options is listed
 
@@ -199,8 +345,9 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
   that conflict, then `fractionDigits`; for a duration, the conflicts, `fractionDigits`, a
   `multipleOf` not above zero, then each bound and step past the magnitude; for a period, each
   bound and step out of range, the conflicts, then a `multipleOf` not above zero.
-- **Why:** the brief's family rule. The names `OUT_OF_RANGE` and `CONFLICT` are this port's: the
-  Java has no constant to take them from.
+- **Why:** the family's rule. The names `OUT_OF_RANGE` and `CONFLICT` are this port's: the Java
+  has no constant to take them from, and a hub case states only that the options are refused
+  (`{"options": true}`, 46 cases), so no case holds them.
 - **Needs:** the two names confirmed or replaced, for the six libraries together.
 
 ## The wording of a refusal is not the Java's where the Java names the JDK
@@ -212,35 +359,68 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
   RFC 3339 text; the character shown is the code point's, so a character outside the Basic
   Multilingual Plane is `U+1F600` and not half of it. Every other detail is the Java's, word for
   word.
-- **Why:** the reason, index and constraint are the contract; the message is for reading.
+- **Why:** the reason, index and constraint are the contract, and no hub case states a message.
 - **Needs:** none: recorded as a difference.
 
 ## TSON refuses an offset beyond ±18:00 by a step of its own
 
-- **Java:** the Java TSON at `main` reads `10:15:30+19:00`, at UTC as its library does, and its
-  `SPEC-FEEDBACK.md` (8) asks the specification to say that no processor refuses a token for an
-  offset its host does not hold.
-- **Here:** refused as before this work, a parse error with the same message, by a step in
+- **Java:** the Java TSON at `main` reads `10:15:30+19:00`, at UTC as its library does
+  (`CONFORMANCE.md`, "An offset beyond ±18:00 is read at UTC"), and its `SPEC-FEEDBACK.md` (8)
+  asks the specification to say that no processor refuses a token for an offset its host does
+  not hold.
+- **Here:** refused, unchanged: a parse error with the same message, by a step in
   `atom/temporal/host.ts` on the value the library reads; a schema bound in such an offset is
-  refused as before; `write` throws a `RangeError` for a host value in one. The existing test
-  `atom-time.test.ts` ("rejects an offset beyond ±18:00") requires the refusal, and
-  `UtcOffset.totalMinutes` is documented as -1080 to 1080.
-- **Why:** TSON's behaviour does not change without the Java TSON's or a test's warrant, and the
-  test stands.
-- **Needs:** a ruling: TSON follows the Java TSON, or keeps the bound.
+  refused; `write` throws a `RangeError` for a host value in one. The test `atom-time.test.ts`
+  ("rejects an offset beyond ±18:00") requires the refusal, and `UtcOffset.totalMinutes` is
+  documented as -1080 to 1080.
+- **Why:** TSON's behaviour does not change without the Java TSON's changing or a test's
+  warrant. The Java TSON's answer here is what it was, and the test stands.
+- **Needs:** a ruling: TSON follows the Java TSON, or keeps the bound. The library now gives
+  what following would need, the offset as written.
+
+## TSON reads `-00:00` as `Z`, and writes `Z`
+
+- **Java:** the Java TSON's value is an `OffsetTime` at `ZoneOffset.UTC`, written `Z`.
+- **Here:** unchanged: `PlainTime.offset.totalMinutes` is 0, the value is the one `Z` reads to,
+  and it is written `Z`. The library's `unknownOffset` is not carried into the host value, a
+  step of `host.ts`.
+- **Why:** TSON's `UtcOffset` has one zero, and the specification (§5.4) calls `-00:00` the same
+  instant as `Z`. TSON's behaviour does not change without warrant.
+- **Needs:** none unless TSON is to keep the spelling: then a field of `UtcOffset`, which is a
+  change to `value/types.ts` and to equality.
+
+## TSON refuses `P1DT` by a step of its own
+
+- **Java:** the Java TSON reads `P1DT` as one day, as its library does, and its
+  `SPEC-FEEDBACK.md` (10) says that the specification's productions refuse it and asks which
+  statement governs.
+- **Here:** refused, unchanged: a parse error with the same message, whatever the days and the
+  facets (`P400000DT` is a parse error and not a magnitude refused). The library reads the text
+  now, so the refusal is a step of the atom's: `endsInBareT` in `host.ts`, asked before the
+  library by the duration atom and by `readDurationNanoseconds`, which reads a schema's bound.
+- **Why:** TSON here refused `P1DT` before the library admitted it, and the test
+  `atom-temporal-library.test.ts` requires the refusal. The shared corpus holds no vector of the
+  text. TSON's behaviour does not change without warrant, and the Java TSON's did not change.
+- **Needs:** a ruling with the specification's: if `P1DT` is a duration, the step is deleted;
+  if not, the Java TSON changes.
 
 ## TSON reads a period past 32 bits by a step of its own
 
-- **Java:** the Java TSON refuses `P2147483648M` as a limit exceeded (`AtomLimitException`,
-  its `CONFORMANCE.md` and `SPEC-FEEDBACK.md` 11).
-- **Here:** read, as before this work: `TsonPeriod.months` is a `bigint` of any size. Where the
-  library refuses a token for `MONTHS_RANGE` alone, which it does only once the form is whole,
+- **Java:** the Java TSON refuses `P2147483648M` as a limit exceeded: `AtomLimitException`,
+  code `LIMIT_EXCEEDED`, since its commit `fa2061d4`, before which the token was an uncaught
+  `ArithmeticException`. Its `CONFORMANCE.md` and `SPEC-FEEDBACK.md` (11) record it.
+- **Here:** read, unchanged: `TsonPeriod.months` is a `bigint` of any size. Where the library
+  refuses a token for `MONTHS_RANGE` alone, which it does only once the form is whole,
   `host.ts` sums the digits; it writes a count past the library's itself; and `period.ts` judges
   `min`, `max` and `multiple_of` in `bigint` rather than by a library parser.
-- **Why:** the specification states no range, and TSON's behaviour does not change without
-  warrant.
-- **Needs:** a ruling: TSON holds a period to 32 bits and refuses as the Java TSON does, which
-  removes the step, or keeps every whole number.
+- **Why:** the brief allows TSON to refuse as a limit only if the corpus and the unit tests
+  agree, and they do not: the corpus holds no vector of a period past 32 bits, the tests of
+  `atom-temporal-library.test.ts` ("a period past 32 bits") require the read, and this processor
+  has no limit diagnostic to refuse with (no `LIMIT_EXCEEDED` in `packages/tson/src`). The Java
+  TSON's change is from a crash to a limit, which is no change of a document's validity that
+  this port had to follow: the specification states no range.
+- **Needs:** a ruling: TSON holds a period to 32 bits and refuses as a limit, which needs a
+  limit diagnostic here and removes the step, or keeps every whole number.
 
 ## A duration's facets are judged in the library's order
 
@@ -281,7 +461,8 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
 - **Here:** before: `write` formatted whatever fields it was given (second 60, month 13, a
   duration past the magnitude) into text that does not read back. After: `write` throws the
   library's `RangeError`, or `TypeError` for a field of the wrong type, as `atom/network/uuid.ts`
-  does for a value that is no UUID.
+  does for a value that is no UUID. A duration past the magnitude is the library's
+  `SpanTextError`, which is a `RangeError` with the message it had.
 - **Why:** what is written is read back. The class is the library's because the atom modules
   throw nothing of their own on write today.
 - **Needs:** a decision on the class: a `RangeError` (here), or TSON's write error, which is a
