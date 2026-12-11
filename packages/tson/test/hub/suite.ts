@@ -751,18 +751,25 @@ export function base16(octets: Uint8Array): string {
 }
 
 /**
- * `index`, an index into the UTF-16 units of `text`, as the code-point index a case states, or
- * `undefined` where it stands inside a surrogate pair, which no index of a case does.
+ * `index`, an index into the UTF-16 units of `text`, as the code-point index a case states.
+ *
+ * @throws RangeError if `index` is outside the text, or stands inside a surrogate pair, which no
+ *   index of a case does. A library that states "no position" as `-1` fails its case here, where
+ *   an answer of `undefined` would pass for a refusal that names no index.
  */
-export function codePointIndex(text: string, index: number): number | undefined {
-  if (index < 0 || index > text.length) return undefined;
+export function codePointIndex(text: string, index: number): number {
+  if (!Number.isInteger(index) || index < 0 || index > text.length) {
+    throw new RangeError(
+      `the index ${String(index)} is outside a text of ${String(text.length)} units`,
+    );
+  }
   if (
     index > 0 &&
     index < text.length &&
     isHigh(text.charCodeAt(index - 1)) &&
     isLow(text.charCodeAt(index))
   ) {
-    return undefined;
+    throw new RangeError(`the index ${String(index)} stands inside a surrogate pair`);
   }
   let count = 0;
   for (let i = 0; i < index; i++) {
@@ -774,7 +781,7 @@ export function codePointIndex(text: string, index: number): number | undefined 
 
 /** The number of code points of `text`, a lone surrogate counting as one. */
 export function codePointLength(text: string): number {
-  return codePointIndex(text, text.length) ?? 0;
+  return codePointIndex(text, text.length);
 }
 
 /** `index`, a code-point index into `text`, as the index into its UTF-8 octets. */

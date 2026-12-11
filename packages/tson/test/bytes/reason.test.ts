@@ -218,3 +218,20 @@ describe('an argument of the wrong type', () => {
     },
   );
 });
+
+describe('a refusal that names no position', () => {
+  it('has no index, where one that names a position has', () => {
+    const refusals = ['TWE', 'TW$='].map((text) => {
+      try {
+        parseBytes(text, 'BASE64');
+      } catch (e) {
+        return e;
+      }
+      return undefined;
+    });
+    expect(refusals.map((e) => (e instanceof Error ? 'index' in e : undefined))).toEqual([
+      false,
+      true,
+    ]);
+  });
+});

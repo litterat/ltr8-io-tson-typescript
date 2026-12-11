@@ -53,7 +53,7 @@ export class BytesSyntaxError extends SyntaxError {
    * UTF-16 units: the same number counted in code points unless a character beyond the Basic
    * Multilingual Plane precedes it.
    */
-  readonly index?: number;
+  declare readonly index?: number;
 
   constructor(
     encoding: BytesEncoding,

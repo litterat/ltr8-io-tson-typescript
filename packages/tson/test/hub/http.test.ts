@@ -133,19 +133,15 @@ function mediaTypeOf(value: Json): MediaType {
 
 /**
  * The library's refusal of `text` as a case states one, its index restated in code points. An
- * index that is none of the text's, -1 or one inside a character, is no absent index: it fails
- * the case.
+ * index that is none of the text's, -1 or one inside a character, is no absent index:
+ * `codePointIndex` throws, which fails the case.
  */
 function syntaxOf(text: string, thrown: unknown): SyntaxRefusal | undefined {
   if (!(thrown instanceof MediaTypeSyntaxError)) return undefined;
-  if (thrown.index === undefined) return { reason: thrown.reason, index: undefined };
-  const index = codePointIndex(text, thrown.index);
-  if (index === undefined) {
-    throw new RangeError(
-      `${thrown.reason} at ${String(thrown.index)}, which is no index of a character of the text`,
-    );
-  }
-  return { reason: thrown.reason, index };
+  return {
+    reason: thrown.reason,
+    index: thrown.index === undefined ? undefined : codePointIndex(text, thrown.index),
+  };
 }
 
 function judgeMediaType(c: HubCase): string[] {
