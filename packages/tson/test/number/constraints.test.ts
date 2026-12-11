@@ -322,6 +322,9 @@ describe('NumberConstraintError', () => {
     expect(error.name).toBe('NumberConstraintError');
     expect(error.constraint).toBe('MIN');
     expect(error.message).toBe('"-1.5" is less than min');
+    // A value refused is refused whole: the error names no place in the text.
+    expect('index' in error).toBe(false);
+    expect('reason' in error).toBe(false);
   });
 
   it('words each constraint, and quotes the text as a refusal of it does', () => {

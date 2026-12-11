@@ -196,12 +196,23 @@ function decimalJson(value: Decimal): Json {
   return { scale: 0 - value.exponent, unscaled: value.unscaled.toString() };
 }
 
-/** The library's syntax refusal in what was thrown, its index counted from `offset`. */
+/**
+ * The library's syntax refusal in what was thrown, its index counted from `offset`. An index
+ * outside the text is a fault and is thrown as one, never read as a refusal that names none.
+ */
 function syntaxOf(text: string, offset = 0): (thrown: unknown) => SyntaxRefusal | undefined {
-  return (thrown) =>
-    thrown instanceof NumberSyntaxError
-      ? { reason: thrown.reason, index: codePointIndex(text, thrown.index - offset) }
-      : undefined;
+  return (thrown) => {
+    if (!(thrown instanceof NumberSyntaxError)) {
+      return undefined;
+    }
+    const index = thrown.index - offset;
+    if (!Number.isInteger(index) || index < 0 || index > text.length) {
+      throw new RangeError(
+        `${thrown.reason} at ${String(thrown.index)} is outside the text "${text}"`,
+      );
+    }
+    return { reason: thrown.reason, index: codePointIndex(text, index) };
+  };
 }
 
 function constraintOf(thrown: unknown): string | undefined {
@@ -274,8 +285,10 @@ function judgeHexFloat(c: HubCase, text: string): string[] {
 /** A scan from the start of the text, and one from a place in a larger text. */
 function judgeScan(c: HubCase, text: string): string[] {
   const grammar = grammarOf(c);
+  // Every character before the end of a number is ASCII, so the end a case states in code
+  // points is the same number in the units the library counts, and any other number differs.
   const differs = (end: number, accepted: Json): string | undefined =>
-    jsonDiffers({ end: codePointIndex(text, end) ?? -1 }, accepted);
+    jsonDiffers({ end }, accepted);
   const buffer = BEFORE + text;
   const from = BEFORE.length;
   return [
