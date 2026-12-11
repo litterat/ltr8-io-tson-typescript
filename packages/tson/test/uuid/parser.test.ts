@@ -194,13 +194,25 @@ describe('uuidParser', () => {
     ]);
   });
 
-  it.each<readonly [string, UuidParserOptions]>([
-    ['no options', {}],
-    ['both lists empty', { variants: [], versions: [] }],
-    ['versions empty', { versions: [] }],
-  ])('%s admit every UUID', (_name, options) => {
-    const parser = uuidParser(options);
+  it('no options admit every UUID', () => {
+    const parser = uuidParser({});
     expect(UUIDS.map((text) => parser.tryParse(text))).toEqual(UUIDS);
+  });
+
+  it.each<readonly [string, UuidParserOptions]>([
+    ['both lists empty', { variants: [], versions: [] }],
+    ['variants empty', { variants: [] }],
+    ['versions empty', { versions: [] }],
+  ])('%s admit no UUID, and make no parser', (_name, options) => {
+    expect(() => uuidParser(options)).toThrow(RangeError);
+  });
+
+  it('a list is the set it holds, in any order and any number of times', () => {
+    const once = uuidParser({ versions: [1, 7] });
+    const twice = uuidParser({ versions: [7, 1, 7] });
+    expect(UUIDS.map((text) => twice.tryParse(text))).toEqual(
+      UUIDS.map((text) => once.tryParse(text)),
+    );
   });
 
   it('the options are answered as given, an unset one empty', () => {

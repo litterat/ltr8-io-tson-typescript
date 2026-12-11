@@ -36,6 +36,7 @@ import {
   jsonDiffers,
   judgeRead,
   judgeWrite,
+  namesConstraint,
   octetsOf,
   outcomeOf,
   type Question,
@@ -97,41 +98,44 @@ function within(octets: Uint8Array): Uint8Array {
   return buffer.subarray(BEFORE.length, BEFORE.length + octets.length);
 }
 
-/** The value read as the README's table of members states it, each from the library's own answer. */
+/**
+ * The value read as the README's table of members states it, each from the library's own
+ * answer: the 16 octets, and the time exactly as its count of nanoseconds since 1970.
+ */
 function valueOf(uuid: Uuid): Json {
-  const octets = base16(uuidToBytes(uuid));
   const version = uuidVersion(uuid);
   const field = uuidTimestampField(uuid);
   const millis = uuidEpochMilliseconds(uuid);
   const time = uuidTimestamp(uuid);
-  let instant: Json | undefined;
-  if (time !== undefined) {
-    // Rounded toward the past: the remainder of a time before 1970 is brought to 0 or more.
-    const nanos = ((time.epochNanoseconds % 1_000_000_000n) + 1_000_000_000n) % 1_000_000_000n;
-    const seconds = (time.epochNanoseconds - nanos) / 1_000_000_000n;
-    instant = { nanos: Number(nanos), seconds: Number(seconds) };
-  }
   return {
-    most: octets.slice(0, 16),
-    least: octets.slice(16),
+    octets: base16(uuidToBytes(uuid)),
     variant: uuidVariant(uuid),
     ...(version === undefined ? {} : { version }),
     ...(field === undefined ? {} : { timestamp: field.toString() }),
     ...(millis === undefined ? {} : { unix_millis: millis }),
-    ...(instant === undefined ? {} : { instant }),
+    ...(time === undefined ? {} : { instant: time.epochNanoseconds.toString() }),
   };
 }
 
-/** The 16 octets a value of a case states: `most` then `least`. */
+/** The 16 octets a value of a case states, as its `octets`. */
 function octetsOfValue(value: Json): Uint8Array {
   if (typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError('the value is no object');
   }
-  const { most, least } = value as Readonly<Record<string, Json>>;
-  if (typeof most !== 'string' || typeof least !== 'string') {
-    throw new TypeError('the value holds no most and least');
+  const { octets } = value as Readonly<Record<string, Json>>;
+  if (typeof octets !== 'string') {
+    throw new TypeError('the value holds no octets');
   }
-  return octetsOf(most + least);
+  return octetsOf(octets);
+}
+
+/**
+ * The constraint the library names, as the case names it where the library's name is the
+ * case's in the library's casing, and as the library names it where it is not.
+ */
+function stated(c: HubCase, named: string): string {
+  const expected = c.refused?.constraint;
+  return expected !== undefined && namesConstraint(named, expected) ? expected : named;
 }
 
 /**
@@ -140,6 +144,7 @@ function octetsOfValue(value: Json): Uint8Array {
  * none set.
  */
 function question(
+  c: HubCase,
   text: string | Uint8Array,
   of: string,
   parser: UuidParser,
@@ -169,7 +174,7 @@ function question(
         : undefined,
     // The library names the option that refused, in upper case.
     constraint: (thrown) =>
-      thrown instanceof UuidConstraintError ? thrown.constraint.toLowerCase() : undefined,
+      thrown instanceof UuidConstraintError ? stated(c, thrown.constraint) : undefined,
     differs: (value, expected) => jsonDiffers(valueOf(value), expected),
     // A `Uuid` is its lower-case text, so the value read is what is written.
     write: (value) => value,
@@ -180,7 +185,7 @@ function question(
     // The data counts as the error does: UTF-16 units of a string, octets of octets.
     refused: (answer) =>
       'constraint' in answer
-        ? { constraint: answer.constraint.toLowerCase() }
+        ? { constraint: stated(c, answer.constraint) }
         : {
             reason: answer.reason,
             index: typeof text === 'string' ? codePointIndex(text, answer.index) : answer.index,
@@ -212,8 +217,8 @@ function judge(c: HubCase): string[] {
   }
   const parser = uuidParser(options);
 
-  // A value to write is its two halves, and the library's writer of them is the conversion
-  // from the 16 octets, whose answer is the text.
+  // A value to write is its 16 octets, and the library's writer of them is the conversion from
+  // the octets, whose answer is the text.
   if (c.value !== undefined) {
     const value = c.value;
     return [...out, ...judgeWrite(c, () => uuidFromBytes(octetsOfValue(value)))];
@@ -222,7 +227,7 @@ function judge(c: HubCase): string[] {
   const plain = c.options === undefined;
   const text = c.input;
   if (text !== undefined) {
-    out.push(...judgeRead(c, question(text, 'text', parser, plain)));
+    out.push(...judgeRead(c, question(c, text, 'text', parser, plain)));
     // The same text as its UTF-8 octets, where it has any: the index then counts octets.
     if (!hasLoneSurrogate(text)) {
       const index = c.refused?.index;
@@ -231,10 +236,10 @@ function judge(c: HubCase): string[] {
           ? c
           : { ...c, refused: { ...c.refused, index: utf8Index(text, index) } };
       const octets = within(new TextEncoder().encode(text));
-      out.push(...judgeRead(overOctets, question(octets, 'UTF-8', parser, plain)));
+      out.push(...judgeRead(overOctets, question(c, octets, 'UTF-8', parser, plain)));
     }
   } else if (c.octets !== undefined) {
-    out.push(...judgeRead(c, question(within(c.octets), 'octets', parser, plain)));
+    out.push(...judgeRead(c, question(c, within(c.octets), 'octets', parser, plain)));
   } else {
     return [...out, 'the case holds no input, no octets and no value'];
   }
@@ -257,7 +262,8 @@ function judge(c: HubCase): string[] {
   } else if (c.refused?.constraint !== undefined) {
     // The text is of the form, so it is read with no option, and the parser judges the value.
     const uuid = parseUuid(text ?? c.octets ?? '');
-    const broken = parser.violation(uuid)?.toLowerCase();
+    const named = parser.violation(uuid);
+    const broken = named === undefined ? undefined : stated(c, named);
     if (broken !== c.refused.constraint) {
       out.push(`parser.violation answered ${String(broken)}, expected ${c.refused.constraint}`);
     }
