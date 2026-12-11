@@ -7,12 +7,12 @@ import type { Cidr } from '../src/value/types.js';
 import type { Cidr4Type } from '../src/schema/meta/atoms-network.js';
 
 /** Builds the `Cidr` a clean read of `${addressText}/${prefixLength}` produces -- the decoded
- * network value `cidr4.ts` now stores (§5.5), with `addressText` kept for `write`'s round trip. */
+ * network value `cidr4.ts` stores (§5.5). */
 function cidr4(addressText: string, prefixLength: number): Cidr {
   const address = parseIpv4Octets(addressText);
   if (address === undefined)
     throw new Error(`test fixture error: '${addressText}' is not an IPv4 address`);
-  return { kind: 'cidr4', addressText, address, prefixLength };
+  return { kind: 'cidr4', address, prefixLength };
 }
 
 // §5.5's `!cidr4` atom (RFC 4632): a dotted-quad address, '/', and a prefix length of 0-32. Per
@@ -27,7 +27,6 @@ function token(text: string): AtomToken {
 const UNCONSTRAINED: Cidr4Type = {
   kind: 'cidr4_type',
   spec: 'rfc4632',
-  within: [],
   excluding: [],
 };
 
@@ -48,14 +47,14 @@ describe('§5.5 !cidr4 -- accepted networks, decoded as a network value', () => 
     '192.0.2.128/25', // host bits zero at a non-byte boundary
     '203.0.113.5/32', // a single host is a valid /32 network
     '0.0.0.0/0', // the whole space
-  ])('accepts %s as address/prefix, addressText preserved exactly', (text) => {
+  ])('accepts %s as address/prefix', (text) => {
     const slash = text.indexOf('/');
     expect(parser.read(token(text))).toEqual(
       cidr4(text.slice(0, slash), Number(text.slice(slash + 1))),
     );
   });
 
-  it('write is the identity over the authored text', () => {
+  it('writes the dotted quad and the prefix length', () => {
     expect(parser.write(cidr4('10.0.0.0', 8))).toBe('10.0.0.0/8');
   });
 });
@@ -175,7 +174,6 @@ describe('§5.5 !cidr4 -- within/excluding are enforced against the network, by 
     const parser = createCidr4Parser('cidr4', {
       kind: 'cidr4_type',
       spec: 'rfc4632',
-      within: [],
       excluding: ['10.1.0.0/16'],
     });
     // 10.0.0.0/8 is wider than the excluded /16 and does not equal it, but it overlaps it.

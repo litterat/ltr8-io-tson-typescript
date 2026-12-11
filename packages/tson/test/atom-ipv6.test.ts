@@ -12,7 +12,7 @@ function token(text: string): AtomToken {
   return { text, form: 'unquoted' };
 }
 
-const UNCONSTRAINED: Ipv6Type = { kind: 'ipv6_type', spec: 'rfc4291', within: [], excluding: [] };
+const UNCONSTRAINED: Ipv6Type = { kind: 'ipv6_type', spec: 'rfc4291', excluding: [] };
 
 function bytes(hex: string): Uint8Array {
   const out = new Uint8Array(hex.length / 2);
@@ -123,14 +123,16 @@ describe('§5.5 !ipv6 -- malformed shapes', () => {
 });
 
 describe('§5.5 !ipv6 -- write', () => {
-  it('writes the uncompressed 8-group form, still valid per read, but not the shortest spelling', () => {
+  it('writes RFC 5952 form, however the address was spelt', () => {
     const parser = createIpv6Parser('ipv6', UNCONSTRAINED);
-    const written = parser.write(parser.read(token('2001:db8::1')));
-    expect(written).toBe('2001:db8:0:0:0:0:0:1');
+    const written = parser.write(parser.read(token('2001:0DB8:0:0:0:0:0:1')));
+    expect(written).toBe('2001:db8::1');
     expect(parser.read(token(written))).toEqual({
       kind: 'ipv6',
       octets: bytes('20010db8000000000000000000000001'),
     });
+    expect(parser.write(parser.read(token('2001:db8:0:0:1:0:0:1')))).toBe('2001:db8::1:0:0:1');
+    expect(parser.write(parser.read(token('::ffff:c000:280')))).toBe('::ffff:192.0.2.128');
   });
 });
 
@@ -154,7 +156,6 @@ describe('§5.5 !ipv6 -- within/excluding are enforced against the address', () 
     const parser = createIpv6Parser('ipv6', {
       kind: 'ipv6_type',
       spec: 'rfc4291',
-      within: [],
       excluding: ['2001:db8::/32'],
     });
     expect(() => parser.read(token('2001:db8::1'))).toThrow(TsonAtomValidationError);

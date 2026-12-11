@@ -833,13 +833,19 @@ describe("a parser's refusal", () => {
       const given = IPV6_NETWORK_TEXTS.slice(0, 4000);
       for (const one of held(parserForm(parser), given, `v6 ${String(i)} `)) seen.add(one);
     });
-    for (const constraint of ['HOST_BITS', 'MIN_PREFIX', 'MAX_PREFIX', 'WITHIN', 'EXCLUDING']) {
+    for (const constraint of [
+      'ZERO_HOST_BITS',
+      'MIN_PREFIX',
+      'MAX_PREFIX',
+      'WITHIN',
+      'EXCLUDING',
+    ]) {
       expect(seen.has(constraint), constraint).toBe(true);
     }
 
     // The network a constraint refusal holds keeps its host bits as written.
     expect(parsers4[0]?.refusal('10.1.0.0/8')).toStrictEqual({
-      constraint: 'HOST_BITS',
+      constraint: 'ZERO_HOST_BITS',
       network: '10.1.0.0/8',
     });
     expect(parsers4[0]?.refusal('1.2.3/8')).toStrictEqual({
@@ -853,11 +859,11 @@ describe("a parser's refusal", () => {
     const ascii = hostNameParser({ allowIdn: false });
     held(parserForm(hostNameParser()), HOST_NAME_TEXTS.slice(0, 2000), 'any ');
     const seen = held(parserForm(ascii), HOST_NAME_TEXTS.slice(0, 2000), 'ascii ');
-    expect(seen.has('IDN') && seen.has('EMPTY_LABEL')).toBe(true);
+    expect(seen.has('ALLOW_IDN') && seen.has('EMPTY_LABEL')).toBe(true);
 
     // The name a constraint refusal holds is the value, its U-label whatever was written.
     expect(ascii.refusal('XN--Bcher-kva.example')).toStrictEqual({
-      constraint: 'IDN',
+      constraint: 'ALLOW_IDN',
       hostName: 'b\u00fccher.example',
     });
     expect(ascii.refusal('a..b')).toStrictEqual(hostNameRefusal('a..b'));
@@ -882,17 +888,23 @@ describe("a parser's refusal", () => {
         seen.add(one);
       }
     });
-    for (const constraint of ['RELATIVE', 'SCHEME', 'FRAGMENT', 'NON_ASCII', 'PRIVATE_USE']) {
+    for (const constraint of [
+      'ALLOW_RELATIVE',
+      'SCHEMES',
+      'ALLOW_FRAGMENT',
+      'NON_ASCII',
+      'PRIVATE_USE',
+    ]) {
       expect(seen.has(constraint), constraint).toBe(true);
     }
 
     const web = uriParser({ schemes: ['https'], allowFragment: false });
     expect(web.refusal('http://example.com/#a')).toStrictEqual({
-      constraint: 'SCHEME',
+      constraint: 'SCHEMES',
       iri: 'http://example.com/#a',
     });
     expect(web.refusal('https://example.com/#a')).toStrictEqual({
-      constraint: 'FRAGMENT',
+      constraint: 'ALLOW_FRAGMENT',
       iri: 'https://example.com/#a',
     });
     expect(web.refusal('https://example.com/^')).toStrictEqual(uriRefusal('https://example.com/^'));

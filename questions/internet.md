@@ -6,9 +6,10 @@ The library is `packages/tson/src/internet/`, the TypeScript counterpart of `io.
 the checkout in `/Users/david/github/ltr8-io-tson-java`.
 
 The library is held to the hub's stated cases, `ltr8-internet`'s `conformance/cases/` at the
-commit `scripts/fetch-references.sh` pins, by `packages/tson/test/hub/internet.test.ts`: 27
-files, 3,579 cases, each asked of every way the library reads and writes, none listed as a
-difference. "The hub" and "the cases" below are those, and "the README" is that directory's.
+commit `scripts/fetch-references.sh` pins, by `packages/tson/test/hub/internet.test.ts`: 29
+files, 3,721 cases, each asked of every way the library reads and writes, none listed as a
+difference and no capability declared. "The hub" and "the cases" below are those, and "the
+README" is that directory's.
 
 A value here is a string under a branded type, the canonical text of what it names, so two are
 the same value exactly when they are `===`. An EUI is its octets.
@@ -65,19 +66,20 @@ the same value exactly when they are `===`. An EUI is its octets.
 | A host from its text                       | `Host.parse`, `tryParse`, `isValid`                             | `parseHost`, `tryParseHost`, `isValidHost`                               |
 | Which of the three a host is               | a pattern match on the sealed type                              | `hostKind(host)` → `HOST_NAME`, `IPV4`, `IPV6`                           |
 | A refusal of a text                        | `HostSyntaxException`: `reason`, `index`, the IDNA violation    | `HostSyntaxError`: `reason`, `index?`, `idnaViolation`, `detail`, `text` |
-| A refusal of a name by an option           | `HostNameConstraintException`: `constraint` (`IDN`)             | `HostNameConstraintError`: `constraint`, `hostName`                      |
+| A refusal of a name by an option           | `HostNameConstraintException`: `constraint` (`ALLOW_IDN`)       | `HostNameConstraintError`: `constraint`, `hostName`                      |
 | A refusal as data, nothing thrown          | a caller's `HostNameRefusal`, `HostRefusal`                     | `hostNameRefusal`, `hostRefusal`, a parser's `refusal`                   |
 
 ## IDNA2008 over one label
 
-| Question                                             | Java                                           | TypeScript                                                 |
-| ---------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- |
-| RFC 5892's derived property of a code point          | `Idna.property(codePoint)` → `Idna.Property`   | `idnaProperty(codePoint)` → one of five strings            |
-| Whether the character at an index is permitted       | `Idna.permitted(label, index)`                 | `idnaPermitted(label, index)`                              |
-| The first character a label may not hold             | `Idna.characterViolation(label)` → `Violation` | `idnaCharacterViolation(label)` → `IdnaCharacterViolation` |
-| Whether RFC 5893's rule applies, and what it refuses | `Idna.hasRightToLeft`, `Idna.bidiViolation`    | `idnaHasRightToLeft`, `idnaBidiViolation`                  |
-| Punycode, RFC 3492                                   | `Idna.encodePunycode`, `Idna.decodePunycode`   | `encodePunycode`, `decodePunycode`                         |
-| The Unicode version the answers are of               | the runtime's, `Character` data                | `IDNA_UNICODE_VERSION`, the tables'                        |
+| Question                                             | Java                                           | TypeScript                                                  |
+| ---------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| RFC 5892's derived property of a code point          | `Idna.property(codePoint)` → `Idna.Property`   | `idnaProperty(codePoint)` → one of five strings             |
+| Whether the character at an index is permitted       | `Idna.permitted(label, index)`                 | `idnaPermitted(label, index)`                               |
+| The first character a label may not hold             | `Idna.characterViolation(label)` → `Violation` | `idnaCharacterViolation(label)` → `IdnaCharacterViolation`  |
+| Whether RFC 5893's rule applies, and what it refuses | `Idna.hasRightToLeft`, `Idna.bidiViolation`    | `idnaHasRightToLeft`, `idnaBidiViolation`                   |
+| Punycode, RFC 3492, read and written                 | `Idna.encodePunycode`, `Idna.decodePunycode`   | `encodePunycode`, `decodePunycode`, `parsePunycode`         |
+| A refusal of Punycode, thrown and as data            | none                                           | `PunycodeSyntaxError`: `reason`, `index`; `punycodeRefusal` |
+| The Unicode version the answers are of               | the runtime's, `Character` data                | `IDNA_UNICODE_VERSION`, the tables', but for NFC            |
 
 ## References and mailboxes
 
@@ -89,9 +91,10 @@ the same value exactly when they are `===`. An EUI is its octets.
 | Whether it has no scheme                     | `isRelative()`                                                                                     | `isRelativeIri(iri)`                                                             |
 | Whether a code point is RFC 3987's `ucschar` | `Iri.isUcschar(codePoint)`                                                                         | `isUcschar(codePoint)`                                                           |
 | A reference narrowed by options              | `Iri.uriParser()`, `Iri.iriParser()` → builder: `schemes`, `allowRelative`, `allowFragment`        | `uriParser({ schemes?, allowRelative?, allowFragment? })`, `iriParser(...)`      |
+| What is wrong with those options             | `build()` throws at the first                                                                      | `uriOptionViolations(options)`, `iriOptionViolations(options)`                   |
 | A reference as the platform's type           | `toJavaUri()`, `tryToJavaUri()`, `fromJavaUri`, `tryFromJavaUri`                                   | none                                                                             |
 | A refusal of a text                          | `IriSyntaxException`: `reason`, `index`                                                            | `IriSyntaxError`: `reason`, `index`, `detail`, `text`                            |
-| A refusal of a reference by an option        | `IriConstraintException`: `constraint` (`RELATIVE`, `SCHEME`, `FRAGMENT`)                          | `IriConstraintError`: `constraint`, `iri`                                        |
+| A refusal of a reference by an option        | `IriConstraintException`: `constraint` (`ALLOW_RELATIVE`, `SCHEMES`, `ALLOW_FRAGMENT`)             | `IriConstraintError`: `constraint`, `iri`                                        |
 | A refusal as data, nothing thrown            | a caller's `IriRefusal`                                                                            | `uriRefusal`, `iriRefusal`, a parser's `refusal`                                 |
 | A mailbox                                    | `Mailbox`, a record of local part and domain                                                       | `Mailbox`: the text as written                                                   |
 | A mailbox from its text                      | `Mailbox.parse`, `tryParse`, `isValid`                                                             | `parseMailbox`, `tryParseMailbox`, `isValidMailbox`                              |
@@ -113,12 +116,12 @@ the reason names no place.
 - No `(text, from, to)` reading of a range, no read through a caller's value and refusal
   functions, no bound reader, and no writer into a caller's buffer, by the port's rules. Of the Java's
   writers only the EUI's had no counterpart here, a value being its text, and it has one now.
-- The network atoms' `within` and `excluding` checks, and the check that a constraint admits some
-  value, still run on TSON's own `bigint` `NetworkBlock` in `atom/network/cidrParsing.ts`, not on
-  the library's `networkContains`, `networkOverlaps` and `networkHalves` (see below).
 - The Bidi table is not regenerated or checked against its source here: `check:unicode` holds
-  only its recorded version, as before. `idna-tables.ts` was regenerated by `check:unicode` on
-  this host, Unicode 16.0, and only its header comment changed.
+  only its recorded version, as before. `idna-tables.ts` was regenerated on this host, Unicode
+  16.0, by a generator that now also writes the five scripts RFC 5892 Appendix A names; its
+  derived property did not change.
+- The joining type and the virama class the rules for ZWNJ and ZWJ read are still the identifier
+  library's (below), not columns of the 16.0 table.
 - Run on one host only, Node 24.3.0 with Unicode 16.0. No test, the hub's cases included, was
   run on a later Unicode version.
 
@@ -143,7 +146,7 @@ unicode}` by `hostNameAscii` and the value, a host's `kind` by `hostKind`, a ref
 length)`. The hub's rule is "the ports agree in their answers, not in their types".
 - **Needs:** confirm text values, or ask for frozen records with a `text` field.
 
-## An EUI is written, and the hub states no case for it
+## An EUI is written in RFC 9542's form
 
 - **Java:** `MacAddress.writeEui48(long address, byte[] destination, int offset)` and
   `writeEui64` write RFC 9542 section 1.1's notation, two upper-case hexadecimal digits an octet
@@ -151,12 +154,10 @@ length)`. The hub's rule is "the ports agree in their answers, not in their type
 - **Here:** `eui48Text(octets)` and `eui64Text(octets)` return the same text for a `Uint8Array`
   of 6 or 8 octets, a `RangeError` for another count and a `TypeError` for what is no
   `Uint8Array`. TSON's `!mac` keeps its own lower-case colon form in `atom/network/mac.ts`.
-- **Why:** the Java module writes an EUI and a caller of this one would ask the same. The buffer
-  and the `long` are the Java's hot path, not ported.
-- **Needs:** the README's table of formats says `eui48` and `eui64` write nothing, so no case
-  holds `written` for them and neither port's writer is held to anything. Decide whether the
-  format writes; if it does, the cases should state the text. The hub test here checks only that
-  what is written reads back to the same octets.
+- **The cases:** the owner's ruling made `eui48` and `eui64` formats that write, and
+  `eui-written` and `choice-eui-colon` state the text, a value case by its octets and a read case
+  by what it writes. The hub test holds `eui48Text` and `eui64Text` to both.
+- **Needs:** none.
 
 ## A mailbox is SMTP's by default, and TSON's `!email` reads through an option
 
@@ -183,25 +184,22 @@ length)`. The hub's rule is "the ports agree in their answers, not in their type
   (313 cases) state it.
 - **Needs:** none for the answers. The names are the next entry's question.
 
-## The hub names options and constraints its own way, and says nowhere how a port's map to them
+## A constraint is named as the option that refuses
 
 - **Java:** the builder's options are `allowDotAtomDomain`, `allowInternationalized`,
   `allowIdn`, `minPrefix`, `maxPrefix`, `allowRelative`, `allowFragment`, `schemes`, `within`,
-  `excluding`, and a constraint refusal names a constant: `WITHIN`, `EXCLUDING`, `HOST_BITS`,
-  `MIN_PREFIX`, `MAX_PREFIX`, `IDN`, `RELATIVE`, `SCHEME`, `FRAGMENT`.
-- **Here:** the same option names and the same constants as strings.
-- **The cases:** an option is `domain_dot_atom`, `internationalized`, `allow_idn`, `min_prefix`,
-  `allow_relative` and so on, and a constraint is "the name of the option the value read breaks,
-  as `options` names it", or the rule `zero_host_bits`. So `IDN` is `allow_idn`, `SCHEME` is
-  `schemes`, `RELATIVE` is `allow_relative`, `FRAGMENT` is `allow_fragment` and `HOST_BITS` is
-  `zero_host_bits`. The README gives no such table and the hub's `docs/surface.md` holds no row,
-  so the map in the hub test was read from the Java's `HubVectorsTest`, the two ports' constants
-  being the same.
-- **Why it matters:** a third port would choose its own constants and nothing says whether
-  `IDN` or `ALLOW_IDN` is the contract. The reasons are stated as the ports spell them; the
-  constraints are not.
-- **Needs:** the hub to state each constraint's code beside its option, or to rule that a port's
-  constraint is named as the option is.
+  `excluding`, and a constraint refusal names a constant: `WITHIN`, `EXCLUDING`,
+  `ZERO_HOST_BITS`, `MIN_PREFIX`, `MAX_PREFIX`, `ALLOW_IDN`, `ALLOW_RELATIVE`, `SCHEMES`,
+  `ALLOW_FRAGMENT`.
+- **Here:** the same option names and the same constants as strings: each the option's name in
+  upper snake case, and `ZERO_HOST_BITS` the rule every network parser holds a network to, which
+  no option sets.
+- **The cases:** an option is `allow_dot_atom_domain`, `allow_internationalized`, `allow_idn`,
+  `min_prefix`, `allow_relative` and so on, and a constraint is the name of the option the value
+  read breaks, or the rule `zero_host_bits`. The reader compares a port's constraint with the
+  case's as either casing of one name, so the hub test holds no map of its own.
+- **Why:** the owner's ruling: a constraint is named as its option.
+- **Needs:** none.
 
 ## A mailbox parser has no `violation`, and no judge of its options
 
@@ -217,7 +215,7 @@ length)`. The hub's rule is "the ports agree in their answers, not in their type
 ## A network held to zero host bits is the configured parser, and a plain read judges none
 
 - **Java:** `CidrInet4Network.parse` keeps host bits; a parser built by
-  `CidrInet4Network.parser()` refuses them with `HOST_BITS` before any option, and
+  `CidrInet4Network.parser()` refuses them with `ZERO_HOST_BITS` before any option, and
   `CidrNetworkParser.IPV4` and `IPV6` are the ones of no option.
 - **Here:** the same: `parseIpv4Network` judges no host bits, and `ipv4NetworkParser(options)`
   holds every network to the rule, with `ipv4NetworkParser()` the one of no option.
@@ -229,25 +227,51 @@ length)`. The hub's rule is "the ports agree in their answers, not in their type
   option.
 - **Needs:** none.
 
+## An option list is the set it holds
+
+- **Java:** a builder's `within` is unset until given, and an empty one is refused by `build()`;
+  an empty `schemes` likewise. An empty `excluding` is read as written.
+- **Here:** the same. An empty `within` of any of the four address and network parsers, and an
+  empty `schemes` of either reference parser, makes no parser: the option-violation functions
+  name it and the factory throws a `RangeError` with it. An unset `within` or `schemes` admits
+  every value; an empty `excluding` excludes nothing. A resolved `within` or `schemes` is `[]`
+  where it was unset, so `[]` in `options` means unset, no parser holding an empty one.
+- **TSON:** the same reading, by Part 2 §5.5. `within` is optional in the schema model of
+  `!ipv4`, `!ipv6`, `!cidr4` and `!cidr6`, and an empty one is a resolver error at schema load
+  ("'within' is empty, so the body admits no value"), as an empty `schemes` on `!uri` and `!iri`
+  already was. The corpus states it (`class2/schema/invalid/an-empty-within-list-on-*`).
+- **The cases:** `address-options`, `cidr-options` and `reference-options` refuse the options of
+  an empty `within` and an empty `schemes`, and read an empty `excluding` as written.
+- **Why:** the owner's ruling.
+- **Needs:** none.
+
+## Punycode is a format
+
+- **Java:** `Idna.decodePunycode(text)` and `Idna.encodePunycode(text)`, each an `Optional`;
+  `Punycode` is package-private and states no reason.
+- **Here:** `decodePunycode(text)` and `encodePunycode(text)`, each `undefined` where it refuses,
+  and beside them `parsePunycode(text)`, which throws a `PunycodeSyntaxError` with `reason` and
+  `index`, and `punycodeRefusal(text)`, the same refusal as frozen data. The reasons are the
+  README's: `NOT_BASIC`, `DIGIT`, `TRUNCATED`, `OVERFLOW` and `CODE_POINT`. `encodePunycode`
+  answers `undefined` where section 6.3's delta passes 2^31 - 1, the writer's `OVERFLOW`.
+- **The cases:** `punycode` and `rfc3492`, read and written. The writer's refusal is asked by
+  `punycode.maxint.2`, which the README marks with the capability `OVERFLOW`; this port answers
+  it and declares nothing.
+- **Why:** the owner's ruling. A reason and an index are what the cases hold, and the hub's
+  `docs/surface.md` lists only the reads that answer nothing, its row "Read Punycode, raising a
+  refusal" empty in both ports.
+- **Needs:** the hub's `docs/surface.md` to name `parsePunycode`, `punycodeRefusal` and
+  `PunycodeSyntaxError`, or to say they are not the contract.
+
 ## What the cases do not ask
 
 Each of these is part of the surface of both ports and no case states an answer for it, so the
 ports are held to each other here only by their own tests:
 
-- an EUI's written text (above);
-- an option's empty list. The README says an unset list admits everything; no case holds
-  `"schemes": []`, `"within": []` or `"excluding": []`. Here and in the Java an empty list is as
-  an unset one; TSON's `!uri` atom, where an empty `schemes` refuses every reference, differs
-  from both by a step of its own;
 - a text in `within` or `excluding` that is no network. Here the hub test would fail to make the
   option; the factory itself takes networks, not texts;
-- the functions over one label, `idnaProperty`, `idnaPermitted`, `idnaCharacterViolation`,
-  `idnaBidiViolation`, `encodePunycode` and `decodePunycode`, which are asked only through a host
-  name of at most 63 octets a label. Both ports refuse Punycode whose arithmetic passes a signed
-  32-bit integer (RFC 3492 section 6.4), and `host-name-idna.name.82`, `xn--99999999999999`, is
-  the one case near it; inside a label of 63 octets a wider integer gives the same verdict, the
-  code point then being past U+10FFFF (inferred, not run), so no case holds a port to the bound
-  that `decodePunycode` of a longer text shows;
+- the functions over one label, `idnaProperty`, `idnaPermitted`, `idnaCharacterViolation` and
+  `idnaBidiViolation`, which are asked only through a host name;
 - the network algebra, `networkContains`, `networkOverlaps`, `networkHalves`, other than through
   `within` and `excluding`;
 - `isUcschar`, other than through an IRI reference.
@@ -276,8 +300,9 @@ where the suite's confidence rests on it.
 - **`within` of the other family.** A case that refuses its options lists an IPv6 network for an
   IPv4 parser. Both ports type the factory by family and refuse the other at run time, so each
   reader defeats its own compiler to ask the case: the Java's by a raw type, this one by a type
-  assertion. A port whose types make the other family unwritable has no way to ask the case and
-  the README has no rule for it, the lone-surrogate rule being the only skip.
+  assertion. The README makes it the hub's own capability, `other_family_network` (14 cases),
+  which a port whose types make the other family unwritable declares; the hub test passes its
+  marker to the reader and this port declares nothing.
 - **Not biased, though it looks it:** `min_prefix` of 9007199254740991
   (`cidr-options.cidr4.refused.6`, `cidr-options.cidr6.refused.6`) is the format's largest
   integer, not a JVM `int`'s edge; the Java's reader clamps it to an `int` and this one passes
@@ -295,40 +320,39 @@ where the suite's confidence rests on it.
 - **Needs:** none: recorded as a difference. A `toUrl(iri)` could be added for absolute
   references if a caller wants one.
 
-## IDNA is judged at the tables' Unicode version, not the host's
+## IDNA is judged by one Unicode version, and NFC by a host at least that new
 
 - **Java:** `IdnaDerivation` derives RFC 5892's property from the JVM's `Character` data, so the
   answer is of the runtime's Unicode version; `HostName` says "which is not assigned in Unicode
   %s, this processor's version".
-- **Here:** the derived property and `Bidi_Class` are the checked-in tables `idna-tables.ts` and
-  `bidi-tables.ts`, both of Unicode 16.0, exported as `IDNA_UNICODE_VERSION`. A host name is
-  judged the same on every host. The message says "which is not assigned in Unicode 16.0, the
-  version a host name is judged by". These are not of that version but the host's: NFC, and the
-  script, joining type and virama that RFC 5892 Appendix A's contextual rules read, through
-  `@ltr8/unicode-identifier`; and the General_Category that `LAST_LABEL_DIGIT` and
-  `LEADING_COMBINING_MARK` read.
-- **Why:** the repository's arrangement, which the port's rules keep: ECMAScript has no property escape
-  for `Bidi_Class`, and RFC 5892's property needs data no host answers directly. The two ports
-  therefore agree only where their Unicode versions do. A host name with a character assigned
-  after 16.0 is refused here and accepted by a newer JVM.
-- **The cases:** the README says they were written with Python's Unicode 15.1, that their code
-  points are chosen so every answer is the same from Unicode 6.0 to 16.0, and that the one kind of
-  answer that turns on the version is a code point unassigned, asked only of U+0378 and U+2FFFD.
-  Checked here: all 3,579 pass on the Unicode 16.0 tables and a Unicode 16.0 host. The cases hold
-  294 distinct code points beyond ASCII, in their texts and in what their A-labels decode to, and
-  the 18 of them unassigned in Python's Unicode 15.1 are the same 18 unassigned on this host. Of
-  those, U+0378 and U+2FFFD (`host-name-idna.u0378.1` to `.3`, `host-name-idna.u2fffd.1` to `.3`,
-  `module-tables.host-name.20`) and the noncharacter U+FDD0 (`host-name-idna.ufdd0.1` to `.3`)
-  are asked of a host name; the rest are in references, judged by RFC 3987's ranges, which no
-  version moves. So no case's answer was found to turn on the version between 15.1 and 16.0. Not
-  checked: a host of a later version, where an answer could move only through what the library
-  asks the host for a code point already assigned, which Unicode's stability policies make
-  unlikely and which no run here shows.
-- **Needs:** decide whether the library should follow the host (as `@ltr8/unicode-identifier`
-  does) or stay pinned; and if pinned, whether NFC and the contextual rules' properties being
-  the host's is acceptable. The README states the version the cases were written with and not
-  the version a port judges by, so a port pinned at 16.0 and one following a 17.0 host both pass
-  today and part on the first case that asks of a code point 17.0 assigns.
+- **Here:** every property a host name's verdict reads but NFC is of `IDNA_UNICODE_VERSION`,
+  16.0: the derived property, the general categories `LAST_LABEL_DIGIT`,
+  `LEADING_COMBINING_MARK` and a capital's wording read, and the five scripts RFC 5892 Appendix
+  A's rules name (Greek, Hebrew, Hiragana, Katakana, Han) are `idna-tables.ts`'s, and
+  `Bidi_Class` is `bidi-tables.ts`'s. A U-label is asked first whether 16.0 assigns each of its
+  code points, before NFC or anything the host answers, and the first it does not is
+  `CHARACTER_NOT_PERMITTED` at that code point ("which is not assigned in Unicode 16.0, the
+  version a host name is judged by"). NFC is the host's, so a label beyond ASCII is not judged on
+  a host whose Unicode data is older than 16.0: every read of one, `tryParseHostName` and
+  `isValidHostName` among them, throws an `Error` saying so. The host's version is
+  `@ltr8/unicode-identifier`'s `hostUnicodeVersion()`, asked once, at the first such label.
+- **Not of 16.0:** the joining type and the virama class the rules for ZWNJ and ZWJ read are
+  `@ltr8/unicode-identifier`'s tables, of Unicode 18.0, read only for a code point the host
+  assigns, the joining type's Transparent default read from the host's General_Category. A code
+  point reaching them is assigned in 16.0 and the host is at least 16.0, so a later host can
+  differ only where a later version changed one of them for an assigned character.
+- **Why:** the owner's ruling. ECMAScript has no property escape for `Bidi_Class` or the joining
+  type, and RFC 5892's property needs data no host answers directly, so a verdict that must be
+  the same on every host is the tables'. NFC is left to the host because a table of it would be
+  the normalization data itself, which the host carries.
+- **The cases:** the README states a floor of 6.0 and a ceiling of 15.1 between which every answer
+  is the same, and that unassigned is asked only of U+0378 and U+2FFFD
+  (`host-name-idna.u0378.1` to `.3`, `host-name-idna.u2fffd.1` to `.3`,
+  `module-tables.host-name.20`). All 3,721 pass on the 16.0 tables and a Unicode 16.0 host. Not
+  run: a host of a later version.
+- **Needs:** whether the joining type and the virama class should also be columns of the 16.0
+  table; the ruling named the scripts, `Nd` and the marks, and this port's `Nd` and marks were
+  already the table's classes.
 
 ## A capital letter in a label is told by the Uppercase class, not by lower-casing
 
@@ -420,11 +444,16 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 
 - **Java:** a builder's `build()` throws `IllegalArgumentException` at the first bad option.
 - **Here:** `ipv4AddressOptionViolations`, `ipv6AddressOptionViolations`,
-  `ipv4NetworkOptionViolations` and `ipv6NetworkOptionViolations` return every violation, in the
-  order the Java checks them, and the factory throws a `RangeError` with the first. The host-name
-  and reference parsers have no option that can be wrong in value, only in type (`TypeError`).
-- **Why:** the port's idiom for a configured parser.
-- **Needs:** confirm the Java gains the same list, or that it stays a TypeScript addition.
+  `ipv4NetworkOptionViolations`, `ipv6NetworkOptionViolations`, `uriOptionViolations` and
+  `iriOptionViolations` return every violation, in the order the Java checks them, and the
+  factory throws a `RangeError` with the first. A reference's one violation is an empty
+  `schemes`. The host-name and mailbox parsers have no option that can be wrong in value, only
+  in type (`TypeError`).
+- **Why:** the port's idiom for a configured parser. The hub test asks a reference case that
+  refuses its options of `uriOptionViolations` or `iriOptionViolations` and of the factory.
+- **Needs:** the hub's `docs/surface.md` has no row "What is wrong with the options" for the
+  references; confirm `uriOptionViolations` and `iriOptionViolations` as its TypeScript
+  entries.
 
 ## A refusal's message quotes the text safely, and the Java's wording is a field
 
@@ -473,8 +502,8 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 ## The unassigned-character message names the version
 
 - **Java:** "which is not assigned in Unicode %s, this processor's version".
-- **Here:** **Before:** "which is not assigned in this processor's Unicode version". **After:**
-  "which is not assigned in Unicode 16.0, the version a host name is judged by".
+- **Here:** "which is not assigned in Unicode 16.0, the version a host name is judged by", asked
+  before NFC (above).
 - **Why:** the version is the table's, so the Java's "this processor's version" would be false
   on a host of another version.
 - **Needs:** none beyond the decision on the Unicode arrangement above.
@@ -490,46 +519,48 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 - **Why:** TSON's category for a token that is no network at all must not change.
 - **Needs:** none: kept by a step of TSON's own.
 
-## TSON's atoms keep their own written forms and their own order of checks
+## TSON's network atoms write the library's forms, and keep their own order of checks
 
 - **Java:** the library writes IPv6 in RFC 5952's form and has one order for a configured
-  reference parser: relative, scheme, fragment.
-- **Here:** kept in the atom modules, unchanged: `!ipv6` writes eight uncompressed groups
-  (`formatIpv6`); `!mac` writes lower-case colon form; `!cidr4`/`!cidr6` write the address as
-  authored; `!uri`/`!iri` check relative, then length, then schemes, then fragment, with TSON's
-  own messages; an empty `schemes` list on the atom refuses every reference, where the library's
-  empty `schemes` admits every scheme, as the Java builder's does.
-- **Why:** the port's rules: TSON's observable behaviour does not change. Each is a step in the atom
-  after the library has read the text.
-- **The cases:** the library's own written form is settled, RFC 5952 section 4's with a dotted
-  quad under `::ffff:0:0/96` alone (`ipv6`, `ipv6-written`, `choice-ipv6-mixed`), and this
-  library writes it. The Java TSON's `!ipv6` writes `InternetAddress.text(value)`, that form;
-  this port's atom writes eight groups, as it did before the library was.
-- **Needs:** decide whether `!ipv6` here should write RFC 5952 as the library and the Java TSON
-  do. It is a change of TSON's written text; whether a corpus vector states either form was not
-  checked.
+  reference parser: relative, scheme, fragment. The Java TSON's `!ipv6` writes
+  `InternetAddress.text(value)`, that form.
+- **Here:** `!ipv6` writes RFC 5952's form through `ipv6AddressFromBytes`, as `!host` writes an
+  IPv6 literal; `!cidr6` writes its network's address in that form and `!cidr4` its dotted
+  quad, so a network has one written text however it was spelt, and the host value `Cidr` holds
+  the octets and the prefix length alone. **Before:** `!ipv6` wrote eight uncompressed groups and
+  `!cidr4`/`!cidr6` the address as authored. Kept as TSON's: `!mac` writes lower-case colon form;
+  `!uri`/`!iri` check relative, then length, then schemes, then fragment, with TSON's own
+  messages.
+- **The cases:** the library's form is RFC 5952 section 4's with a dotted quad under
+  `::ffff:0:0/96` alone (`ipv6`, `ipv6-written`, `choice-ipv6-mixed`). The corpus states it of
+  `!cidr6` (`class1/vocabulary/valid/cidr6-uncompressed-written-in-rfc-5952-form`).
+- **Why:** the owner's ruling.
+- **Needs:** none.
 
-## The atoms do not use the configured parsers, and network containment is still TSON's
+## The atoms do not use the configured parsers, and their network containment is the library's
 
 - **Java:** `InternetAddressParser` and `CidrNetworkParser` hold `within`/`excluding`.
 - **Here:** the atoms call the plain `parse...` functions and apply their constraints
-  themselves. `cidrParsing.ts` keeps `NetworkBlock`, `isSubnetOf`, `overlaps`,
-  `admitsSomeValue` and `whyNoValue` on `bigint`.
+  themselves, over the library's algebra: `cidrParsing.ts` reads each `within`/`excluding` entry
+  once into an `Ipv4Network` or `Ipv6Network`, `checkNetworkAdmitted` asks `networkContains` of
+  an address and `networkOverlaps` of a network, and `admitsSomeValue` and `whyNoValue` walk
+  `networkHalves` from each `within` network, or from `ALL_IPV4_NETWORK`/`ALL_IPV6_NETWORK` where
+  it is absent.
 - **Why:** an atom's constraints may be incoherent and are reported by the compiler, where a
-  factory would throw; and `compiler/atomChecks.ts` and `atom-network-coverage.test.ts` use those
-  exported signatures, which the port's rules say not to change. `parseNetworkBlock` itself now reads
-  through the library.
-- **Needs:** permission to change those signatures, after which the algebra can move onto
-  `networkContains`, `networkOverlaps` and `networkHalves` and the `bigint` code be deleted.
+  factory would throw, and the compiler names the cause §5.5 asks for.
+- **Needs:** none.
 
 ## Atom modules lost and gained exports
 
 - **Java:** not applicable.
-- **Here:** removed, as code the library replaces: `tryParsePrefixLength` (`cidrParsing.ts`),
-  and `UriGrammar`, `isIprivateCode` and `tryParseUri` (`uriGrammar.ts`, which is now only
-  `isUcscharCode` and `UriShape`). Added: `readNetworkText` and `NetworkRead` (`cidrParsing.ts`),
-  `hostnameValue` (`hostName.ts`). No signature that remains changed, and nothing outside
-  `atom/network` imported what was removed.
+- **Here:** removed, as code the library replaces: `tryParsePrefixLength`, `NetworkRead`,
+  `NetworkBlock`, `parseNetworkBlock`, `addressBlock`, `networkBlock`, `isSubnetOf` and
+  `overlaps` (`cidrParsing.ts`), `formatIpv6` (`ipv6.ts`), and `UriGrammar`, `isIprivateCode`
+  and `tryParseUri` (`uriGrammar.ts`, which is now only `isUcscharCode` and `UriShape`); and
+  `Cidr.addressText` from the host value. Added: `readNetworkText` and `parseNetwork`
+  (`cidrParsing.ts`), `hostnameValue` (`hostName.ts`). `parseNetworkList`, `checkNetworkAdmitted`,
+  `admitsSomeValue`, `whyNoValue` and `validateNetwork` take the library's networks, and
+  `compiler/atomChecks.ts` and `atom-network-coverage.test.ts` with them.
 - **Why:** the port's rules ask that replaced code be deleted.
 - **Needs:** none unless `atom/network/index.ts` should re-export differently.
 

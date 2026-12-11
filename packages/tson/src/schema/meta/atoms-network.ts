@@ -10,35 +10,39 @@ import type { TypeBase } from './typedef.js';
  * `IPv4address` production): CIDR-text network allow/deny lists.
  *
  * `spec` is a bare string, not a richer URI type, matching every other
- * externally-cited-document field in this package. `within`/`excluding` are the kernel's
- * own `[value]?` — **absent and empty are the same list**; a resolver MUST normalise an
- * absent value to `[]` — each entry is CIDR text, carried exactly as written and uninterpreted by this shape.
+ * externally-cited-document field in this package. Each list is the set it holds, each entry CIDR
+ * text carried exactly as written and uninterpreted by this shape (§5.5). `within` is absent
+ * where no list is given, which admits every address, and an empty `within` admits none, which
+ * the schema does not load with. `excluding` is `[]` where it is absent, an empty list excluding
+ * nothing.
  *
  * Same shape as {@link Cidr4Type} minus `minPrefix`/`maxPrefix` — an address, not a network,
  * has no prefix length.
  *
  * Also an {@link Atom} variant: `ipv4 => !ipv4_type {}` is a constructor-application
- * instance (§5.5) whose resolved body is this shape with `spec` pinned and both lists empty.
+ * instance (§5.5) whose resolved body is this shape with `spec` pinned, `within` absent and
+ * `excluding` empty.
  */
 export interface Ipv4Type extends TypeBase {
   readonly kind: 'ipv4_type';
   readonly spec: string;
-  readonly within: readonly string[];
+  readonly within?: readonly string[];
   readonly excluding: readonly string[];
 }
 
 /**
  * meta.tn's `ipv6_type` constructor (IPv6 address constraint vocabulary, RFC 4291) —
- * {@link Ipv4Type}'s exact IPv6 counterpart, same shape and same absent-equals-empty
- * convention on `within`/`excluding`, different RFC citation.
+ * {@link Ipv4Type}'s exact IPv6 counterpart, same shape and the same reading of
+ * `within`/`excluding`, different RFC citation.
  *
  * Also an {@link Atom} variant: `ipv6 => !ipv6_type {}` is a constructor-application
- * instance (§5.5) whose resolved body is this shape with `spec` pinned and both lists empty.
+ * instance (§5.5) whose resolved body is this shape with `spec` pinned, `within` absent and
+ * `excluding` empty.
  */
 export interface Ipv6Type extends TypeBase {
   readonly kind: 'ipv6_type';
   readonly spec: string;
-  readonly within: readonly string[];
+  readonly within?: readonly string[];
   readonly excluding: readonly string[];
 }
 
@@ -48,19 +52,19 @@ export interface Ipv6Type extends TypeBase {
  * CIDR-text network lists.
  *
  * `spec` is a bare string, not a richer URI type, for the reason {@link Ipv4Type}'s own note
- * gives. `within`/`excluding` are **absent-equals-empty**; a resolver MUST normalise an absent value to
- * `[]`.
+ * gives. `within`/`excluding` are read as {@link Ipv4Type}'s are: an absent `within` admits every
+ * network and an empty one none, and `excluding` is `[]` where it is absent.
  *
  * Also an {@link Atom} variant: `cidr4 => !cidr4_type {}` is a constructor-application
- * instance (§5.5) whose resolved body is this shape with `spec` pinned, both prefix bounds
- * absent, and both lists empty.
+ * instance (§5.5) whose resolved body is this shape with `spec` pinned, both prefix bounds and
+ * `within` absent, and `excluding` empty.
  */
 export interface Cidr4Type extends TypeBase {
   readonly kind: 'cidr4_type';
   readonly spec: string;
   readonly minPrefix?: bigint;
   readonly maxPrefix?: bigint;
-  readonly within: readonly string[];
+  readonly within?: readonly string[];
   readonly excluding: readonly string[];
 }
 
@@ -71,15 +75,15 @@ export interface Cidr4Type extends TypeBase {
  * either way).
  *
  * Also an {@link Atom} variant: `cidr6 => !cidr6_type {}` is a constructor-application
- * instance (§5.5) whose resolved body is this shape with `spec` pinned, both prefix bounds
- * absent, and both lists empty.
+ * instance (§5.5) whose resolved body is this shape with `spec` pinned, both prefix bounds and
+ * `within` absent, and `excluding` empty.
  */
 export interface Cidr6Type extends TypeBase {
   readonly kind: 'cidr6_type';
   readonly spec: string;
   readonly minPrefix?: bigint;
   readonly maxPrefix?: bigint;
-  readonly within: readonly string[];
+  readonly within?: readonly string[];
   readonly excluding: readonly string[];
 }
 

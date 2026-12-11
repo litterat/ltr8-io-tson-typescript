@@ -10,11 +10,10 @@
  * decoded octets, the text never handed to a lenient host parser.
  *
  * **`within`/`excluding` (meta.tn's `ipv4_type`) are enforced against the value as a
- * single-address block** ([TSON-SCHEMA] §5.5): inside at least one `within` network when the
- * field is present, and inside none of `excluding`. `cidrParsing.ts` owns the shared bit
- * arithmetic and the schema-load question of whether the declared pair admits any value at all;
- * this module only parses the two lists once, at construction, and asks the per-value question of
- * each decoded address.
+ * single address** ([TSON-SCHEMA] §5.5): inside at least one `within` network when the field is
+ * present, and inside none of `excluding`. `cidrParsing.ts` asks the per-value question over the
+ * internet library's network algebra and owns the schema-load question of whether the declared
+ * pair admits any value at all; this module only parses the two lists once, at construction.
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
@@ -26,7 +25,7 @@ import {
 import type { Ipv4Type } from '../../schema/meta/atoms-network.js';
 import type { Ipv4Address } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { addressBlock, checkNetworkAdmitted, isSubnetOf, parseNetworkList } from './cidrParsing.js';
+import { checkNetworkAdmitted, parseNetworkList } from './cidrParsing.js';
 
 /**
  * `IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet` (RFC 3986 §3.2.2). Returns
@@ -48,13 +47,13 @@ export function formatIpv4(octets: Uint8Array): string {
  * type for error reporting, e.g. `'ipv4'` for §5.5's unconstrained `ipv4 => !ipv4_type {}`.
  */
 export function createIpv4Parser(typeRef: string, constraints: Ipv4Type): AtomType<Ipv4Address> {
-  const within = parseNetworkList(constraints.within, parseIpv4Octets);
-  const excluding = parseNetworkList(constraints.excluding, parseIpv4Octets);
+  const within = parseNetworkList(constraints.within, 32);
+  const excluding = parseNetworkList(constraints.excluding, 32);
 
   function read(token: AtomToken): Ipv4Address {
     const text = token.text;
-    const octets = parseIpv4Octets(text);
-    if (octets === undefined) {
+    const address = tryParseIpv4Address(text);
+    if (address === undefined) {
       throw new TsonAtomParseError(
         typeRef,
         `'${text}' is not a valid IPv4 address -- expected RFC 3986's dotted-quad IPv4address ` +
@@ -62,8 +61,8 @@ export function createIpv4Parser(typeRef: string, constraints: Ipv4Type): AtomTy
         'an IPv4 address',
       );
     }
-    checkNetworkAdmitted(typeRef, text, addressBlock(octets), within, excluding, 32, isSubnetOf);
-    return { kind: 'ipv4', octets };
+    checkNetworkAdmitted(typeRef, text, address, within, excluding);
+    return { kind: 'ipv4', octets: ipv4AddressToBytes(address) };
   }
 
   function write(value: Ipv4Address): string {

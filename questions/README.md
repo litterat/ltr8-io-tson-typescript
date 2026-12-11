@@ -12,9 +12,9 @@ rules" in an entry are the rules of a library here: `CLAUDE.md`, Layering, its l
 
 Each library answers every case of its hub, through every entry point it gives the format
 (`packages/tson/test/hub/`). The hubs are read at the commits `scripts/fetch-references.sh`
-pins. `datetime`'s is at its contract's later form, which the others have yet to take: a
-port declares each capability it lacks, and its reader skips the cases those mark. This port
-declares none there.
+pins. `datetime`'s and `internet`'s are at their contract's later form: a port declares each
+capability it lacks, and its reader skips the cases those mark. This port declares none in
+either.
 
 | Library       | Files | Cases | Hold | Listed as differences |
 | ------------- | ----: | ----: | ---- | --------------------: |
@@ -24,7 +24,7 @@ declares none there.
 | `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,665 | all  |                     0 |
 | `jsonpointer` |    17 | 2,957 | all  |                     0 |
-| `internet`    |    27 | 3,579 | all  |                     0 |
+| `internet`    |    29 | 3,721 | all  |                     0 |
 
 No difference is listed, and that is not the same as no disagreement. Where a case and this
 port disagreed the library was aligned, and each file says where: what changed, the standard
@@ -50,8 +50,10 @@ makes no parser, a text holding a lone surrogate has no octets, a read of a rang
 from the larger text's start, and a writer's refusal is a verdict alone. What it still leaves:
 
 - **A hub's `docs/surface.md` leaves some of this port's cells empty**: the refusal answered
-  without raising in `uuid`, `http` and `jsonpointer`, and the binary32 read in `number`. The
-  reader asks them all, under the names this port gives them.
+  without raising in `uuid`, `http` and `jsonpointer`, the binary32 read in `number`, and in
+  `internet` Punycode's raising read and a reference's judge of its options
+  (`uriOptionViolations`, `iriOptionViolations`). The reader asks them all, under the names this
+  port gives them.
 - **Which value a rounding read's options judge is said two ways** in `number`: the contract
   judges "the value read", the hub's README "the exact value the text writes". No binary64 gives
   `0.1` and `0.10000000000000001` the answers their cases state, so the judge asks `violation` of
