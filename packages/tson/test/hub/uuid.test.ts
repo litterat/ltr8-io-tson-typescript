@@ -259,7 +259,7 @@ describeHubSuite(HUB, { uuid: FORMAT }, judge);
  */
 describe(`${HUB}'s order`, () => {
   it.skipIf('missing' in hubCases(HUB))('is that of the octets, over every UUID accepted', () => {
-    expect(accepted.length).toBeGreaterThan(0);
+    expect(accepted.length, "the suite's tests ran first and gathered values").toBeGreaterThan(0);
     const number = (uuid: Uuid): bigint => BigInt(`0x${base16(uuidToBytes(uuid))}`);
     const byOctets = [...accepted].sort((a, b) => {
       const [x, y] = [number(a), number(b)];
