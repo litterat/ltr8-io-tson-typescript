@@ -204,7 +204,7 @@ describe("a parser's refusal", () => {
         }
       }
     }
-    expect([...constraints].sort()).toEqual(['PARAMETERS', 'SUFFIX', 'TYPE']);
+    expect([...constraints].sort()).toEqual(['ALLOW_PARAMETERS', 'SUFFIXES', 'TYPES']);
   });
 
   it('is the refusal of the text alone where no option is set', () => {
@@ -218,7 +218,7 @@ describe("a parser's refusal", () => {
     const refused = mediaTypeParser({ types: ['image'] }).refusal('Text/HTML; Charset="UTF-8"');
     expect(refused !== undefined && 'constraint' in refused).toBe(true);
     if (refused === undefined || !('constraint' in refused)) return;
-    expect(refused.constraint).toBe('TYPE');
+    expect(refused.constraint).toBe('TYPES');
     expect(mediaTypeText(refused.mediaType)).toBe('text/html;charset=utf-8');
     expect(Object.keys(refused)).toEqual(['constraint', 'mediaType']);
     expect(Object.isFrozen(refused)).toBe(true);
@@ -231,9 +231,9 @@ describe("a parser's refusal", () => {
       const refused = parser.refusal(text);
       return refused !== undefined && 'constraint' in refused ? refused.constraint : refused;
     };
-    expect(constraint('image/png;a=b')).toBe('PARAMETERS');
-    expect(constraint('image/png')).toBe('TYPE');
-    expect(constraint('text/html')).toBe('SUFFIX');
+    expect(constraint('image/png;a=b')).toBe('ALLOW_PARAMETERS');
+    expect(constraint('image/png')).toBe('TYPES');
+    expect(constraint('text/html')).toBe('SUFFIXES');
     expect(constraint('text/xml')).toBeUndefined();
   });
 
@@ -259,7 +259,7 @@ describe("a parser's refusal", () => {
   it('needs no this, as each function of a parser', () => {
     const { refusal } = mediaTypeParser({ allowParameters: false });
     expect(refusal('text/html')).toBeUndefined();
-    expect(refusal('text/html;a=b')).toMatchObject({ constraint: 'PARAMETERS' });
+    expect(refusal('text/html;a=b')).toMatchObject({ constraint: 'ALLOW_PARAMETERS' });
   });
 
   it('throws a TypeError for what is no text, as parse does', () => {

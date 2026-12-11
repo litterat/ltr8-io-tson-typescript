@@ -2,12 +2,14 @@ import {
   isMediaTypeName,
   isValidMediaType,
   type MediaType,
+  type MediaTypeConstraint,
   MediaTypeConstraintError,
   mediaTypeOptionViolations,
   mediaTypeParameter,
   mediaTypeParser,
   type MediaTypeParserOptions,
   type MediaTypeRefusal,
+  type ResolvedMediaTypeParserOptions,
   mediaTypeRefusal,
   mediaTypesEqual,
   mediaTypeSuffix,
@@ -27,6 +29,7 @@ import {
   jsonDiffers,
   judgeRead,
   judgeWrite,
+  namesConstraint,
   outcomeOf,
   refusalText,
   type SyntaxRefusal,
@@ -35,8 +38,8 @@ import {
 /**
  * ltr8-http's stated cases, each asked of every entry point of `src/http`: the three reads of a
  * text and the three of a parser, the refusal answered as data by each, the writer, a parser's
- * judgement of a media type, the two judges of a parser's options, and the judge of a name
- * alone.
+ * judgement of a media type and the options it holds, the two judges of a parser's options, and
+ * the judge of a name alone.
  */
 
 const OPTIONS = ['allow_parameters', 'types', 'suffixes'];
@@ -65,14 +68,17 @@ const FORMATS: Readonly<Record<string, Format>> = {
   },
   'restricted-name': {
     options: [],
-    reasons: { LENGTH: false, CHARACTER: true },
+    reasons: {},
     constraints: [],
     writes: false,
+    answersWhether: true,
   },
 };
 
-/** The option a constraint of the library names, as a case names it. */
-const OPTION_OF = { PARAMETERS: 'allow_parameters', TYPE: 'types', SUFFIX: 'suffixes' } as const;
+/** The option a constraint of the library names, as a case names it, or `undefined`. */
+function optionOf(constraint: MediaTypeConstraint): string | undefined {
+  return OPTIONS.find((option) => namesConstraint(constraint, option));
+}
 
 function optionsOf(c: HubCase): MediaTypeParserOptions {
   const allowParameters = c.options?.allow_parameters;
@@ -185,6 +191,7 @@ function judgeMediaType(c: HubCase): string[] {
     out.push('mediaTypeOptionViolations found one, and the case builds a parser');
   }
   const parser = mediaTypeParser(options);
+  out.push(...heldOptions(options, parser.options));
   // A case with no option is asked of the library's own reads too: they are the parser with no
   // option set.
   const plain = c.options === undefined;
@@ -204,7 +211,7 @@ function judgeMediaType(c: HubCase): string[] {
       },
       syntax: (thrown) => syntaxOf(text, thrown),
       constraint: (thrown) =>
-        thrown instanceof MediaTypeConstraintError ? OPTION_OF[thrown.constraint] : undefined,
+        thrown instanceof MediaTypeConstraintError ? optionOf(thrown.constraint) : undefined,
       differs: (value, accepted) => jsonDiffers(valueOf(value), accepted),
       write: mediaTypeText,
       refusal: {
@@ -213,7 +220,7 @@ function judgeMediaType(c: HubCase): string[] {
       },
       refused: (answer) =>
         'constraint' in answer
-          ? { constraint: OPTION_OF[answer.constraint] }
+          ? { constraint: optionOf(answer.constraint) ?? answer.constraint }
           : statedOf(text, answer),
     }),
   );
@@ -252,7 +259,7 @@ function judgeMediaType(c: HubCase): string[] {
       );
     } else {
       const broken = parser.violation(read.value);
-      const named = broken === undefined ? undefined : OPTION_OF[broken];
+      const named = broken === undefined ? undefined : optionOf(broken);
       if (named !== c.refused.constraint) {
         out.push(
           `parser.violation answered ${broken ?? 'none'}, expected ${refusalText(c.refused)}`,
@@ -264,17 +271,42 @@ function judgeMediaType(c: HubCase): string[] {
 }
 
 /**
- * A name alone. The library's judge answers whether and no more, so it is held to the verdict,
- * as is each option that takes a name. The reason and the index are asked as the hub's README
- * says a port without a raising read may: of `NAME/x` read as a media type, where the name holds
- * no `/` and is not `*`, by the read that raises and by the refusal answered as data.
+ * The options as a parser holds them: `allowParameters` stated, and each list as it was given,
+ * absent where it was not.
+ */
+function heldOptions(
+  given: MediaTypeParserOptions,
+  held: ResolvedMediaTypeParserOptions,
+): string[] {
+  const out: string[] = [];
+  if (!Object.isFrozen(held)) out.push('parser.options is not frozen');
+  if (held.allowParameters !== (given.allowParameters ?? true)) {
+    out.push(`parser.options holds allowParameters ${String(held.allowParameters)}`);
+  }
+  for (const option of ['types', 'suffixes'] as const) {
+    const list = held[option];
+    const stated = given[option];
+    if (stated === undefined ? option in held : JSON.stringify(list) !== JSON.stringify(stated)) {
+      out.push(
+        `parser.options holds ${option} ${JSON.stringify(list)}, given ${JSON.stringify(stated)}`,
+      );
+    }
+  }
+  return out;
+}
+
+/**
+ * A name alone. The format answers whether, and so do the library's judge and each option that
+ * takes a name: a type given to the options is the name, and a suffix the name holding no `+`.
+ * The README says a name that is not one is refused as a media type's type would be, so
+ * `NAME/x` is asked too, where the name holds no `/` and is not `*`: read where the name is one,
+ * and refused for the type's length or its characters where it is not.
  */
 function judgeName(c: HubCase): string[] {
   const name = c.input;
   if (name === undefined) return ['the case holds no input, and the format reads a text'];
-  const accepts = c.refused === undefined;
+  const accepts = c.accepted === true;
   const out: string[] = [];
-  if (accepts && c.accepted !== true) out.push('the case accepts, and its accepted is not true');
 
   const answered = outcomeOf(() => isMediaTypeName(name));
   if ('thrown' in answered) {
@@ -283,7 +315,6 @@ function judgeName(c: HubCase): string[] {
     out.push(`isMediaTypeName answered ${String(answered.value)}`);
   }
 
-  // A type given to the options is the name; a suffix is the name that holds no `+`.
   const asOptions: [string, MediaTypeParserOptions, boolean][] = [
     ['types', { types: [name] }, accepts],
     ['suffixes', { suffixes: [name] }, accepts && !name.includes('+')],
@@ -304,51 +335,33 @@ function judgeName(c: HubCase): string[] {
   const text = `${name}/x`;
   const read = outcomeOf(() => parseMediaType(text));
   if ('value' in read) {
-    if (c.refused !== undefined) {
-      out.push(`as a type it was accepted, expected ${refusalText(c.refused)}`);
-    }
+    if (!accepts) out.push('as a type it was accepted, and the name is none');
   } else {
     const syntax = syntaxOf(text, read.thrown);
     if (syntax === undefined) {
       out.push(`as a type it threw ${describeThrown(read.thrown)}`);
-    } else {
-      out.push(...judgeAsType(c, 'as a type it was refused with', syntax));
+    } else if (accepts || !AS_A_TYPE.includes(syntax.reason)) {
+      out.push(`as a type it was refused with ${refusalText(syntax)}, ${expectedAsType(accepts)}`);
     }
   }
-
   const asked = outcomeOf(() => mediaTypeRefusal(text));
   if ('thrown' in asked) {
     out.push(`as a type, mediaTypeRefusal threw ${describeThrown(asked.thrown)}`);
   } else if (asked.value === undefined) {
-    if (c.refused !== undefined) {
-      out.push(`as a type, mediaTypeRefusal answered nothing, expected ${refusalText(c.refused)}`);
-    }
-  } else {
-    if (!Object.isFrozen(asked.value)) {
-      out.push('as a type, mediaTypeRefusal answered data that is not frozen');
-    }
+    if (!accepts) out.push('as a type, mediaTypeRefusal answered nothing, and the name is none');
+  } else if (accepts || !AS_A_TYPE.includes(asked.value.reason)) {
     out.push(
-      ...judgeAsType(c, 'as a type, mediaTypeRefusal answered', statedOf(text, asked.value)),
+      `as a type, mediaTypeRefusal answered ${refusalText(statedOf(text, asked.value))}, ${expectedAsType(accepts)}`,
     );
   }
   return out;
 }
 
-/**
- * Holds a refusal of `NAME/x` to a case of a name alone: the type's length is the name's, which
- * names no index, and the type's character the name's, at the same index.
- */
-function judgeAsType(c: HubCase, how: string, syntax: SyntaxRefusal): string[] {
-  const said: SyntaxRefusal =
-    syntax.reason === 'TYPE_LENGTH'
-      ? { reason: 'LENGTH', index: undefined }
-      : syntax.reason === 'TYPE_CHARACTER'
-        ? { reason: 'CHARACTER', index: syntax.index }
-        : syntax;
-  if (said.reason === c.refused?.reason && said.index === c.refused.index) return [];
-  return [
-    `${how} ${refusalText(said)}, expected ${c.refused === undefined ? 'a name' : refusalText(c.refused)}`,
-  ];
+/** The reasons a type that is no name is refused for. */
+const AS_A_TYPE: readonly string[] = ['TYPE_LENGTH', 'TYPE_CHARACTER'];
+
+function expectedAsType(accepts: boolean): string {
+  return accepts ? 'and the name is one' : `expected ${AS_A_TYPE.join(' or ')}`;
 }
 
 function judge(c: HubCase): string[] {

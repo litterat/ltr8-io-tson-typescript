@@ -12,7 +12,9 @@ import { isMediaTypeName, isRefusal, scanMediaType, type MediaType } from './med
 
 /**
  * What a parser of media types admits beyond the grammar. Every option is optional, and one
- * left out, or given as `undefined`, is at its default, which refuses nothing.
+ * left out, or given as `undefined`, is unset, which refuses nothing. A list is the set of names
+ * it holds: its order and a name given twice change nothing, and an empty one admits no media
+ * type, so no parser is made with it.
  */
 export interface MediaTypeParserOptions {
   /** Whether a media type may carry parameters. Default `true`. */
@@ -20,7 +22,7 @@ export interface MediaTypeParserOptions {
   /**
    * The top-level types admitted, compared without ASCII case: `['text', 'image']` admits
    * `Text/html` and refuses `application/json`. Each is a name as {@link isMediaTypeName}
-   * judges it. Default, and where the list is empty: every type.
+   * judges it, and the list holds at least one. Unset, every type.
    */
   readonly types?: readonly string[];
   /**
@@ -28,36 +30,53 @@ export interface MediaTypeParserOptions {
    * admits a subtype that ends with `+` and it, and the subtype that is the suffix itself:
    * `['json']` admits `application/ld+json` and `application/json`, and refuses
    * `application/json+xml` and `application/geojson`. Each is a name as
-   * {@link isMediaTypeName} judges it that holds no `+`. Default, and where the list is empty:
-   * every subtype.
+   * {@link isMediaTypeName} judges it that holds no `+`, and the list holds at least one.
+   * Unset, every subtype.
    */
   readonly suffixes?: readonly string[];
 }
 
-/** The options a parser was made with, each one stated: frozen, its lists as they were given. */
+/**
+ * The options a parser was made with: frozen, `allowParameters` stated, and each list as it was
+ * given, absent where it was unset.
+ */
 export interface ResolvedMediaTypeParserOptions {
   readonly allowParameters: boolean;
-  readonly types: readonly string[];
-  readonly suffixes: readonly string[];
+  readonly types?: readonly string[];
+  readonly suffixes?: readonly string[];
 }
 
-/** One entry of `types` or `suffixes` that no parser can be made with. */
-export interface MediaTypeOptionViolation {
-  /** The option whose list holds the entry. */
-  readonly option: 'types' | 'suffixes';
-  /** The index of the entry in that list. */
-  readonly index: number;
-  /** The entry, as given. */
-  readonly name: string;
-  /**
-   * What is wrong with it: `SUFFIX_HOLDS_PLUS`, a suffix being the text after a subtype's last
-   * `+`; or `NOT_A_NAME`, where {@link isMediaTypeName} refuses it. A suffix that is both is the
-   * first.
-   */
-  readonly reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS';
-  /** A sentence for reading, which may change, and which quotes the entry as a refusal's message quotes a text. */
-  readonly message: string;
-}
+/**
+ * What no parser can be made with in `types` or `suffixes`: the list empty, or one entry of it.
+ */
+export type MediaTypeOptionViolation =
+  | {
+      /** The option whose list is empty. */
+      readonly option: 'types' | 'suffixes';
+      /** The list admits no media type. */
+      readonly reason: 'EMPTY';
+      /** A sentence for reading, which may change. */
+      readonly message: string;
+    }
+  | {
+      /** The option whose list holds the entry. */
+      readonly option: 'types' | 'suffixes';
+      /** The index of the entry in that list. */
+      readonly index: number;
+      /** The entry, as given. */
+      readonly name: string;
+      /**
+       * What is wrong with it: `SUFFIX_HOLDS_PLUS`, a suffix being the text after a subtype's
+       * last `+`; or `NOT_A_NAME`, where {@link isMediaTypeName} refuses it. A suffix that is
+       * both is the first.
+       */
+      readonly reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS';
+      /**
+       * A sentence for reading, which may change, and which quotes the entry as a refusal's
+       * message quotes a text.
+       */
+      readonly message: string;
+    };
 
 /**
  * A parser of media types made by {@link mediaTypeParser}: it reads the grammar as
@@ -98,16 +117,17 @@ export interface MediaTypeParser {
   readonly refusal: (text: string) => MediaTypeRefusal | undefined;
 
   /**
-   * The first option, in the order `PARAMETERS`, `TYPE`, `SUFFIX`, that refuses the media type,
-   * or `undefined` where every option admits it: what `parse` judges of the text of one.
+   * The first option, in the order `ALLOW_PARAMETERS`, `TYPES`, `SUFFIXES`, that refuses the
+   * media type, or `undefined` where every option admits it: what `parse` judges of the text of
+   * one.
    */
   readonly violation: (mediaType: MediaType) => MediaTypeConstraint | undefined;
 }
 
 /**
- * Every entry of the options that no parser can be made with, those of `types` first and then
- * those of `suffixes`, each list in its order; empty where {@link mediaTypeParser} takes the
- * options.
+ * Everything in the options that no parser can be made with, that of `types` first and then
+ * that of `suffixes`: a list that is empty, or each entry of it that is refused, in its order.
+ * Empty where {@link mediaTypeParser} takes the options.
  *
  * @throws TypeError if `options` is not an object, `allowParameters` is not a boolean, or
  *   `types` or `suffixes` is not an array of strings
@@ -122,11 +142,11 @@ export function mediaTypeOptionViolations(
  * A parser of the media types the options admit. With no option it is the parser behind
  * `parseMediaType`, `tryParseMediaType` and `isValidMediaType`.
  *
- * A media type is judged in the order `PARAMETERS`, `TYPE`, `SUFFIX`, after the grammar: a
- * text that is not a media type is refused as that, whatever the options.
+ * A media type is judged in the order `ALLOW_PARAMETERS`, `TYPES`, `SUFFIXES`, after the
+ * grammar: a text that is not a media type is refused as that, whatever the options.
  *
- * @throws RangeError if an entry of `types` or `suffixes` is one no parser can be made with,
- *   with the message of the first that {@link mediaTypeOptionViolations} lists
+ * @throws RangeError if `types` or `suffixes` is empty or holds an entry no parser can be made
+ *   with, with the message of the first that {@link mediaTypeOptionViolations} lists
  * @throws TypeError if `options` is not an object, `allowParameters` is not a boolean, or
  *   `types` or `suffixes` is not an array of strings
  */
@@ -137,21 +157,21 @@ export function mediaTypeParser(options: MediaTypeParserOptions = {}): MediaType
     throw new RangeError(first.message);
   }
   const allowParameters = settled.allowParameters;
-  const types = settled.types.map(asciiLowerCase);
-  const suffixes = settled.suffixes.map(asciiLowerCase);
+  const types = settled.types?.map(asciiLowerCase);
+  const suffixes = settled.suffixes?.map(asciiLowerCase);
 
   function violation(mediaType: MediaType): MediaTypeConstraint | undefined {
     if (!allowParameters && mediaType.parameters.length > 0) {
-      return 'PARAMETERS';
+      return 'ALLOW_PARAMETERS';
     }
-    if (types.length > 0 && !types.includes(mediaType.type)) {
-      return 'TYPE';
+    if (types !== undefined && !types.includes(mediaType.type)) {
+      return 'TYPES';
     }
     if (
-      suffixes.length > 0 &&
+      suffixes !== undefined &&
       !suffixes.some((suffix) => isOrEndsWith(mediaType.subtype, suffix))
     ) {
-      return 'SUFFIX';
+      return 'SUFFIXES';
     }
     return undefined;
   }
@@ -210,7 +230,10 @@ function string(text: string): string {
   return text;
 }
 
-/** The options with each default stated and each list copied, so that a later change to the caller's array changes no parser. */
+/**
+ * The options with `allowParameters` stated and each list given copied, so that a later change
+ * to the caller's array changes no parser.
+ */
 function resolved(options: MediaTypeParserOptions): ResolvedMediaTypeParserOptions {
   // `Object` answers its argument only where that is an object, so this refuses `null` too.
   if (Object(options) !== options) {
@@ -221,16 +244,21 @@ function resolved(options: MediaTypeParserOptions): ResolvedMediaTypeParserOptio
   if (allowParameters !== undefined && typeof allowParameters !== 'boolean') {
     throw new TypeError('allowParameters must be a boolean');
   }
+  const types = names('types', options.types);
+  const suffixes = names('suffixes', options.suffixes);
   return Object.freeze({
     allowParameters: allowParameters !== false,
-    types: names('types', options.types),
-    suffixes: names('suffixes', options.suffixes),
+    ...(types === undefined ? {} : { types }),
+    ...(suffixes === undefined ? {} : { suffixes }),
   });
 }
 
-function names(option: string, given: readonly string[] | undefined): readonly string[] {
+function names(
+  option: string,
+  given: readonly string[] | undefined,
+): readonly string[] | undefined {
   if (given === undefined) {
-    return Object.freeze([]);
+    return undefined;
   }
   if (!Array.isArray(given) || !given.every((name) => typeof name === 'string')) {
     throw new TypeError(`${option} must be an array of strings`);
@@ -242,12 +270,19 @@ function violationsOf(
   options: ResolvedMediaTypeParserOptions,
 ): readonly MediaTypeOptionViolation[] {
   const found: MediaTypeOptionViolation[] = [];
-  options.types.forEach((name, index) => {
+  const { types, suffixes } = options;
+  if (types?.length === 0) {
+    found.push(empty('types'));
+  }
+  types?.forEach((name, index) => {
     if (!isMediaTypeName(name)) {
       found.push(notAName('types', index, name));
     }
   });
-  options.suffixes.forEach((name, index) => {
+  if (suffixes?.length === 0) {
+    found.push(empty('suffixes'));
+  }
+  suffixes?.forEach((name, index) => {
     // The `+` is judged first, so that an entry that also breaks the name's grammar is told of
     // the `+`, which is what a caller that listed a whole subtype needs to hear.
     if (name.includes('+')) {
@@ -265,6 +300,14 @@ function violationsOf(
     }
   });
   return Object.freeze(found);
+}
+
+function empty(option: 'types' | 'suffixes'): MediaTypeOptionViolation {
+  return Object.freeze({
+    option,
+    reason: 'EMPTY',
+    message: `${option} is empty, and admits no media type`,
+  });
 }
 
 function notAName(
@@ -299,6 +342,11 @@ const ANY = mediaTypeParser();
  * Refused: a text with no `/`; a media range, `text/*`; whitespace before the type, around the
  * `/`, around an `=` or at the end; a name given to two parameters, whatever its case; and any
  * character beyond US-ASCII, anywhere.
+ *
+ * A quoted value is refused for a character beyond US-ASCII too, quoted or escaped, though RFC
+ * 9110 §5.6.4 admits `obs-text` there. `obs-text` is octets, U+0080 to U+00FF one character an
+ * octet, and a text cannot say whether a field was held so or decoded as UTF-8: for the second
+ * the refusal is right, and it is taken for both.
  *
  * @returns the media type, frozen, which holds nothing of the spelling
  * @throws MediaTypeSyntaxError if the text is not a media type, with the reason and the index

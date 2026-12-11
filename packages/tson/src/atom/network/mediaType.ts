@@ -27,7 +27,6 @@ import {
   TsonInternalError,
 } from '../../core/errors.js';
 import {
-  isMediaTypeName,
   mediaTypeParser,
   mediaTypeRefusal,
   mediaTypeSuffix,
@@ -35,6 +34,7 @@ import {
   tryParseMediaType,
   type MediaType,
   type MediaTypeConstraint,
+  type MediaTypeParser,
   type MediaTypeSyntaxRefusal,
 } from '../../http/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -62,11 +62,15 @@ export interface MediaTypeValue {
 export interface MediaTypeFacets {
   /** Whether parameters are admitted. Default `false`: a media type proper, not a `Content-Type` value. */
   readonly allowParameters?: boolean;
-  /** When present, the types a value's type is one of, compared without ASCII case. */
+  /**
+   * When present, the types a value's type is one of, compared without ASCII case: at least one
+   * RFC 6838 name, as the coherence check holds it.
+   */
   readonly types?: readonly string[];
   /**
    * When present, the structured suffixes a value's subtype is, or ends with after a `+`,
-   * compared without ASCII case.
+   * compared without ASCII case: at least one RFC 6838 name holding no `+`, as the coherence
+   * check holds it.
    */
   readonly suffixes?: readonly string[];
 }
@@ -116,14 +120,14 @@ function outside(
   mediaType: MediaType,
 ): TsonAtomValidationError {
   switch (constraint) {
-    case 'PARAMETERS':
+    case 'ALLOW_PARAMETERS':
       return new TsonAtomValidationError(
         typeRef,
         `'${text}' carries parameters, and this type admits a media type without them ` +
           '(allow_parameters: false)',
         'a media type without parameters',
       );
-    case 'TYPE': {
+    case 'TYPES': {
       const types = (facets.types ?? []).join(', ');
       return new TsonAtomValidationError(
         typeRef,
@@ -131,7 +135,7 @@ function outside(
         `a media type of type ${types}`,
       );
     }
-    case 'SUFFIX': {
+    case 'SUFFIXES': {
       const suffixes = (facets.suffixes ?? []).join(', ');
       return new TsonAtomValidationError(
         typeRef,
@@ -147,25 +151,29 @@ function outside(
  * What reads a text under `facets`: the library's parser, whose options the facets are
  * (`allow_parameters` is `false` unless given `true`), with its refusals reworded.
  *
- * The library takes lists of RFC 6838 names, a suffix holding no `+`, refuses to be built with
- * any other, and reads an empty list as no restriction. A facet's list here is whatever the
- * schema wrote: [TSON-SCHEMA] §7.4's coherence refuses an empty list, and a suffix holding `+`,
- * before a reader is built, and whatever reaches one unrefused must still read. So an entry the
- * library would not take is left out, being a name no media type's type or suffix is, and a
- * facet left with no entry admits no media type, where passing it on empty would admit every
- * one. No facet makes building a reader throw.
+ * The library makes no parser of an empty list, nor of one holding a name that is no RFC 6838
+ * name or a suffix holding `+`, and [TSON-SCHEMA] §7.4's coherence refuses each of them before a
+ * reader is built. So a facet that reaches a reader so is an invariant broken, and no schema's
+ * fault to report.
+ *
+ * @throws TsonInternalError if the library refuses the facets as options
  */
 function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => MediaTypeValue {
-  const types = facets.types?.filter(isMediaTypeName);
-  const suffixes = facets.suffixes?.filter((name) => !name.includes('+') && isMediaTypeName(name));
-  const closed: MediaTypeConstraint | undefined =
-    types?.length === 0 ? 'TYPE' : suffixes?.length === 0 ? 'SUFFIX' : undefined;
-  const parser = mediaTypeParser({
-    allowParameters: facets.allowParameters === true,
-    types: types ?? [],
-    // A closed `types` refuses before `suffixes` is judged, the order the facets are judged in.
-    suffixes: closed === 'TYPE' ? [] : (suffixes ?? []),
-  });
+  const { types, suffixes } = facets;
+  let parser: MediaTypeParser;
+  try {
+    parser = mediaTypeParser({
+      allowParameters: facets.allowParameters === true,
+      ...(types === undefined ? {} : { types }),
+      ...(suffixes === undefined ? {} : { suffixes }),
+    });
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    throw new TsonInternalError(
+      `'${typeRef}': a facet reached a reader without its coherence check -- ${e.message}`,
+      { cause: e },
+    );
+  }
   return (text) => {
     const mediaType = parser.tryParse(text);
     if (mediaType === undefined) {
@@ -182,7 +190,6 @@ function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => M
           )
         : outside(typeRef, text, facets, refused.constraint, refused.mediaType);
     }
-    if (closed !== undefined) throw outside(typeRef, text, facets, closed, mediaType);
     return valueOf(mediaType);
   };
 }
@@ -211,6 +218,8 @@ export function parseMediaTypeText(text: string): Syntax<MediaTypeValue> {
  * @throws {@link TsonAtomValidationError} when `text` is a media type outside a facet:
  *   parameters where `allowParameters` is not `true`, a type not in `types`, or a subtype that is
  *   not, and has no `+` suffix in, `suffixes`; `expected` names the admitted shape
+ * @throws {@link TsonInternalError} when a facet is one the coherence check refuses: a list that
+ *   is empty, or holds a name that is none
  */
 export function parseMediaType(
   text: string,
@@ -223,6 +232,9 @@ export function parseMediaType(
 /**
  * The `AtomType` for one `media_type_type` instance, whose host value is the media type's
  * canonical text: two media types are one value exactly when their canonical texts are equal.
+ *
+ * @throws {@link TsonInternalError} when a facet is one the coherence check refuses: a list that
+ *   is empty, or holds a name that is none
  */
 export function createMediaTypeParser(
   typeRef: string,
