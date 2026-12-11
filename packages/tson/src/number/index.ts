@@ -32,12 +32,15 @@ export {
   type NumberOptionViolation,
 } from './constraints.js';
 
-// Why a text, or the value it writes, was refused.
+// Why a text, or the value it writes, was refused: thrown, and as data.
 export {
   NumberConstraintError,
   NumberSyntaxError,
   type NumberConstraint,
+  type NumberConstraintRefusal,
+  type NumberRefusal,
   type NumberSyntaxReason,
+  type NumberSyntaxRefusal,
 } from './errors.js';
 
 // The forms a grammar takes a text apart into.
