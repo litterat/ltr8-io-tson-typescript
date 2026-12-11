@@ -70,17 +70,17 @@ describe('§5.4 !time -- a leap second is refused', () => {
   });
 });
 
-describe('§5.4 !time -- offset bound (±18:00, java.time.ZoneOffset)', () => {
-  it('rejects an offset beyond ±18:00', () => {
-    expect(() => createTimeParser('time', UNCONSTRAINED).read(token('10:15:30+19:00'))).toThrow(
-      TsonAtomParseError,
-    );
+describe('§5.4 !time -- the offset is RFC 3339 time-numoffset, to ±23:59', () => {
+  it('reads an offset beyond ±18:00 as written', () => {
+    expect(createTimeParser('time', UNCONSTRAINED).read(token('10:15:30+19:00')).offset).toEqual({
+      totalMinutes: 1140,
+    });
   });
 
-  it('accepts exactly ±18:00', () => {
-    expect(createTimeParser('time', UNCONSTRAINED).read(token('10:15:30+18:00')).offset).toEqual({
-      totalMinutes: 1080,
-    });
+  it('rejects an offset of a day', () => {
+    expect(() => createTimeParser('time', UNCONSTRAINED).read(token('10:15:30+24:00'))).toThrow(
+      TsonAtomParseError,
+    );
   });
 });
 

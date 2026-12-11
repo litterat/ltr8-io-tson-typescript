@@ -5,12 +5,21 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { BYTES_FORMATS, judgeBytes } from './bytes.judge.js';
-import { fileText, hubCases, type Json, REQUIRE, runSuite } from './suite.js';
+import {
+  fileText,
+  hubCases,
+  type Json,
+  LONE_SURROGATES_CAPABILITY as LONE_SURROGATES,
+  OCTETS_CAPABILITY as OCTETS,
+  REQUIRE,
+  runSuite,
+} from './suite.js';
 
 /**
  * The reader can fail. Wrong answers and breaches of the contract are planted in a copy of
  * ltr8-bytes' suite, and the reader reports exactly those: each wrong answer as its case failed,
- * each breach as a fault of its file, and nothing else.
+ * each breach as a fault of its file, and nothing else. A capability declared as lacked skips
+ * the cases it marks and no other.
  */
 
 interface RawCase {
@@ -240,6 +249,36 @@ if ('missing' in where) {
         const report = runSuite(directory, BYTES_FORMATS, judgeBytes);
         expect(report.faults.map((f) => f.file)).toEqual(['alphabets.json']);
       }
+    });
+
+    it('a declared capability skips exactly the cases it marks, and one marking none is idle', () => {
+      const directory = copy(source);
+      // A text of a lone surrogate, with an answer no library gives, so that asking it shows.
+      const planted = change(
+        directory,
+        'alphabets',
+        (c) => refusal(c)?.index !== undefined,
+        (c) => ({ ...c, input: [0xd800], refused: { reason: 'PADDING', index: 0 } }),
+      );
+      const whole = runSuite(directory, BYTES_FORMATS, judgeBytes);
+      expect(whole.failures.map((f) => f.id)).toEqual([planted]);
+      expect(whole.skipped).toBe(0);
+      expect(whole.idle).toEqual([]);
+
+      const lacking = runSuite(directory, BYTES_FORMATS, judgeBytes, {
+        [LONE_SURROGATES]: 'planted',
+      });
+      expect(lacking.failures).toEqual([]);
+      expect(lacking.skipped).toBe(1);
+      expect(lacking.run).toBe(whole.run - 1);
+      expect(lacking.idle).toEqual([]);
+
+      const idle = runSuite(directory, BYTES_FORMATS, judgeBytes, {
+        [LONE_SURROGATES]: 'planted',
+        [OCTETS]: 'planted, and the suite holds no octets',
+      });
+      expect(idle.idle).toEqual([OCTETS]);
+      expect(idle.skipped).toBe(1);
     });
 
     it('a directory of no file, and one named as a file that is none, are faults', () => {

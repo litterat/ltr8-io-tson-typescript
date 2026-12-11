@@ -66,7 +66,10 @@ const REFUSALS: readonly (readonly [Span, string, SpanSyntaxReason, number])[] =
   ['DURATION', 'PT0.', 'END', 4],
   ['DURATION', 'PT0.5', 'END', 5],
   ['DURATION', 'P1DT1', 'END', 5],
-  ['DURATION', 'P400000DT', 'MAGNITUDE', 1],
+  ['DURATION', 'P1DT', 'END', 4],
+  ['DURATION', '-P1DT', 'END', 5],
+  ['DURATION', 'P0DT', 'END', 4],
+  ['DURATION', 'P400000DT', 'END', 9],
   ['DURATION', 'P1W2D', 'TRAILING', 3],
   ['DURATION', 'P1WT1H', 'TRAILING', 3],
   ['DURATION', 'P1WT', 'TRAILING', 3],
@@ -250,17 +253,18 @@ describe('a span of the form', () => {
     expect(parsePeriod('-P178956970Y8M')).toEqual(period(-2_147_483_648));
   });
 
-  it('reads a T that ends the text after a day as the day alone', () => {
-    expect(parseDuration('P1DT')).toEqual(duration(NANOS_PER_DAY));
-    expect(parseDuration('-P1DT')).toEqual(duration(-NANOS_PER_DAY));
-    expect(parseDuration('P0DT')).toEqual(duration(0n));
-    expect(parseDuration('P106751DT')).toEqual(duration(106_751n * NANOS_PER_DAY));
-    expect(tryParseDuration('P1DT')).toEqual(duration(NANOS_PER_DAY));
-    expect(isValidDuration('P1DT')).toBe(true);
+  it('refuses a T that ends the text: a component follows every T', () => {
+    for (const text of ['P1DT', '-P1DT', 'P0DT', 'P106751DT']) {
+      expect(refusal('DURATION', text).reason).toBe('END');
+      expect(tryParseDuration(text)).toBeUndefined();
+      expect(isValidDuration(text)).toBe(false);
+    }
+    expect(detail('DURATION', 'P1DT')).toBe('ends at index 4, where a digit belongs');
     // With no component before it either, there is none at all; a week stands alone.
     expect(refusal('DURATION', 'PT').reason).toBe('EMPTY');
     expect(refusal('DURATION', '-PT').reason).toBe('EMPTY');
     expect(refusal('DURATION', 'P1WT').reason).toBe('TRAILING');
+    expect(parseDuration('P1DT0S')).toEqual(duration(NANOS_PER_DAY));
   });
 
   it('reads zero under a sign as zero and never negative zero', () => {

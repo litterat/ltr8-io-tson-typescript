@@ -12,14 +12,16 @@ rules" in an entry are the rules of a library here: `CLAUDE.md`, Layering, its l
 
 Each library answers every case of its hub, through every entry point it gives the format
 (`packages/tson/test/hub/`). The hubs are read at the commits `scripts/fetch-references.sh`
-pins.
+pins. `datetime`'s is at its contract's later form, which the others have yet to take: a
+port declares each capability it lacks, and its reader skips the cases those mark. This port
+declares none there.
 
 | Library       | Files | Cases | Hold | Listed as differences |
 | ------------- | ----: | ----: | ---- | --------------------: |
 | `bytes`       |    11 | 2,757 | all  |                     0 |
 | `uuid`        |    17 | 1,686 | all  |                     0 |
 | `number`      |    15 | 2,954 | all  |                     0 |
-| `datetime`    |    22 | 3,305 | all  |                     0 |
+| `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,660 | all  |                     0 |
 | `jsonpointer` |    17 | 2,941 | all  |                     0 |
 | `internet`    |    27 | 3,579 | all  |                     0 |
@@ -29,9 +31,6 @@ port disagreed the library was aligned, and each file says where: what changed, 
 that speaks to it, and whether the case states a standard's answer, a named choice, or one
 host's limit. The entries that argue against a case are the ones to read first:
 
-- `datetime.md`: `P1DT` is read, which no standard the hub names admits; a duration is written
-  as `java.time` writes it, where XML Schema states a canonical text; the value shapes and the
-  writer's refusals are one host's.
 - `http.md`: a quoted value beyond ASCII is refused, where RFC 9110 admits `obs-text`; a
   parameter's name is RFC 9110's `token`, where RFC 6838 says `restricted-name`, in a family not
   named a choice.
@@ -54,21 +53,23 @@ file states its own instances.
   hub's `docs/surface.md`, where the contract says the mapping is, is an empty table.
 - **Which function answers each entry point is not said**, and `parser.violation`, the judge of
   a value by its options, is no entry point of the contract, though both readers ask it.
-- **A port with no octet read has no rule** for a case that states `octets`: skip it, or decode
-  first and answer the text. `uuid`, `datetime` and `jsonpointer` read octets here because the
-  cases ask it; an input holding a lone surrogate has no octets at all, and JavaScript's
-  `TextEncoder` writes U+FFFD for it silently, so a reader has to know to skip that read.
+- **A port with no octet read has no rule** for a case that states `octets`, but in
+  `datetime`'s contract, where `octets` is a capability a port declares it lacks and its reader
+  then skips. `uuid`, `datetime` and `jsonpointer` read octets here; an input holding a lone
+  surrogate has no octets at all, and JavaScript's `TextEncoder` writes U+FFFD for it silently,
+  so a reader has to know to skip that read.
 - **A read of a range of a larger text is an entry point**, and a port without one (this one,
   but `number`'s `scan`) is told nothing. Where a range is read, only a refusal's index is said
   to count from the larger text's start.
 - **An option's empty list has no case** in any hub (`versions: []`, `types: []`,
   `within: []`). Both ports read it as no restriction, by coincidence of two sources.
-- **A `value` case assumes a host value wider than the form.** A port whose value cannot hold
-  what the writer is to refuse (an offset of odd seconds, a year below zero) has neither a skip
-  nor "refused where the value is made".
-- **An allowed difference is to be in a hub's `docs/differences.md`**, and the two that exist
-  are not: the offset beyond ±18:00 is a sentence of `datetime`'s cases' README, and the
-  constraint names are in `uuid`'s alone, listing one port.
+- **A `value` case assumes a host value wider than the form.** `datetime`'s contract answers it
+  with capabilities: a port whose value cannot hold what a writer refuses declares that it lacks
+  the reason, and its reader skips the cases the reason marks. The other six hubs' contracts do
+  not yet.
+- **An allowed difference is to be in a hub's `docs/differences.md`.** `datetime`'s lists the
+  Java's value at UTC for an offset beyond ±18:00; the constraint names are in `uuid`'s alone,
+  listing one port.
 - **No case tells the index's units apart in `http`**: none has an index after a character
   beyond ASCII, so a port that never converts from UTF-16 units passes.
 - **Entry points no case reaches** exist in every library, and each file lists its own: a

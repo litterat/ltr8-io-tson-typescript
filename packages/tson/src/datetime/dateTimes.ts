@@ -160,9 +160,9 @@ export function dateTimeRefusal(text: string | Uint8Array): DateTimeSyntaxRefusa
  * The date-time as RFC 3339's `date-time`, which `parseDateTime` reads to the same date-time:
  * the date, an uppercase `T`, and the time as `timeText` writes it.
  *
- * @throws DateTimeTextError if its year is an integer outside 0 to 9999, reason `YEAR`, or,
- *   judged after it, its offset is not a whole number of minutes, reason `OFFSET_SECONDS`
- * @throws RangeError if a field of it is otherwise out of its range
+ * @throws DateTimeTextError if its year is an integer outside 0 to 9999, reason `YEAR`
+ * @throws RangeError if a field of it is otherwise out of its range, an offset that is not a
+ *   whole number of minutes among them
  * @throws TypeError if `dateTime` is not a date-time by its types
  */
 export function dateTimeText(dateTime: OffsetDateTime): string {

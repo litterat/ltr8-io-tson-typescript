@@ -1565,18 +1565,21 @@ const bytesTypeBinding: RecordBinding<BytesType> = typed(
   record<BytesType>({
     fields: [
       field<BytesType, 'encoding'>(0, 'encoding', 'encoding', bytesEncodingBinding),
-      optional<BytesType, 'minLength'>(1, 'min_length', 'minLength', countBinding),
-      optional<BytesType, 'maxLength'>(2, 'max_length', 'maxLength', countBinding),
+      optional<BytesType, 'length'>(1, 'length', 'length', countBinding),
+      optional<BytesType, 'minLength'>(2, 'min_length', 'minLength', countBinding),
+      optional<BytesType, 'maxLength'>(3, 'max_length', 'maxLength', countBinding),
     ],
     construct: (slots) => {
-      const [encoding, minLength, maxLength] = slots as [
+      const [encoding, length, minLength, maxLength] = slots as [
         BytesEncoding,
+        bigint | undefined,
         bigint | undefined,
         bigint | undefined,
       ];
       return {
         kind: 'bytes_type',
         encoding,
+        ...opt('length', length),
         ...opt('minLength', minLength),
         ...opt('maxLength', maxLength),
       };

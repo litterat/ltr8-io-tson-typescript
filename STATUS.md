@@ -9,13 +9,13 @@ working draft: https://tson.io/raw/2026/40/tson-part2-schema.md, and Part 3 (the
 the reference is pinned on its proposal branch, so a few small changes may still follow.
 
 A TypeScript port of the reference Java implementation. Conformance is measured against the shared
-corpus at https://github.com/litterat/ltr8-io-tson-test-suite, pinned to a commit — 1458 subjects
+corpus at https://github.com/litterat/ltr8-io-tson-test-suite, pinned to a commit — 1485 subjects
 over `tests/<class>/<layer>/<bucket>/`.
 
-**Conformance: 1458 / 1458 subjects passing at the pinned suite commit, Class 1 and Class 2.**
+**Conformance: 1485 / 1485 subjects passing at the pinned suite commit, Class 1 and Class 2.**
 
-Class 1 (319): 28 identity, 35 lexer, 60 parser, 33 reader, 14 resolver, 149 vocabulary. Class 2
-(1139): 534 schema, 222 link, 383 validate.
+Class 1 (325): 28 identity, 35 lexer, 60 parser, 33 reader, 14 resolver, 155 vocabulary. Class 2
+(1160): 544 schema, 222 link, 394 validate.
 
 `RUNNER.md` in the corpus is normative for runners, and every rule it states is implemented.
 Sidecars are parsed with this implementation's own parser. Subjects are fed as raw bytes —
@@ -843,10 +843,12 @@ record for 'base', found an array`) names the terminal regardless of how many al
       URIs and IRIs, mailboxes, IDNA2008), `number` (the grammar as options, the forms, the
       exact values, bounds and a step) and `jsonpointer` (RFC 6901, which no atom reads through).
       `questions/<name>.md` holds each one's open questions
-- [x] Each library answers its hub's stated cases, 19,882 in all, through every entry point:
+- [x] Each library answers its hub's stated cases, 19,874 in all, through every entry point:
       `test/hub/suite.ts` reads a suite to the hubs' shared contract, `test/hub/<name>.test.ts`
       judges it, and none is listed as a difference. The hubs are pinned in
-      `scripts/fetch-references.sh` and CI requires them
+      `scripts/fetch-references.sh` and CI requires them. A port declares each capability it
+      lacks and the reader skips exactly the cases those mark, which `ltr8-datetime`'s contract
+      asks; this port declares none
 - [x] Each library answers a text's refusal as data (`<x>Refusal(text)`, a parser's `refusal`),
       held to every hub case, and each atom asks `tryParse` and then the refusal, building one
       error
@@ -854,9 +856,11 @@ record for 'base', found an array`) names the terminal regardless of how many al
       inside the `Task` as before
 - [ ] The seven move to `@ltr8/<name>` packages, which changes the constraint that allows two
       runtime dependencies
-- [ ] `bytes_type.length` is declared by `meta.tn` and not bound: `schema/bindings.ts` and the
-      coherence and narrowing of `compiler/atomChecks.ts` do not carry it, so an exact length
-      cannot be stated in a schema (`questions/bytes.md`)
+- [x] A bytes type states an exact `length`, bound beside `min_length` and `max_length`,
+      coherent with them and settable once in a refinement (`questions/bytes.md`)
+- [x] The temporal atoms take the datetime library's answers as it gives them: an offset to
+      `±23:59` as written, a duration whose `T` is followed by a component, and a period of a
+      signed 32 bits of months, one past it a validation error (`questions/datetime.md`)
 - [ ] An exact number whose exponent is past the safe integers throws a `RangeError` from three
       readers outside an atom (`reader/schemaless/tree.ts`, `schema/bindings.ts`,
       `json/schema/atoms.ts`), where a diagnostic belongs; the reference throws there too, so
@@ -864,9 +868,8 @@ record for 'base', found an array`) names the terminal regardless of how many al
 - [ ] The network atoms' `within` and `excluding` run on TSON's own block algebra
       (`atom/network/cidrParsing.ts`), which the internet library's networks can replace
       (`questions/internet.md`)
-- [ ] TSON's answers that differ from the reference's TSON, each held by a step of the atom's
-      own until ruled: `P1DT` is refused, a period past 32 bits of months is read, `!ipv6` is
-      written in eight groups (`questions/datetime.md`, `questions/internet.md`)
+- [ ] TSON's answer that differs from the reference's TSON, held by a step of the atom's own
+      until its ruling is applied: `!ipv6` is written in eight groups (`questions/internet.md`)
 - [ ] TSON's JSON Pointers are written and read by its own code at six sites, which
       `src/jsonpointer` can replace, with a step of TSON's own for the tokens the library
       refuses (`questions/jsonpointer.md`)

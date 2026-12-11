@@ -53,8 +53,6 @@ messages are the Java's too, word for word, and are held by tests; no caller sho
 
 ## What is not done
 
-- **TSON's schema layer does not carry `bytes_type.length`.** The atom judges it, and no schema
-  can state it. See the Integration entry.
 - **Nothing is checked on a host with `Uint8Array.fromBase64`.** This host is Node 24.3.0, which
   has none of the four methods; the library does not call them, so a host that has them changes
   nothing here, but no test compares the library with them.
@@ -225,17 +223,28 @@ message }`, in the order `build()` judges; `bytesParser` throws `RangeError` wit
 - **Needs:** a ruling on whether the two TSONs should word these alike. Today they agree on the
   category and the code, and differ in the message.
 
-## TSON: the `length` facet is now judged by the atom
+## TSON: a bytes type states an exact length, settable once
 
 - **Java:** `BytesParser` hands `length`, `minLength` and `maxLength` to the library's builder and
   words a `LENGTH` refusal `'T' decodes to N bytes, not the required L`, expected `exactly L
-bytes`.
-- **Here:** the same, in the same words. **Before:** `createBinaryParser` read `minLength` and
-  `maxLength` and ignored a `BytesType.length`. **After:** it judges all three, the bounds before
-  the exact length.
-- **Why:** it is the Java TSON's answer at its `main`, and `BytesType` already declares the field.
-  No schema can reach it yet (next entry), so no document reads differently today.
-- **Needs:** none: recorded as a difference.
+bytes`. `BytesType` refuses a `length` outside its range when the schema loads, and a
+  refinement that states another `length` than its source's ("an exact length is not
+  re-settable").
+- **Here:** the same, in the same words. The schema layer binds `binary.bytes_type`'s `length`
+  beside `min_length` and `max_length` (`schema/bindings.ts`), `bytesCoherence` refuses a
+  `length` below zero, below `min_length` or above `max_length`, `bytesNarrows` refuses a
+  refinement whose `length` is not its source's, and the atom judges all three, the bounds
+  before the exact length.
+- **Why:** the corpus: `class2/schema` holds a bytes type stating an exact length as a
+  refinement and as an instance, three schemas that do not load (a length above its
+  `max_length`, one below its `min_length`, one re-set by a refinement), and `class2/validate`
+  holds octets of the length, one short and one over.
+- **Needs:** the specification's rule for a range written over an inherited `length`. Part 2
+  §5.7 gives every facet a kind and names none for an exact length. This port reads a bytes
+  type's as the Java does, settable once, so `!pair ^ { max_length: 5 }` over `length: 2` loads
+  with a ceiling no value reaches; a text type's `length` folds into its effective range in
+  both ports, where the same refinement is refused. The corpus pins only what the two readings
+  agree on, and the Java's `SPEC-FEEDBACK.md` (13) suggests the text type's reading for both.
 
 ## TSON: facets that admit no octets make no reader
 
@@ -275,21 +284,6 @@ above max_length 2`), which I checked for a refinement, a refinement of a refine
   `atom/forType.ts` and so through this atom.
 - **Why:** those four read hexadecimal digits of another grammar, not an RFC 4648 text.
 - **Needs:** none: recorded as a difference.
-
-## Integration: `bytes_type.length` is declared in `meta.tn` and not carried by the schema layer
-
-- **Java:** `BytesType(encoding, length, minLength, maxLength)`; `coherenceCheck` judges `length`
-  non-negative and inside the bounds, and `narrows` refuses a refinement that re-sets it.
-- **Here:** `spec/m/meta.tn` declares `length?: numeric.count` on `binary.bytes_type` and
-  `schema/meta/atoms-bytes.ts` has the field, but `schema/bindings.ts` (`bytesTypeBinding`) binds
-  only `encoding`, `min_length` and `max_length`, and `compiler/atomChecks.ts` (`bytesCoherence`,
-  `bytesNarrows`) judges only the two bounds. A schema `!bytes ^ { length: 2 }` is refused with
-  `'length' is not a field of this record`.
-- **Why:** none of those files is in this library's area. The atom is ready for the facet.
-- **Needs:** the binding of `length` in `bytesTypeBinding`, and its coherence and narrowing in
-  `atomChecks.ts` as the Java's `BytesType` has them. Until the coherence check knows `length`,
-  binding it alone would let `{ min_length: 3 length: 2 }` reach `createBinaryParser`, which then
-  throws `TsonInternalError`: do both in one change.
 
 ## Integration: the library is not published
 

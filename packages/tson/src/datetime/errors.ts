@@ -127,14 +127,14 @@ export type DurationConstraint =
 export type PeriodConstraint = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX' | 'MULTIPLE_OF';
 
 /**
- * What keeps a date, a time or a date-time from having a text, where it holds what the form does
- * not write, in the order a value is judged:
+ * What keeps a date or a date-time from having a text, where it holds what the form does not
+ * write:
  *
  * - `YEAR`: a year that is an integer outside 0 to 9999, the form's four digits.
- * - `OFFSET_SECONDS`: an offset of a number of minutes that is not whole, within a day either
- *   way: an offset with seconds, where the form's is hours and minutes.
+ *
+ * A time holds nothing its form does not write: its offset is whole minutes, as RFC 3339's is.
  */
-export type DateTimeTextReason = 'YEAR' | 'OFFSET_SECONDS';
+export type DateTimeTextReason = 'YEAR';
 
 /**
  * What keeps a duration or a period from having a text, where it holds what the form does not

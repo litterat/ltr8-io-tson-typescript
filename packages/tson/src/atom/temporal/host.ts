@@ -3,23 +3,17 @@
  * (`datetime/index.ts`), which reads and writes every text of §5.4's `date`, `time`, `datetime`,
  * `duration` and `period`. Nothing here scans a token: the grammar is the library's.
  *
- * Five answers are this processor's and not the library's, each a step taken here on a text or
- * on a value the library has read:
+ * Two answers are this processor's and not the library's, each a step taken here on a value the
+ * library has read:
  *
  * - **`-00:00` is the offset `Z` is.** §5.4 makes the offset a spelling and `-00:00` "the same
  *   instant as `Z`", and `UtcOffset` has one zero: the library's `unknownOffset`, which tells the
  *   two apart, is not carried, and a value read from `-00:00` is written `Z`.
- * - **A `duration`'s `T` is followed by a component.** §5.4 names RFC 3339 Appendix A's
- *   `dur-time`, `"T" (dur-hour / dur-minute / dur-second)`, so `P1DT` is no token of the atom,
- *   where the library reads a `T` that ends the text after a day as the day alone.
- * - **An offset is within ±18:00.** `UtcOffset.totalMinutes` is -1080 to 1080, so a `time` or a
- *   `datetime` written in a wider offset, which the library reads as written, is no value here
- *   and its token is not of the atom.
- * - **A `period` is any whole number of months** (§5.4 states no range), where the library holds
- *   a signed 32-bit count. A token the library refuses for its range alone is of the form, so its
- *   months are summed here, and a count past the library's is written here.
  * - **A host value is not frozen.** A value read is a fresh object, as a caller may have come to
  *   rely on.
+ *
+ * An offset is the library's, to RFC 3339's `±23:59` as written (§5.4: "This notation preserves
+ * the offset as written"), and so are a `duration`'s magnitude and a `period`'s range.
  */
 
 import {
@@ -27,7 +21,6 @@ import {
   dateTimeInstant,
   dateTimeText,
   durationText,
-  periodRefusal,
   periodText,
   timeText,
   tryParseDate,
@@ -40,13 +33,7 @@ import {
 } from '../../datetime/index.js';
 import type { PlainDate, PlainDateTime, PlainTime } from '../../value/types.js';
 
-/** ±18:00 in minutes, the range of `UtcOffset.totalMinutes`. */
-const WIDEST_OFFSET_MINUTES = 1080;
 const NANOS_PER_SECOND = 1_000_000_000;
-const MONTHS_PER_YEAR = 12n;
-/** The months the library holds a period to, a signed 32-bit count. */
-const FEWEST_LIBRARY_MONTHS = -2_147_483_648n;
-const MOST_LIBRARY_MONTHS = 2_147_483_647n;
 
 /** The library's time as the host's: the fraction of a second one count of nanoseconds. */
 export function hostTime(time: OffsetTime): PlainTime {
@@ -106,10 +93,6 @@ function fromHostDateTime(value: PlainDateTime): OffsetDateTime {
   return { ...value.date, ...fromHostTime(value.time) };
 }
 
-function withinOffset(time: OffsetTime): boolean {
-  return Math.abs(time.offsetMinutes) <= WIDEST_OFFSET_MINUTES;
-}
-
 /** The `date` a token names, or undefined where it names none (RFC 3339 `full-date`, §5.4). */
 export function readDate(text: string): PlainDate | undefined {
   const date = tryParseDate(text);
@@ -118,17 +101,15 @@ export function readDate(text: string): PlainDate | undefined {
 
 /**
  * The library's reading of a `time` token (RFC 3339 `full-time`, §5.4), or undefined where it
- * names none here: one the library refuses, or one in an offset beyond ±18:00.
+ * names none.
  */
 export function readLibraryTime(text: string): OffsetTime | undefined {
-  const time = tryParseTime(text);
-  return time !== undefined && withinOffset(time) ? time : undefined;
+  return tryParseTime(text);
 }
 
 /** As {@link readLibraryTime}, for a `datetime` token (RFC 3339 `date-time`, §5.4). */
 export function readLibraryDateTime(text: string): OffsetDateTime | undefined {
-  const dateTime = tryParseDateTime(text);
-  return dateTime !== undefined && withinOffset(dateTime) ? dateTime : undefined;
+  return tryParseDateTime(text);
 }
 
 /** The `time` a token names, or undefined where it names none. */
@@ -158,32 +139,23 @@ export function writeDate(value: PlainDate): string {
  * The token of a `time`: RFC 3339 `full-time`, the fraction in the fewest digits that state it
  * and an offset of zero written `Z`.
  *
- * @throws RangeError if `value` is no time: a field out of its range, or an offset beyond ±18:00
+ * @throws RangeError if `value` is no time: a field out of its range, an offset beyond ±23:59
+ *   among them
  * @throws TypeError if a field is not a number
  */
 export function writeTime(value: PlainTime): string {
-  return timeText(writable(fromHostTime(value)));
+  return timeText(fromHostTime(value));
 }
 
 /**
  * The token of a `datetime`: RFC 3339 `date-time`, with an upper-case `T`.
  *
- * @throws RangeError if `value` is no datetime: a field out of its range, or an offset beyond
- *   ±18:00
+ * @throws RangeError if `value` is no datetime: a field out of its range, a year past 9999 or
+ *   an offset beyond ±23:59 among them
  * @throws TypeError if a field is not a number
  */
 export function writeDateTime(value: PlainDateTime): string {
-  return dateTimeText(writable(fromHostDateTime(value)));
-}
-
-/** What is written is what is read back, so an offset no token is read in is not written. */
-function writable<T extends OffsetTime>(time: T): T {
-  if (!withinOffset(time)) {
-    throw new RangeError(
-      `offset.totalMinutes is ${String(time.offsetMinutes)}, not an integer from -1080 to 1080`,
-    );
-  }
-  return time;
+  return dateTimeText(fromHostDateTime(value));
 }
 
 /**
@@ -221,22 +193,11 @@ export function epochSeconds(value: PlainDateTime): number {
 }
 
 /**
- * Whether a token ends in the `T` of a duration's time part with no component after it, which no
- * `duration` does (§5.4, RFC 3339 Appendix A `dur-time`). A text of the library's form that ends
- * in `T` is a day and that `T`, `P1DT`, which the library reads as the day alone; every other
- * text that ends in `T` the library refuses too.
- */
-export function endsInBareT(text: string): boolean {
-  return text.endsWith('T');
-}
-
-/**
  * The nanoseconds a `duration` token names (§5.4), or undefined where it names none: one not of
- * the form, a `T` with no component after it among them, or one whose magnitude is past 2^63 - 1
- * nanoseconds.
+ * the form, or one whose magnitude is past 2^63 - 1 nanoseconds.
  */
 export function readDurationNanoseconds(text: string): bigint | undefined {
-  return endsInBareT(text) ? undefined : tryParseDuration(text)?.nanoseconds;
+  return tryParseDuration(text)?.nanoseconds;
 }
 
 /**
@@ -250,34 +211,21 @@ export function writeDurationNanoseconds(nanoseconds: bigint): string {
 }
 
 /**
- * The months a `period` token names (§5.4), or undefined where it is not of the form. The library
- * judges the form before the range, so a token it refuses for the range alone is of the form: an
- * optional `-`, `P`, and digits before a `Y`, an `M`, or both in that order.
+ * The months a `period` token names (§5.4), or undefined where it names none: one not of the
+ * form, or one whose months are outside a signed 32-bit count.
  */
 export function readPeriodMonths(text: string): bigint | undefined {
   const period = tryParsePeriod(text);
-  if (period !== undefined) return BigInt(period.months);
-  // The library is asked why only once it has refused, and makes no error.
-  if (periodRefusal(text)?.reason !== 'MONTHS_RANGE') return undefined;
-  const negative = text.startsWith('-');
-  const start = negative ? 2 : 1;
-  const year = text.indexOf('Y');
-  const years = year < 0 ? 0n : BigInt(text.slice(start, year));
-  const rest = text.slice(year < 0 ? start : year + 1, -1);
-  const months = years * MONTHS_PER_YEAR + (rest === '' ? 0n : BigInt(rest));
-  return negative ? -months : months;
+  return period === undefined ? undefined : BigInt(period.months);
 }
 
 /**
  * The token of a period of `months`: `P` with the whole years and the months left over, whichever
  * are not zero, `P0M` for zero.
+ *
+ * @throws RangeError if the months are outside a signed 32-bit count, which no period has (§5.4)
  */
 export function writePeriodMonths(months: bigint): string {
-  if (months >= FEWEST_LIBRARY_MONTHS && months <= MOST_LIBRARY_MONTHS) {
-    return periodText({ months: Number(months) });
-  }
-  const magnitude = months < 0n ? -months : months;
-  const years = magnitude / MONTHS_PER_YEAR;
-  const rest = magnitude % MONTHS_PER_YEAR;
-  return `${months < 0n ? '-' : ''}P${years.toString()}Y${rest === 0n ? '' : `${rest.toString()}M`}`;
+  // A count past 2^53 is rounded to a number that is past the range still.
+  return periodText({ months: Number(months) });
 }

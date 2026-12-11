@@ -9,7 +9,6 @@ import {
   dateFault,
   durationFault,
   nanoOfSecond,
-  offsetSecondsUnwritten,
   periodFault,
   timeFault,
   yearUnwritten,
@@ -41,28 +40,29 @@ export function requireDateText(date: PlainDate, name: string): void {
  * Refuses a value that has no text as a time.
  *
  * @throws TypeError if a field is of the wrong type
- * @throws DateTimeTextError if its offset is not a whole number of minutes
- * @throws RangeError if a field is otherwise out of its range
+ * @throws RangeError if a field is out of its range
  */
 export function requireTimeText(time: OffsetTime, name: string): void {
-  refuse(timeFault(time, name), () =>
-    offsetSecondsUnwritten(time, name) ? 'OFFSET_SECONDS' : undefined,
-  );
+  const fault = timeFault(time, name);
+  if (fault !== undefined) {
+    throw new RangeError(fault);
+  }
 }
 
 /**
  * Refuses a value that has no text as a date-time: its date is judged first.
  *
  * @throws TypeError if a field is of the wrong type
- * @throws DateTimeTextError if its year is an integer outside 0 to 9999, or its offset is not a
- *   whole number of minutes
+ * @throws DateTimeTextError if its year is an integer outside 0 to 9999
  * @throws RangeError if a field is otherwise out of its range
  */
 export function requireDateTimeText(dateTime: OffsetDateTime, name: string): void {
   const inDate = dateFault(dateTime, name);
   const inTime = timeFault(dateTime, name);
   refuse(inDate, () => (yearUnwritten(dateTime) ? 'YEAR' : undefined));
-  refuse(inTime, () => (offsetSecondsUnwritten(dateTime, name) ? 'OFFSET_SECONDS' : undefined));
+  if (inTime !== undefined) {
+    throw new RangeError(inTime);
+  }
 }
 
 /**

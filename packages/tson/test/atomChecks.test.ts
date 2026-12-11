@@ -1404,6 +1404,50 @@ describe('bytes_type', () => {
       checkAtomNarrows(source, { kind: 'bytes_type', encoding: 'HEX' }).length,
     ).toBeGreaterThan(0);
   });
+
+  it('an exact `length` is settable once: stated over a range, restated, and never re-set (§5.7)', () => {
+    const range: BytesType = { kind: 'bytes_type', encoding: 'BASE64', minLength: 2n };
+    expect(checkAtomNarrows(range, { ...range, length: 3n })).toEqual([]);
+    const exact: BytesType = { kind: 'bytes_type', encoding: 'BASE64', length: 32n };
+    expect(checkAtomNarrows(exact, { ...exact })).toEqual([]);
+    expect(checkAtomNarrows(exact, { ...exact, length: 16n })).toEqual([
+      "length 16 replaces the source's own 32; an exact length is not re-settable",
+    ]);
+    expect(checkAtomNarrows(exact, { kind: 'bytes_type', encoding: 'BASE64' })).toEqual([
+      "length (unset) replaces the source's own 32; an exact length is not re-settable",
+    ]);
+  });
+
+  it('a range bound written over an inherited `length` is left to coherence (§5.7, §7.4)', () => {
+    // §5.7 names no kind for an exact length. The reference reads a bytes type's as settable
+    // once, so a ceiling above it narrows nothing and is admitted; one below it admits no value.
+    const pair: BytesType = { kind: 'bytes_type', encoding: 'BASE64', length: 2n };
+    const loose: BytesType = { ...pair, maxLength: 5n };
+    expect(checkAtomNarrows(pair, loose)).toEqual([]);
+    expect(checkAtomCoherence(loose)).toEqual([]);
+    const empty: BytesType = { ...pair, maxLength: 1n };
+    expect(checkAtomNarrows(pair, empty)).toEqual([]);
+    expect(checkAtomCoherence(empty)).toEqual(['length 2 is above max_length 1']);
+  });
+
+  it('lengths that admit no number of octets are incoherent (§7.4)', () => {
+    const of = (facets: Partial<BytesType>): BytesType => ({
+      kind: 'bytes_type',
+      encoding: 'HEX',
+      ...facets,
+    });
+    expect(checkAtomCoherence(of({ length: 2n }))).toEqual([]);
+    expect(checkAtomCoherence(of({ length: 0n }))).toEqual([]);
+    expect(checkAtomCoherence(of({ length: 4n, minLength: 4n, maxLength: 4n }))).toEqual([]);
+    expect(checkAtomCoherence(of({ length: 8n, maxLength: 4n }))).toEqual([
+      'length 8 is above max_length 4',
+    ]);
+    expect(checkAtomCoherence(of({ length: 2n, minLength: 4n }))).toEqual([
+      'length 2 is below min_length 4',
+    ]);
+    expect(checkAtomCoherence(of({ length: -1n })).length).toBeGreaterThan(0);
+    expect(checkAtomCoherence(of({ minLength: 5n, maxLength: 4n })).length).toBeGreaterThan(0);
+  });
 });
 
 // ── complex_type ─────────────────────────────────────────────────────────────────────────────

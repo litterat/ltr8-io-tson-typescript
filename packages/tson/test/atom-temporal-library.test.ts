@@ -25,7 +25,8 @@ import type { PlainDateTime, PlainTime } from '../src/value/types.js';
 
 // The temporal atoms read and write through the datetime library (`src/datetime`). These are the
 // answers that are this processor's and not the library's, each a step of `atom/temporal/host.ts`,
-// and what an atom does with a refusal of the library's.
+// what the atoms take from the library as it gives it, and what an atom does with a refusal of
+// the library's.
 
 const token = (text: string): AtomToken => ({ text, form: 'single-line' });
 
@@ -46,44 +47,58 @@ function thrownBy(run: () => unknown): unknown {
   throw new Error('nothing was thrown');
 }
 
-describe('§5.4 an offset is within ±18:00, which the library reads past', () => {
+describe('§5.4 an offset is read as written, to ±23:59', () => {
   const time = createTimeParser('time', { kind: 'time_type' });
   const datetime = createDateTimeParser('datetime', { kind: 'datetime_type' });
 
-  it.each(['10:15:30+18:01', '10:15:30-18:01', '10:15:30+19:00', '10:15:30-23:59'])(
-    'the time %s is not of the atom',
-    (text) => {
-      expect(() => time.read(token(text))).toThrow(TsonAtomParseError);
-      expect(readTime(text)).toBeUndefined();
-    },
-  );
-
-  it.each(['2026-01-01T10:15:30+18:01', '2026-01-01T10:15:30-20:00'])(
-    'the datetime %s is not of the atom',
-    (text) => {
-      expect(() => datetime.read(token(text))).toThrow(TsonAtomParseError);
-      expect(readDateTime(text)).toBeUndefined();
-    },
-  );
-
-  it('is a parse error and not a bound refused, whatever the bounds', () => {
-    const bounded = createTimeParser('time', {
-      kind: 'time_type',
-      max: { time: { hour: 1, minute: 0, second: 0, nanosecond: 0 }, offsetSeconds: 0 },
-    });
-    expect(() => bounded.read(token('23:00:00+19:00'))).toThrow(TsonAtomParseError);
-    expect(() => bounded.read(token('23:00:00+18:00'))).toThrow(TsonAtomValidationError);
+  it.each([
+    ['10:15:30+18:01', 1081],
+    ['10:15:30-18:01', -1081],
+    ['10:15:30+19:00', 1140],
+    ['10:15:30-23:59', -1439],
+    ['10:15:30+23:59', 1439],
+  ])('the time %s is read at an offset of %d minutes, and written as it was', (text, minutes) => {
+    expect(time.read(token(text)).offset).toEqual({ totalMinutes: minutes });
+    expect(readTime(text)?.offset).toEqual({ totalMinutes: minutes });
+    expect(time.write(time.read(token(text)))).toBe(text);
   });
 
-  it('is not written either', () => {
-    const wide: PlainTime = { ...utc(10), offset: { totalMinutes: 1200 } };
-    expect(() => time.write(wide)).toThrow(
-      new RangeError('offset.totalMinutes is 1200, not an integer from -1080 to 1080'),
-    );
+  it.each([
+    ['2026-01-01T10:15:30+18:01', 1081],
+    ['2026-01-01T10:15:30-20:00', -1200],
+  ])('the datetime %s is read at an offset of %d minutes', (text, minutes) => {
+    expect(datetime.read(token(text)).time.offset).toEqual({ totalMinutes: minutes });
+    expect(readDateTime(text)?.time.offset).toEqual({ totalMinutes: minutes });
+    expect(datetime.write(datetime.read(token(text)))).toBe(text);
+  });
+
+  it('is the instant it names, which a bound judges', () => {
+    const bounded = createTimeParser('time', {
+      kind: 'time_type',
+      max: { time: { hour: 2, minute: 0, second: 0, nanosecond: 0 }, offsetSeconds: 0 },
+    });
+    // 21:30+20:00 is 01:30Z, and 23:00+20:00 is 03:00Z.
+    expect(bounded.read(token('21:30:00+20:00')).offset).toEqual({ totalMinutes: 1200 });
+    expect(() => bounded.read(token('23:00:00+20:00'))).toThrow(TsonAtomValidationError);
+    expect(
+      compareDateTimeValues(
+        datetime.read(token('2025-12-31T00:01:00-23:59')),
+        datetime.read(token('2026-01-01T00:00:00Z')),
+      ),
+    ).toBe(0);
+  });
+
+  it('an offset of a day or more is no offset, read or written', () => {
+    for (const text of ['10:15:30+24:00', '10:15:30-24:00', '10:15:30+23:60']) {
+      expect(() => time.read(token(text))).toThrow(TsonAtomParseError);
+      expect(readTime(text)).toBeUndefined();
+    }
+    const wide: PlainTime = { ...utc(10), offset: { totalMinutes: 1440 } };
+    expect(() => time.write(wide)).toThrow(RangeError);
     expect(() => datetime.write({ date: { year: 2026, month: 1, day: 1 }, time: wide })).toThrow(
-      new RangeError('offset.totalMinutes is 1200, not an integer from -1080 to 1080'),
+      RangeError,
     );
-    expect(time.write({ ...utc(10), offset: { totalMinutes: -1080 } })).toBe('10:00:00-18:00');
+    expect(time.write({ ...utc(10), offset: { totalMinutes: -1439 } })).toBe('10:00:00-23:59');
   });
 });
 
@@ -173,7 +188,7 @@ describe('§5.4 a host value that is none of its atom is not written', () => {
   });
 });
 
-describe('§5.4 a T with no component after it, which the library reads after a day', () => {
+describe('§5.4 a T with no component after it', () => {
   const duration = createDurationParser('duration', { kind: 'duration_type' });
 
   it.each(['P1DT', 'P0DT', '-P1DT', 'P106751DT'])('the duration %s is not of the atom', (text) => {
@@ -234,32 +249,43 @@ describe('§5.4 a duration the library refuses', () => {
   });
 });
 
-describe('§5.4 a period is any whole number of months, past the 32 bits the library holds', () => {
+describe('§5.4 a period is a signed 32-bit number of months', () => {
   const period = createPeriodParser('period');
 
   it.each([
     ['P2147483647M', 2_147_483_647n],
-    ['P2147483648M', 2_147_483_648n],
     ['-P2147483648M', -2_147_483_648n],
-    ['-P2147483649M', -2_147_483_649n],
-    ['P178956970Y8M', 2_147_483_648n],
-    ['P178956971Y', 2_147_483_652n],
-    ['-P178956971Y', -2_147_483_652n],
-    ['P99999999999999999999Y', 1_199_999_999_999_999_999_988n],
-    ['P1Y99999999999999999999M', 100_000_000_000_000_000_011n],
-    ['P00000000000000000000004294967296M', 4_294_967_296n],
+    ['P178956970Y7M', 2_147_483_647n],
+    ['-P178956970Y8M', -2_147_483_648n],
+    ['P00000000000000000000002147483647M', 2_147_483_647n],
+    ['P0M', 0n],
   ])('%s is read as %d months', (text, months) => {
     expect(period.read(token(text))).toEqual({ months });
     expect(readPeriodMonths(text)).toBe(months);
   });
 
   it.each([
+    'P2147483648M',
+    '-P2147483649M',
+    'P178956970Y8M',
+    'P178956971Y',
+    '-P178956971Y',
+    'P99999999999999999999Y',
+    'P1Y99999999999999999999M',
+    'P00000000000000000000004294967296M',
+  ])('%s is of the form and outside the range: a validation error', (text) => {
+    const refused = thrownBy(() => period.read(token(text)));
+    expect(refused).toBeInstanceOf(TsonAtomValidationError);
+    expect((refused as TsonAtomValidationError).expected).toBe(
+      '>= -P2147483648M and <= P2147483647M',
+    );
+    expect(readPeriodMonths(text)).toBeUndefined();
+  });
+
+  it.each([
     [2_147_483_647n, 'P178956970Y7M'],
-    [2_147_483_648n, 'P178956970Y8M'],
     [-2_147_483_648n, '-P178956970Y8M'],
-    [-2_147_483_649n, '-P178956970Y9M'],
-    [2_147_483_652n, 'P178956971Y'],
-    [1_199_999_999_999_999_999_988n, 'P99999999999999999999Y'],
+    [18n, 'P1Y6M'],
     [0n, 'P0M'],
   ])('%d months are written as %s, which reads back', (months, text) => {
     expect(period.write({ months })).toBe(text);
@@ -267,22 +293,29 @@ describe('§5.4 a period is any whole number of months, past the 32 bits the lib
     expect(period.read(token(text))).toEqual({ months });
   });
 
-  it('is judged by bounds and a step past 32 bits', () => {
+  it.each([2_147_483_648n, -2_147_483_649n, 2n ** 53n + 1n, -(2n ** 80n)])(
+    '%d months are no period and are not written',
+    (months) => {
+      expect(() => period.write({ months })).toThrow(RangeError);
+      expect(() => writePeriodMonths(months)).toThrow(RangeError);
+    },
+  );
+
+  it('is judged by the range before a bound, and by bounds and a step within it', () => {
     const bounded = createPeriodParser('period', {
       kind: 'period_type',
-      max: 3_000_000_000n,
+      max: 2_000_000_000n,
       multipleOf: 3n,
     });
-    expect(bounded.read(token('P2999999997M'))).toEqual({ months: 2_999_999_997n });
-    expect(
-      (thrownBy(() => bounded.read(token('P250000001Y'))) as TsonAtomValidationError).expected,
-    ).toBe('<= P250000000Y');
-    expect(
-      (thrownBy(() => bounded.read(token('P2999999998M'))) as TsonAtomValidationError).expected,
-    ).toBe('a multiple of P3M');
+    expect(bounded.read(token('P1999999998M'))).toEqual({ months: 1_999_999_998n });
+    const expected = (text: string): string =>
+      (thrownBy(() => bounded.read(token(text))) as TsonAtomValidationError).expected;
+    expect(expected('P166666667Y')).toBe('<= P166666666Y8M');
+    expect(expected('P1999999999M')).toBe('a multiple of P3M');
+    expect(expected('P2147483648M')).toBe('>= -P2147483648M and <= P2147483647M');
   });
 
-  it('is still refused where it is not of the form, whatever its digits', () => {
+  it('is a parse error where it is not of the form, whatever its digits', () => {
     for (const text of ['P99999999999999999999', 'P99999999999999999999D', 'P1M99999999999Y']) {
       expect(() => period.read(token(text))).toThrow(TsonAtomParseError);
       expect(readPeriodMonths(text)).toBeUndefined();

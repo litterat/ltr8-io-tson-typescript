@@ -99,7 +99,7 @@ export interface PlainDate {
  * `value`, confirming that only the *numeric* offset is information content, never the source spelling.
  */
 export interface UtcOffset {
-  /** Range −1080..1080 (a full RFC 3339 `time-numoffset` is bounded to ±18:00). */
+  /** Range −1439..1439: RFC 3339's `time-numoffset` runs to `±23:59`. */
   readonly totalMinutes: number;
 }
 
@@ -179,16 +179,13 @@ export interface TsonDuration {
  * measured in seconds would be), so `P1Y` and `P12M` are one value and there is no fixed-length
  * question here the way there is for `!duration`.
  *
- * `months` is a `bigint` rather than a bounded integer: unlike `!duration`, §5.4 states no
- * magnitude ceiling for a period, so this value space is left as unbounded as the grammar itself
- * (`1*DIGIT` admits arbitrarily many digits on the `Y`/`M` components).
- *
- * Verified against
- * `.references/ltr8-io-tson-test-suite/tests/class1/vocabulary/valid/period-years-and-months-expected.tn`
- * (`P1Y6M`, 18 months) and `.../period-negative-expected.tn` (`-P3M`, −3 months).
+ * The range is a signed 32-bit number of months, -2^31 to 2^31 - 1, about 178 million years
+ * either way: a processor represents every period in it and rejects one outside it, whatever
+ * its own representation could hold, as it does a duration past its magnitude. `months` is a
+ * `bigint`, as a duration's nanoseconds are.
  */
 export interface TsonPeriod {
-  /** Signed months. */
+  /** Signed months, from -2147483648 to 2147483647. */
   readonly months: bigint;
 }
 
