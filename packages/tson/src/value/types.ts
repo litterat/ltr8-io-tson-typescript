@@ -232,27 +232,16 @@ export interface Ipv6Address {
  * A CIDR network — the host value for `!cidr4`/`!cidr6` (§5.5, RFC 4632 and its IPv6 analogue).
  *
  * **A network value, not retained text**: `address` and `prefixLength` are the decoded pair
- * ([TSON-SCHEMA] §5.5's "network value"), host bits already zeroed, which is what lets
- * `cidr4.ts`/`cidr6.ts` judge `within`/`excluding`/`max_prefix` against the value itself rather
- * than re-parsing a string every time a facet needs an answer.
+ * ([TSON-SCHEMA] §5.5's "network value"), host bits zero, which is what lets `cidr4.ts`/`cidr6.ts`
+ * judge `within`/`excluding`/`max_prefix` against the value itself rather than re-parsing a string
+ * every time a facet needs an answer.
  *
- * `addressText` carries the address portion exactly as authored, ahead of `write`'s own
- * `${addressText}/${prefixLength}`. This is not redundant with `address`: IPv4's `dec-octet`
- * grammar admits exactly one spelling per octet, so `address` alone would round-trip it, but RFC
- * 4291 §2.2 admits several spellings of one IPv6 address (`::` compression, a hex group's leading
- * zeros), and only the text an author chose distinguishes "2001:db8::/32" from
- * "2001:0db8:0000:0000:0000:0000:0000:0000/32" on the way back out — both decode to the same
- * 16-byte network. `formatIpv4`/`formatIpv6` deliberately don't own `write` here for that reason.
- *
- * Verified against
- * `.references/ltr8-io-tson-test-suite/tests/class1/vocabulary/valid/cidr4-plain-expected.tn`
- * (`value: { text: "192.0.2.0/24" }`) and `.../cidr6-compressed-expected.tn` (`value: { text:
- * "2001:db8::/32" }`, compression intact).
+ * The pair is the whole value: two spellings of one network are one value, and `write` gives the
+ * address's one text, a dotted quad for `cidr4` and RFC 5952's form for `cidr6`, so
+ * `2001:0db8:0000:0000:0000:0000:0000:0000/32` is written `2001:db8::/32`.
  */
 export interface Cidr {
   readonly kind: 'cidr4' | 'cidr6';
-  /** The address portion exactly as authored, before the `/`. */
-  readonly addressText: string;
   /** The decoded network address, host bits zeroed: 4 bytes for `cidr4`, 16 for `cidr6`. */
   readonly address: Uint8Array;
   /** The prefix length after `/`, already checked against the family's own 0–32/0–128 range. */

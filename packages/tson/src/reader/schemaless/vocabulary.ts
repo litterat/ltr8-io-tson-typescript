@@ -186,20 +186,13 @@ function buildVocabulary(): ReadonlyMap<string, AtomType<unknown>> {
     createEmailParser('email', { kind: 'email_type', spec: RFC.email, normalization: 'NONE' }),
   );
   types.set('mac', createMacParser('mac', { kind: 'mac_type', spec: RFC.mac }));
-  types.set(
-    'ipv4',
-    createIpv4Parser('ipv4', { kind: 'ipv4_type', spec: RFC.ipv4, within: [], excluding: [] }),
-  );
-  types.set(
-    'ipv6',
-    createIpv6Parser('ipv6', { kind: 'ipv6_type', spec: RFC.ipv6, within: [], excluding: [] }),
-  );
+  types.set('ipv4', createIpv4Parser('ipv4', { kind: 'ipv4_type', spec: RFC.ipv4, excluding: [] }));
+  types.set('ipv6', createIpv6Parser('ipv6', { kind: 'ipv6_type', spec: RFC.ipv6, excluding: [] }));
   types.set(
     'cidr4',
     createCidr4Parser('cidr4', {
       kind: 'cidr4_type',
       spec: RFC.cidr4,
-      within: [],
       excluding: [],
     }),
   );
@@ -208,7 +201,6 @@ function buildVocabulary(): ReadonlyMap<string, AtomType<unknown>> {
     createCidr6Parser('cidr6', {
       kind: 'cidr6_type',
       spec: RFC.cidr6,
-      within: [],
       excluding: [],
     }),
   );

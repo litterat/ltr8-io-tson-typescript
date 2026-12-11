@@ -11,7 +11,7 @@ function cidr6(addressText: string, prefixLength: number): Cidr {
   const address = parseIpv6Bytes(addressText);
   if (address === undefined)
     throw new Error(`test fixture error: '${addressText}' is not an IPv6 address`);
-  return { kind: 'cidr6', addressText, address, prefixLength };
+  return { kind: 'cidr6', address, prefixLength };
 }
 
 // §5.5's `!cidr6` atom (RFC 4291 §2.3) -- `!cidr4`'s exact IPv6 counterpart. What is exercised
@@ -25,7 +25,6 @@ function token(text: string): AtomToken {
 const UNCONSTRAINED: Cidr6Type = {
   kind: 'cidr6_type',
   spec: 'rfc4291',
-  within: [],
   excluding: [],
 };
 
@@ -37,7 +36,7 @@ function withPrefixBounds(minPrefix?: bigint, maxPrefix?: bigint): Cidr6Type {
   };
 }
 
-describe('§5.5 !cidr6 -- accepted networks, addressText preserved exactly (compression not expanded)', () => {
+describe('§5.5 !cidr6 -- accepted networks, written in RFC 5952 form', () => {
   const parser = createCidr6Parser('cidr6', UNCONSTRAINED);
 
   it.each([
@@ -47,16 +46,19 @@ describe('§5.5 !cidr6 -- accepted networks, addressText preserved exactly (comp
     '2001:db8:abcd:1234:5678:9abc:def0:1/128', // a single host
     '::/0', // the whole space
     '::ffff:192.0.2.0/120', // RFC 4291 §2.2's embedded IPv4 tail
-  ])('accepts %s as address/prefix, addressText preserved exactly', (text) => {
+  ])('accepts %s as address/prefix', (text) => {
     const slash = text.lastIndexOf('/');
     expect(parser.read(token(text))).toEqual(
       cidr6(text.slice(0, slash), Number(text.slice(slash + 1))),
     );
   });
 
-  it('"::" is not expanded on a round trip -- write reproduces addressText, not a re-derived spelling', () => {
+  it('writes the address in RFC 5952 form, however it was spelt', () => {
     expect(parser.read(token('2001:db8::/32'))).toEqual(cidr6('2001:db8::', 32));
     expect(parser.write(cidr6('2001:db8::', 32))).toBe('2001:db8::/32');
+    const uncompressed = parser.read(token('2001:0DB8:0000:0000:0000:0000:0000:0000/32'));
+    expect(parser.write(uncompressed)).toBe('2001:db8::/32');
+    expect(parser.write(parser.read(token('::ffff:192.0.2.0/120')))).toBe('::ffff:192.0.2.0/120');
   });
 });
 
@@ -151,7 +153,6 @@ describe('§5.5 !cidr6 -- within/excluding are enforced against the network, by 
     const parser = createCidr6Parser('cidr6', {
       kind: 'cidr6_type',
       spec: 'rfc4291',
-      within: [],
       excluding: ['2001:db8:1::/48'],
     });
     expect(() => parser.read(token('2001:db8::/32'))).toThrow(TsonAtomValidationError);

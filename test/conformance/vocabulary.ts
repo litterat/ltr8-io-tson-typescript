@@ -18,8 +18,8 @@
  *   answer, README: "compared by value, not written form"), where `write` deliberately preserves
  *   the unreduced form it was given (`rational.ts`'s own doc).
  * - `bytes` and `ipv6`: the suite wants a raw hex dump of the decoded octets, not a re-encoding in
- *   the atom's own alphabet (`write` on a `bytes` atom re-emits base64) or the colon-grouped text
- *   form (`formatIpv6`) -- README: "a plain hex string... not an RFC 4291 §2.2 text form",
+ *   the atom's own alphabet (`write` on a `bytes` atom re-emits base64) or RFC 5952's text form
+ *   `write` gives an `ipv6` -- README: "a plain hex string... not an RFC 4291 §2.2 text form",
  *   specifically to sidestep a host `InetAddress`-shaped ambiguity no implementation here has
  *   anyway. An alphabet is a spelling of an octet sequence (§5.3), so the octets are the answer.
  * - `complex`: the suite wants the two exact-decimal components split out (`{ real, imaginary }`),
@@ -146,25 +146,21 @@ function buildReaders(): Readonly<Record<string, VocabularyReader>> {
   const ipv4 = createIpv4Parser('ipv4', {
     kind: 'ipv4_type',
     spec: 'https://www.rfc-editor.org/rfc/rfc3986',
-    within: [],
     excluding: [],
   });
   const ipv6 = createIpv6Parser('ipv6', {
     kind: 'ipv6_type',
     spec: 'https://www.rfc-editor.org/rfc/rfc4291',
-    within: [],
     excluding: [],
   });
   const cidr4 = createCidr4Parser('cidr4', {
     kind: 'cidr4_type',
     spec: 'https://www.rfc-editor.org/rfc/rfc4632',
-    within: [],
     excluding: [],
   });
   const cidr6 = createCidr6Parser('cidr6', {
     kind: 'cidr6_type',
     spec: 'https://www.rfc-editor.org/rfc/rfc4291',
-    within: [],
     excluding: [],
   });
   const uriFamily = (

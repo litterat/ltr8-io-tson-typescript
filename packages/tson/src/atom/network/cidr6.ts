@@ -8,22 +8,23 @@
  * so a zone identifier (`fe80::1%eth0`) is excluded here for the reason it is excluded there, and
  * the IPv4-mapped tail form (`::ffff:192.0.2.0/120`) is admitted on the same terms.
  *
- * `write` reproduces the address exactly as authored (`Cidr.addressText`), not `ipv6.ts`'s own
- * canonical uncompressed spelling: RFC 4291 §2.2 admits several spellings of one network address,
- * and unlike a bare `!ipv6` value a `!cidr6` value is compared against a corpus fixture by its
- * literal text, so re-deriving the spelling from the decoded bytes would be lossy here in a way
- * it isn't for `!ipv6`.
+ * `write` gives the address in RFC 5952's form, as `!ipv6` and `!host` write one: RFC 4291 §2.2
+ * admits several spellings of one network address, and a value has one written form, so
+ * `2001:0db8:0000:0000:0000:0000:0000:0000/32` is written `2001:db8::/32`.
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
 import type { Cidr6Type } from '../../schema/meta/atoms-network.js';
 import type { Cidr } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { parseIpv6Bytes } from './ipv6.js';
+import {
+  ipv6AddressFromBytes,
+  ipv6AddressToBytes,
+  networkPrefix,
+  networkPrefixLength,
+} from '../../internet/index.js';
 import {
   checkNetworkAdmitted,
-  networkBlock,
-  overlaps,
   parseNetworkList,
   readNetworkText,
   validateNetwork,
@@ -43,34 +44,29 @@ function malformed(typeRef: string, text: string): TsonAtomParseError {
  * type for error reporting, e.g. `'cidr6'` for §5.5's unconstrained `cidr6 => !cidr6_type {}`.
  */
 export function createCidr6Parser(typeRef: string, constraints: Cidr6Type): AtomType<Cidr> {
-  const within = parseNetworkList(constraints.within, parseIpv6Bytes);
-  const excluding = parseNetworkList(constraints.excluding, parseIpv6Bytes);
+  const within = parseNetworkList(constraints.within, 128);
+  const excluding = parseNetworkList(constraints.excluding, 128);
 
   function read(token: AtomToken): Cidr {
     const text = token.text;
-    const { addressText, address, prefixLength } = readNetworkText(typeRef, text, 128, malformed);
+    const network = readNetworkText(typeRef, text, 128, malformed);
     validateNetwork(
       typeRef,
       text,
-      address,
-      prefixLength,
+      network,
       constraints.minPrefix === undefined ? undefined : Number(constraints.minPrefix),
       constraints.maxPrefix === undefined ? undefined : Number(constraints.maxPrefix),
     );
-    checkNetworkAdmitted(
-      typeRef,
-      text,
-      networkBlock(address, prefixLength),
-      within,
-      excluding,
-      128,
-      overlaps,
-    );
-    return { kind: 'cidr6', addressText, address, prefixLength };
+    checkNetworkAdmitted(typeRef, text, network, within, excluding);
+    return {
+      kind: 'cidr6',
+      address: ipv6AddressToBytes(networkPrefix(network)),
+      prefixLength: networkPrefixLength(network),
+    };
   }
 
   function write(value: Cidr): string {
-    return `${value.addressText}/${String(value.prefixLength)}`;
+    return `${ipv6AddressFromBytes(value.address)}/${String(value.prefixLength)}`;
   }
 
   return { read, write };
