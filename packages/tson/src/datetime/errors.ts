@@ -147,6 +147,114 @@ export type DateTimeTextReason = 'YEAR' | 'OFFSET_SECONDS';
  */
 export type SpanTextReason = 'MAGNITUDE' | 'MONTHS_RANGE';
 
+/**
+ * Why and where a text is no date, time or date-time, as data: what `dateRefusal`, `timeRefusal`
+ * and `dateTimeRefusal` answer and a {@link DateTimeSyntaxError} states.
+ */
+export interface DateTimeSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: DateTimeSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names: into the UTF-16 units of a string and into the
+   * octets of a `Uint8Array`. Every reason names one.
+   */
+  readonly index: number;
+  /** What is wrong, as a predicate on the text that does not quote it; for reading. */
+  readonly detail: string;
+}
+
+/**
+ * Why and where a text is no duration or period, as data: what `durationRefusal` and
+ * `periodRefusal` answer and a {@link SpanSyntaxError} states.
+ */
+export interface SpanSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: SpanSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names: into the UTF-16 units of a string and into the
+   * octets of a `Uint8Array`. Every reason names one.
+   */
+  readonly index: number;
+  /** What is wrong, as a predicate on the text that does not quote it; for reading. */
+  readonly detail: string;
+}
+
+/**
+ * The option of a date parser that refused the date a text names, as data: what a
+ * {@link DateConstraintError} states.
+ */
+export interface DateConstraintRefusal {
+  /** The option that refused the date. */
+  readonly constraint: DateConstraint;
+  /** The date refused, frozen. */
+  readonly date: PlainDate;
+}
+
+/**
+ * The option of a time parser that refused the time a text names, as data: what a
+ * {@link TimeConstraintError} states.
+ */
+export interface TimeConstraintRefusal {
+  /** The option that refused the time. */
+  readonly constraint: TimeConstraint;
+  /** The time refused, frozen, in the offset it was written in. */
+  readonly time: OffsetTime;
+}
+
+/**
+ * The option of a date-time parser that refused the date-time a text names, as data: what a
+ * {@link DateTimeConstraintError} states.
+ */
+export interface DateTimeConstraintRefusal {
+  /** The option that refused the date-time. */
+  readonly constraint: DateTimeConstraint;
+  /** The date-time refused, frozen, in the offset it was written in. */
+  readonly dateTime: OffsetDateTime;
+}
+
+/**
+ * The option of a duration parser that refused the duration a text names, as data: what a
+ * {@link DurationConstraintError} states.
+ */
+export interface DurationConstraintRefusal {
+  /** The option that refused the duration. */
+  readonly constraint: DurationConstraint;
+  /** The duration refused, frozen. */
+  readonly duration: Duration;
+}
+
+/**
+ * The option of a period parser that refused the period a text names, as data: what a
+ * {@link PeriodConstraintError} states.
+ */
+export interface PeriodConstraintRefusal {
+  /** The option that refused the period. */
+  readonly constraint: PeriodConstraint;
+  /** The period refused, frozen. */
+  readonly period: Period;
+}
+
+/**
+ * Why a date parser refused a text, as data: `'reason' in refusal` where the text is no date,
+ * `'constraint' in refusal` where it is one and an option refused it.
+ */
+export type DateRefusal = DateTimeSyntaxRefusal | DateConstraintRefusal;
+
+/** Why a time parser refused a text, as data, told apart as a {@link DateRefusal} is. */
+export type TimeRefusal = DateTimeSyntaxRefusal | TimeConstraintRefusal;
+
+/** Why a date-time parser refused a text, as data, told apart as a {@link DateRefusal} is. */
+export type DateTimeRefusal = DateTimeSyntaxRefusal | DateTimeConstraintRefusal;
+
+/**
+ * Why a duration parser refused a text, as data: `'reason' in refusal` where the text is no
+ * duration, `'constraint' in refusal` where it is one and an option refused it.
+ */
+export type DurationRefusal = SpanSyntaxRefusal | DurationConstraintRefusal;
+
+/** Why a period parser refused a text, as data, told apart as a {@link DurationRefusal} is. */
+export type PeriodRefusal = SpanSyntaxRefusal | PeriodConstraintRefusal;
+
 /** The UTF-16 units of the text a message quotes at most. */
 const QUOTED = 40;
 
@@ -360,6 +468,19 @@ export class PeriodConstraintError extends RangeError {
     this.constraint = constraint;
     this.period = period;
   }
+}
+
+/** The error that states `refusal` of `text`, the text a scan read. */
+export function dateTimeSyntaxError(
+  refusal: DateTimeSyntaxRefusal,
+  text: string,
+): DateTimeSyntaxError {
+  return new DateTimeSyntaxError(refusal.reason, refusal.index, refusal.detail, text);
+}
+
+/** The error that states `refusal` of `text`, the text a scan read. */
+export function spanSyntaxError(refusal: SpanSyntaxRefusal, text: string): SpanSyntaxError {
+  return new SpanSyntaxError(refusal.reason, refusal.index, refusal.detail, text);
 }
 
 /**

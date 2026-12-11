@@ -1,4 +1,10 @@
-import { DurationConstraintError, type DurationConstraint } from './errors.js';
+import {
+  DurationConstraintError,
+  spanSyntaxError,
+  type DurationConstraint,
+  type DurationRefusal,
+  type SpanSyntaxRefusal,
+} from './errors.js';
 import {
   boundConflicts,
   boundsOutOfRange,
@@ -66,6 +72,15 @@ export interface DurationParser {
   /** Whether `parse` would return a duration. */
   readonly isValid: (text: string | Uint8Array) => boolean;
   /**
+   * Why `parse` would refuse `text`, as data and without an error made, or undefined where it
+   * would return a duration: where the text is no duration, the reason, index and detail a
+   * `SpanSyntaxError` states, and where it is one and an option refuses it, the constraint and
+   * the duration a `DurationConstraintError` states. The answer is frozen.
+   *
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+   */
+  readonly refusal: (text: string | Uint8Array) => DurationRefusal | undefined;
+  /**
    * The first option `duration` breaks, or undefined where every one admits it.
    *
    * @throws TypeError if `duration` is not a duration by its types
@@ -107,7 +122,12 @@ const DURATION: Kind<Duration> = {
  * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
 export function parseDuration(text: string | Uint8Array): Duration {
-  return scanDuration(requireText(text), true);
+  const read = requireText(text);
+  const duration = scanDuration(read, true);
+  if ('reason' in duration) {
+    throw spanSyntaxError(duration, read);
+  }
+  return duration;
 }
 
 /**
@@ -121,6 +141,19 @@ export function tryParseDuration(text: string | Uint8Array): Duration | undefine
 /** Whether `parseDuration` would return a duration. It throws nothing. */
 export function isValidDuration(text: string | Uint8Array): boolean {
   return tryParseDuration(text) !== undefined;
+}
+
+/**
+ * Why and where `parseDuration` would refuse `text`, as data and without an error made, or
+ * undefined where it would return a duration. The answer is frozen, and is what the
+ * `SpanSyntaxError` of `parseDuration` states: the same reason, index and detail, the index
+ * counting the UTF-16 units of a string and the octets of a `Uint8Array`.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ */
+export function durationRefusal(text: string | Uint8Array): SpanSyntaxRefusal | undefined {
+  const duration = scanDuration(requireText(text), true);
+  return 'reason' in duration ? duration : undefined;
 }
 
 /**
@@ -241,6 +274,14 @@ export function durationParser(options: DurationOptions = {}): DurationParser {
     },
     tryParse,
     isValid: (text: string | Uint8Array): boolean => tryParse(text) !== undefined,
+    refusal: (text: string | Uint8Array): DurationRefusal | undefined => {
+      const duration = scanDuration(requireText(text), true);
+      if ('reason' in duration) {
+        return duration;
+      }
+      const broken = judge(duration);
+      return broken === undefined ? undefined : Object.freeze({ constraint: broken, duration });
+    },
     violation: (duration: Duration): DurationConstraint | undefined => {
       required(duration, 'duration', durationFault);
       return judge(duration);

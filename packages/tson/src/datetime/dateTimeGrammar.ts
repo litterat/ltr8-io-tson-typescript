@@ -1,15 +1,17 @@
 /**
- * The one scanner behind every reading of a date, a time and a date-time. Where `refuse` is
- * false a fault answers undefined, or `REFUSED` within, and nothing is thrown, so that the forms
- * that do not throw build no error and catch none. The form is walked first and the fields
- * judged after it, in the order `DateTimeSyntaxReason` states; a value is built from fields
- * already judged.
+ * The one scanner behind every reading of a date, a time and a date-time. A fault is answered
+ * and never thrown: where `explain`, as the frozen data of why and where, of which a read that
+ * raises makes its error and which a refusal function returns; and otherwise as undefined, so
+ * that the forms that only say whether a text is read build nothing. The form is walked first
+ * and the fields judged after it, in the order `DateTimeSyntaxReason` states; a value is built
+ * from fields already judged.
  */
 
-import { DateTimeSyntaxError, shown, type DateTimeSyntaxReason } from './errors.js';
+import { shown, type DateTimeSyntaxReason, type DateTimeSyntaxRefusal } from './errors.js';
 import { lengthOfMonth, type OffsetDateTime, type OffsetTime, type PlainDate } from './values.js';
 
-const REFUSED = -1;
+/** What a scan answers of a text it refuses: the refusal where it explains, and else nothing. */
+type Refused = DateTimeSyntaxRefusal | undefined;
 
 /** `d` is a digit and any other character itself. */
 const DATE = 'dddd-dd-dd';
@@ -35,114 +37,109 @@ const LOWER_T = 0x74;
 const UPPER_Z = 0x5a;
 const LOWER_Z = 0x7a;
 
-export function scanDate(text: string, refuse: true): PlainDate;
-export function scanDate(text: string, refuse: boolean): PlainDate | undefined;
-export function scanDate(text: string, refuse: boolean): PlainDate | undefined {
-  const end = form(text, 0, DATE, refuse);
-  if (end === REFUSED) {
-    return undefined;
+export function scanDate(text: string, explain: true): PlainDate | DateTimeSyntaxRefusal;
+export function scanDate(text: string, explain: false): PlainDate | undefined;
+export function scanDate(text: string, explain: boolean): PlainDate | Refused {
+  const end = form(text, 0, DATE, explain);
+  if (typeof end !== 'number') {
+    return end;
   }
   if (end < text.length) {
-    refusedAt(refuse, 'TRAILING', end, '', text);
-    return;
+    return refusedAt(explain, 'TRAILING', end, '', text);
   }
   const fault = dateFault(text, 0);
   if (fault !== undefined) {
-    refusedAt(refuse, fault, dateFaultIndex(fault, 0), '', text);
-    return;
+    return refusedAt(explain, fault, dateFaultIndex(fault, 0), '', text);
   }
   return Object.freeze(dateFields(text));
 }
 
-export function scanTime(text: string, refuse: true): OffsetTime;
-export function scanTime(text: string, refuse: boolean): OffsetTime | undefined;
-export function scanTime(text: string, refuse: boolean): OffsetTime | undefined {
-  const offset = timeForm(text, 0, refuse);
-  if (offset === REFUSED) {
-    return undefined;
+export function scanTime(text: string, explain: true): OffsetTime | DateTimeSyntaxRefusal;
+export function scanTime(text: string, explain: false): OffsetTime | undefined;
+export function scanTime(text: string, explain: boolean): OffsetTime | Refused {
+  const offset = timeForm(text, 0, explain);
+  if (typeof offset !== 'number') {
+    return offset;
   }
   if (fractionLength(0, offset) > NANO_DIGITS) {
-    refusedAt(refuse, 'FRACTION_LENGTH', FRACTION + NANO_DIGITS, '', text);
-    return;
+    return refusedAt(explain, 'FRACTION_LENGTH', FRACTION + NANO_DIGITS, '', text);
   }
   const fault = timeFault(text, 0, offset);
   if (fault !== undefined) {
-    refusedAt(refuse, fault, timeFaultIndex(fault, 0, offset), '', text);
-    return;
+    return refusedAt(explain, fault, timeFaultIndex(fault, 0, offset), '', text);
   }
   return Object.freeze(timeFields(text, 0, offset));
 }
 
-export function scanDateTime(text: string, refuse: true): OffsetDateTime;
-export function scanDateTime(text: string, refuse: boolean): OffsetDateTime | undefined;
-export function scanDateTime(text: string, refuse: boolean): OffsetDateTime | undefined {
-  const separator = form(text, 0, DATE, refuse);
-  if (separator === REFUSED) {
-    return undefined;
+export function scanDateTime(text: string, explain: true): OffsetDateTime | DateTimeSyntaxRefusal;
+export function scanDateTime(text: string, explain: false): OffsetDateTime | undefined;
+export function scanDateTime(text: string, explain: boolean): OffsetDateTime | Refused {
+  const separator = form(text, 0, DATE, explain);
+  if (typeof separator !== 'number') {
+    return separator;
   }
   if (separator === text.length) {
-    refusedAt(refuse, 'END', separator, DATE_TIME_SEPARATOR, text);
-    return;
+    return refusedAt(explain, 'END', separator, DATE_TIME_SEPARATOR, text);
   }
   const c = text.charCodeAt(separator);
   if (c !== UPPER_T && c !== LOWER_T) {
-    refusedAt(refuse, 'SEPARATOR', separator, DATE_TIME_SEPARATOR, text);
-    return;
+    return refusedAt(explain, 'SEPARATOR', separator, DATE_TIME_SEPARATOR, text);
   }
   const at = separator + 1;
-  const offset = timeForm(text, at, refuse);
-  if (offset === REFUSED) {
-    return undefined;
+  const offset = timeForm(text, at, explain);
+  if (typeof offset !== 'number') {
+    return offset;
   }
   if (fractionLength(at, offset) > NANO_DIGITS) {
-    refusedAt(refuse, 'FRACTION_LENGTH', at + FRACTION + NANO_DIGITS, '', text);
-    return;
+    return refusedAt(explain, 'FRACTION_LENGTH', at + FRACTION + NANO_DIGITS, '', text);
   }
   const inDate = dateFault(text, 0);
   if (inDate !== undefined) {
-    refusedAt(refuse, inDate, dateFaultIndex(inDate, 0), '', text);
-    return;
+    return refusedAt(explain, inDate, dateFaultIndex(inDate, 0), '', text);
   }
   const inTime = timeFault(text, at, offset);
   if (inTime !== undefined) {
-    refusedAt(refuse, inTime, timeFaultIndex(inTime, at, offset), '', text);
-    return;
+    return refusedAt(explain, inTime, timeFaultIndex(inTime, at, offset), '', text);
   }
   return Object.freeze({ ...dateFields(text), ...timeFields(text, at, offset) });
 }
 
-/** The index after `shape` matched at `at`. */
-function form(text: string, at: number, shape: string, refuse: boolean): number {
+/** The index after `shape` matched at `at`, or what is answered of a text it does not match. */
+function form(text: string, at: number, shape: string, explain: boolean): number | Refused {
   for (let k = 0; k < shape.length; k++) {
     const i = at + k;
     const f = shape.charAt(k);
     const expected = f === 'd' ? DIGIT : `'${f}'`;
     if (i === text.length) {
-      return refusedAt(refuse, 'END', i, expected, text);
+      return refusedAt(explain, 'END', i, expected, text);
     }
     const c = text.charCodeAt(i);
     if (f === 'd' ? !isDigit(c) : c !== f.charCodeAt(0)) {
-      return refusedAt(refuse, f === 'd' ? 'DIGIT' : 'SEPARATOR', i, expected, text);
+      return refusedAt(explain, f === 'd' ? 'DIGIT' : 'SEPARATOR', i, expected, text);
     }
   }
   return at + shape.length;
 }
 
-/** The index of the offset of the time at `at`, which runs to the end of the text. */
-function timeForm(text: string, at: number, refuse: boolean): number {
+/**
+ * The index of the offset of the time at `at`, which runs to the end of the text, or what is
+ * answered of a text that holds no such time.
+ */
+function timeForm(text: string, at: number, explain: boolean): number | Refused {
   const to = text.length;
-  let i = form(text, at, TIME, refuse);
-  if (i === REFUSED) {
-    return REFUSED;
+  const seconds = form(text, at, TIME, explain);
+  if (typeof seconds !== 'number') {
+    return seconds;
   }
+  let i = seconds;
   let expected = AFTER_SECONDS;
   if (i < to && text.charCodeAt(i) === DOT) {
     i++;
     if (i === to) {
-      return refusedAt(refuse, 'END', i, DIGIT, text);
+      return refusedAt(explain, 'END', i, DIGIT, text);
     }
     if (!isDigit(text.charCodeAt(i))) {
-      return refusedAt(refuse, 'DIGIT', i, DIGIT, text);
+      return refusedAt(explain, 'DIGIT', i, DIGIT, text);
     }
     while (i < to && isDigit(text.charCodeAt(i))) {
       i++;
@@ -151,21 +148,22 @@ function timeForm(text: string, at: number, refuse: boolean): number {
   }
   const offset = i;
   if (i === to) {
-    return refusedAt(refuse, 'END', i, expected, text);
+    return refusedAt(explain, 'END', i, expected, text);
   }
   const c = text.charCodeAt(i);
   if (c === UPPER_Z || c === LOWER_Z) {
     i++;
   } else if (c === PLUS || c === MINUS) {
-    i = form(text, i + 1, OFFSET_FIELDS, refuse);
-    if (i === REFUSED) {
-      return REFUSED;
+    const end = form(text, i + 1, OFFSET_FIELDS, explain);
+    if (typeof end !== 'number') {
+      return end;
     }
+    i = end;
   } else {
-    return refusedAt(refuse, 'OFFSET', i, expected, text);
+    return refusedAt(explain, 'OFFSET', i, expected, text);
   }
   if (i < to) {
-    return refusedAt(refuse, 'TRAILING', i, '', text);
+    return refusedAt(explain, 'TRAILING', i, '', text);
   }
   return offset;
 }
@@ -288,16 +286,15 @@ function isDigit(c: number): boolean {
 }
 
 function refusedAt(
-  refuse: boolean,
+  explain: boolean,
   reason: DateTimeSyntaxReason,
   index: number,
   expected: string,
   text: string,
-): number {
-  if (refuse) {
-    throw new DateTimeSyntaxError(reason, index, detail(reason, index, expected, text), text);
-  }
-  return REFUSED;
+): Refused {
+  return explain
+    ? Object.freeze({ reason, index, detail: detail(reason, index, expected, text) })
+    : undefined;
 }
 
 function detail(

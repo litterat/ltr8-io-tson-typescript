@@ -1,4 +1,10 @@
-import { PeriodConstraintError, type PeriodConstraint } from './errors.js';
+import {
+  PeriodConstraintError,
+  spanSyntaxError,
+  type PeriodConstraint,
+  type PeriodRefusal,
+  type SpanSyntaxRefusal,
+} from './errors.js';
 import {
   boundConflicts,
   boundsOutOfRange,
@@ -57,6 +63,15 @@ export interface PeriodParser {
   /** Whether `parse` would return a period. */
   readonly isValid: (text: string | Uint8Array) => boolean;
   /**
+   * Why `parse` would refuse `text`, as data and without an error made, or undefined where it
+   * would return a period: where the text is no period, the reason, index and detail a
+   * `SpanSyntaxError` states, and where it is one and an option refuses it, the constraint and
+   * the period a `PeriodConstraintError` states. The answer is frozen.
+   *
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+   */
+  readonly refusal: (text: string | Uint8Array) => PeriodRefusal | undefined;
+  /**
    * The first option `period` breaks, or undefined where every one admits it.
    *
    * @throws TypeError if `period` is not a period by its types
@@ -94,7 +109,12 @@ const PERIOD: Kind<Period> = {
  * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
 export function parsePeriod(text: string | Uint8Array): Period {
-  return scanPeriod(requireText(text), true);
+  const read = requireText(text);
+  const period = scanPeriod(read, true);
+  if ('reason' in period) {
+    throw spanSyntaxError(period, read);
+  }
+  return period;
 }
 
 /**
@@ -108,6 +128,19 @@ export function tryParsePeriod(text: string | Uint8Array): Period | undefined {
 /** Whether `parsePeriod` would return a period. It throws nothing. */
 export function isValidPeriod(text: string | Uint8Array): boolean {
   return tryParsePeriod(text) !== undefined;
+}
+
+/**
+ * Why and where `parsePeriod` would refuse `text`, as data and without an error made, or
+ * undefined where it would return a period. The answer is frozen, and is what the
+ * `SpanSyntaxError` of `parsePeriod` states: the same reason, index and detail, the index
+ * counting the UTF-16 units of a string and the octets of a `Uint8Array`.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ */
+export function periodRefusal(text: string | Uint8Array): SpanSyntaxRefusal | undefined {
+  const period = scanPeriod(requireText(text), true);
+  return 'reason' in period ? period : undefined;
 }
 
 /**
@@ -206,6 +239,14 @@ export function periodParser(options: PeriodOptions = {}): PeriodParser {
     },
     tryParse,
     isValid: (text: string | Uint8Array): boolean => tryParse(text) !== undefined,
+    refusal: (text: string | Uint8Array): PeriodRefusal | undefined => {
+      const period = scanPeriod(requireText(text), true);
+      if ('reason' in period) {
+        return period;
+      }
+      const broken = judge(period);
+      return broken === undefined ? undefined : Object.freeze({ constraint: broken, period });
+    },
     violation: (period: Period): PeriodConstraint | undefined => {
       required(period, 'period', periodFault);
       return judge(period);
