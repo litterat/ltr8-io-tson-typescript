@@ -180,7 +180,15 @@ function complexJson(form: ComplexForm): Json {
   };
 }
 
+/**
+ * The bits a case states for `value`. A NaN is the one the hub states: a `number` that is NaN
+ * has no bits a program can tell apart, and the encoding a buffer is given for one is the
+ * host's to choose.
+ */
 function bitsOf(value: number): string {
+  if (Number.isNaN(value)) {
+    return '7ff8000000000000';
+  }
   const view = new DataView(new ArrayBuffer(8));
   view.setFloat64(0, value);
   return view.getBigUint64(0).toString(16).padStart(16, '0');

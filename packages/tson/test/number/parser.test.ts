@@ -366,6 +366,10 @@ describe('parseInt64', () => {
     expectRefused(INTEGRAL, 'INT64', '1e19', 'RANGE', 0);
     expectRefused(INTEGRAL, 'INT64', '1e99999999999', 'RANGE', 0);
     expectRefused(INTEGRAL, 'INT64', '1.5', 'DECIMAL', 1);
+    // A fraction is refused as one whatever the length before it: the value is no integer.
+    expectRefused(INTEGRAL, 'INT64', '99999999999999999999.5', 'DECIMAL', 20);
+    expectRefused(INTEGRAL, 'SAFE_INTEGER', '99999999999999999999.5', 'DECIMAL', 20);
+    expectRefused(INTEGRAL, 'INT64', '99999999999999999999.0', 'RANGE', 0);
     expect(INTEGRAL.parseInt64('-0.0e-99999999999')).toBe(0n);
   });
 });

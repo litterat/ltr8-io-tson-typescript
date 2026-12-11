@@ -34,13 +34,15 @@ const TARGETS: readonly Target[] = ['SAFE_INTEGER', 'INT64', 'NUMBER', 'BIGINT',
 const WIDE: readonly Target[] = ['NUMBER', 'BIGINT', 'DECIMAL'];
 const FRACTIONAL: readonly Target[] = ['NUMBER', 'DECIMAL'];
 
-const READS = {
-  SAFE_INTEGER: (parser: NumberParser) => [parser.parseSafeInteger, parser.tryParseSafeInteger],
-  INT64: (parser: NumberParser) => [parser.parseInt64, parser.tryParseInt64],
-  NUMBER: (parser: NumberParser) => [parser.parseNumber, parser.tryParseNumber],
-  BIGINT: (parser: NumberParser) => [parser.parseBigInt, parser.tryParseBigInt],
-  DECIMAL: (parser: NumberParser) => [parser.parseDecimal, parser.tryParseDecimal],
-} as const;
+type Reads = readonly [(text: string) => unknown, (text: string) => unknown];
+
+const READS: Readonly<Record<Target, (parser: NumberParser) => Reads>> = {
+  SAFE_INTEGER: (parser) => [parser.parseSafeInteger, parser.tryParseSafeInteger],
+  INT64: (parser) => [parser.parseInt64, parser.tryParseInt64],
+  NUMBER: (parser) => [parser.parseNumber, parser.tryParseNumber],
+  BIGINT: (parser) => [parser.parseBigInt, parser.tryParseBigInt],
+  DECIMAL: (parser) => [parser.parseDecimal, parser.tryParseDecimal],
+};
 
 /** What a read answers: `admitted`, the constraint it breaks, or the reason it refuses with. */
 function verdict(parser: NumberParser, target: Target, text: string): string {
