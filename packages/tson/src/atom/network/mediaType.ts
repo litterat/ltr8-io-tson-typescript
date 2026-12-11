@@ -86,6 +86,8 @@ function valueOf(mediaType: MediaType): MediaTypeValue {
  */
 function sentence(text: string, refusal: MediaTypeSyntaxError): string {
   const { reason, index } = refusal;
+  // A refusal that names no position quotes no character.
+  if (index === undefined) return refusal.detail;
   const part =
     reason === 'TYPE_CHARACTER' && index === 0
       ? 'type'

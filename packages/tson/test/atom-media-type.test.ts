@@ -54,6 +54,19 @@ describe('media_type: RFC 6838 type/subtype ([TSON-DATA] §5.5)', () => {
     expect(parseMediaType(`text/${'a'.repeat(127)}`).subtype).toHaveLength(127);
     expect(refusal(`text/${'a'.repeat(128)}`)).toContain('1 to 127');
   });
+
+  it('counts the 127 in code points, and states a length in them', () => {
+    const pair = '😀';
+    // 127 characters, the last of two UTF-16 units: refused for the character, not the length.
+    expect(refusal(`text/${'a'.repeat(126)}${pair}`)).toBe(
+      `'text/${'a'.repeat(126)}${pair}' is not a media type: it has U+1F600 in its subtype, ` +
+        'and a subtype is letters, digits and ! # $ & - ^ _ . + (RFC 6838 §4.2)',
+    );
+    expect(refusal(`${'a'.repeat(126)}${pair}/html`)).toContain('has U+1F600 in its type');
+    // 128 characters, and 129 units.
+    expect(refusal(`text/${'a'.repeat(127)}${pair}`)).toContain('a subtype of 128 characters');
+    expect(refusal(`${'a'.repeat(127)}${pair}/html`)).toContain('a type of 128 characters');
+  });
 });
 
 describe('media_type: parameters (RFC 9110 §8.3.1) and the allow_parameters facet', () => {

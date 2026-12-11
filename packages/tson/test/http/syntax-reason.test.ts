@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isMediaTypeName,
   isValidMediaType,
   MediaTypeSyntaxError,
   mediaTypeText,
@@ -26,8 +27,23 @@ function refusal(text: string): string {
 }
 
 describe('a text that is no media type', () => {
-  it.each(REFUSED)('%j is refused as %s at %i', (text, reason, index) => {
+  it.each(REFUSED)('%j is refused as %s at %s', (text, reason, index) => {
     expect(refusal(text)).toBe(`${reason} ${String(index)}`);
+  });
+
+  it('is refused at no index where its reason names no position', () => {
+    for (const text of ['texthtml', '', '\ud83d\ude00']) {
+      let thrown: unknown;
+      try {
+        parseMediaType(text);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown).toBeInstanceOf(MediaTypeSyntaxError);
+      expect((thrown as MediaTypeSyntaxError).reason).toBe('NO_SLASH');
+      // Absent, and not a member holding `undefined` or -1.
+      expect('index' in (thrown as MediaTypeSyntaxError)).toBe(false);
+    }
   });
 
   it('is refused for each of the fourteen reasons somewhere in the table', () => {
@@ -70,11 +86,11 @@ describe('a text that is no media type', () => {
 });
 
 describe('the order the rules are judged in', () => {
-  const ordered: readonly (readonly [string, MediaTypeSyntaxReason, number])[] = [
+  const ordered: readonly (readonly [string, MediaTypeSyntaxReason, number | undefined])[] = [
     // The slash before everything: whatever else is wrong, a text with none is refused for it.
-    ['*', 'NO_SLASH', -1],
-    ['t\u00e9xt;a=', 'NO_SLASH', -1],
-    [' ', 'NO_SLASH', -1],
+    ['*', 'NO_SLASH', undefined],
+    ['t\u00e9xt;a=', 'NO_SLASH', undefined],
+    [' ', 'NO_SLASH', undefined],
     // The slash is the first one: what follows a later one is the subtype's.
     ['a/b/c', 'SUBTYPE_CHARACTER', 3],
     ['a//', 'SUBTYPE_CHARACTER', 2],
@@ -133,7 +149,7 @@ describe('the order the rules are judged in', () => {
     ['text/html;a="', 'UNCLOSED_QUOTE', 12],
   ];
 
-  it.each(ordered)('%j is refused as %s at %i', (text, reason, index) => {
+  it.each(ordered)('%j is refused as %s at %s', (text, reason, index) => {
     expect(refusal(text)).toBe(`${reason} ${String(index)}`);
   });
 });
@@ -151,14 +167,50 @@ describe('an index', () => {
     expect(refusal('text/html;a="\\\ud83d\ude00"')).toBe('QUOTED_PAIR 13');
     expect(refusal('text/html\ud83d\ude00')).toBe('SUBTYPE_CHARACTER 9');
   });
+});
 
-  it('counts a length in units too: 126 letters and a character of two units are 128', () => {
-    expect(refusal(`${'x'.repeat(126)}\ud83d\ude00/html`)).toBe('TYPE_LENGTH 0');
-    expect(refusal(`${'x'.repeat(125)}\ud83d\ude00/html`)).toBe('TYPE_CHARACTER 125');
-    expect(refusal(`text/${'x'.repeat(126)}\ud83d\ude00`)).toBe('SUBTYPE_LENGTH 5');
-    expect(refusal(`text/${'x'.repeat(125)}\ud83d\ude00`)).toBe('SUBTYPE_CHARACTER 130');
+describe('a length', () => {
+  const pair = '\ud83d\ude00';
+
+  it('counts code points: 126 letters and a character of two units are 127, refused for the character', () => {
+    expect(refusal(`${'x'.repeat(126)}${pair}/html`)).toBe('TYPE_CHARACTER 126');
+    expect(refusal(`${'x'.repeat(125)}${pair}/html`)).toBe('TYPE_CHARACTER 125');
+    expect(refusal(`text/${'x'.repeat(126)}${pair}`)).toBe('SUBTYPE_CHARACTER 131');
+    expect(refusal(`text/${'x'.repeat(125)}${pair}`)).toBe('SUBTYPE_CHARACTER 130');
   });
 
+  it('is too long at 128 code points, however many units they are', () => {
+    expect(refusal(`${'x'.repeat(127)}${pair}/html`)).toBe('TYPE_LENGTH 0');
+    expect(refusal(`${pair.repeat(127)}/html`)).toBe('TYPE_CHARACTER 0');
+    expect(refusal(`${pair.repeat(128)}/html`)).toBe('TYPE_LENGTH 0');
+    expect(refusal(`${pair.repeat(64)}${'x'.repeat(64)}/html`)).toBe('TYPE_LENGTH 0');
+    expect(refusal(`text/${'x'.repeat(127)}${pair}`)).toBe('SUBTYPE_LENGTH 5');
+    expect(refusal(`text/${pair.repeat(127)}`)).toBe('SUBTYPE_CHARACTER 5');
+    expect(refusal(`text/${pair.repeat(128)}`)).toBe('SUBTYPE_LENGTH 5');
+  });
+
+  it('counts a surrogate that stands alone as one', () => {
+    // 127 high surrogates pair with nothing, so they are 127 characters and not 64.
+    expect(refusal(`${'\ud83d'.repeat(127)}/html`)).toBe('TYPE_CHARACTER 0');
+    expect(refusal(`${'\ud83d'.repeat(128)}/html`)).toBe('TYPE_LENGTH 0');
+    // A low surrogate before a high one is no pair.
+    expect(refusal(`${'x'.repeat(125)}\ude00\ud83d/html`)).toBe('TYPE_CHARACTER 125');
+    expect(refusal(`${'x'.repeat(126)}\ude00\ud83d/html`)).toBe('TYPE_LENGTH 0');
+    // A high surrogate that ends the name pairs with nothing after it: the `/` is not the name's.
+    expect(refusal(`${'x'.repeat(126)}\ud83d/html`)).toBe('TYPE_CHARACTER 126');
+    expect(refusal(`${'x'.repeat(127)}\ud83d/html`)).toBe('TYPE_LENGTH 0');
+  });
+
+  it('is the same for a name judged alone', () => {
+    expect(isMediaTypeName('x'.repeat(127))).toBe(true);
+    expect(isMediaTypeName('x'.repeat(128))).toBe(false);
+    // Refused for the character at 127 code points, and for the length at 128: either way no name.
+    expect(isMediaTypeName(`${'x'.repeat(126)}${pair}`)).toBe(false);
+    expect(isMediaTypeName(`${'x'.repeat(127)}${pair}`)).toBe(false);
+  });
+});
+
+describe('an index of a surrogate', () => {
   it('is of a surrogate that stands alone as of any other character', () => {
     expect(refusal('\ud83dtext/html')).toBe('TYPE_CHARACTER 0');
     expect(refusal('text/html;a="\ude00"')).toBe('QUOTED_CHARACTER 13');

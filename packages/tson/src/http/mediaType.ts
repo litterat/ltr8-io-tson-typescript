@@ -1,6 +1,7 @@
 import {
   asciiLowerCase,
   BACKSLASH,
+  codePointCount,
   DQUOTE,
   EQUALS,
   HTAB,
@@ -61,12 +62,13 @@ export interface MediaType {
  * - `MEDIA_RANGE`: the type or the subtype is `*`, which is the pattern over media types that
  *   an `Accept` field holds, and not a media type. The index is the first `*`.
  * - `TYPE_LENGTH`: the type, the text before the first `/`, is empty or longer than 127
- *   characters. The index is 0.
+ *   characters, counted in code points. The index is 0.
  * - `TYPE_CHARACTER`: the type holds a character a name may not hold where it stands: a first
  *   that is not an ASCII letter or digit, or a later one that is neither of those nor one of
  *   `! # $ & - ^ _ . +`. The index is that character.
  * - `SUBTYPE_LENGTH`: the subtype, from the `/` to the first `;`, space or tab or to the end, is
- *   empty or longer than 127 characters. The index is where the subtype begins.
+ *   empty or longer than 127 characters, counted in code points. The index is where the subtype
+ *   begins.
  * - `SUBTYPE_CHARACTER`: the subtype holds a character a name may not hold where it stands. The
  *   index is that character.
  * - `TRAILING_WHITESPACE`: the text ends in a space or tab. The index is the first of the
@@ -85,9 +87,11 @@ export interface MediaType {
  * - `DUPLICATE_PARAMETER`: a parameter's name, compared without case, is an earlier
  *   parameter's. The index is the first character of the later name.
  *
- * A length counts UTF-16 units. Only a name holding a character beyond ASCII, which is refused
- * either way, has another length in code points, so the unit decides which of the length and
- * the character is the reason, and never whether the text is refused.
+ * A length counts code points, a character of two UTF-16 units being one: a name of 126 letters
+ * and such a character is 127 long, and is refused for the character. Only a name holding a
+ * character beyond ASCII, which is refused either way, has another length in another unit, so
+ * the unit decides which of the length and the character is the reason, and never whether the
+ * text is refused.
  */
 export type MediaTypeSyntaxReason =
   | 'NO_SLASH'
@@ -108,7 +112,8 @@ export type MediaTypeSyntaxReason =
 /** Why and where a scan stopped: what a `MediaTypeSyntaxError` carries, before one is built. */
 export interface SyntaxRefusal {
   readonly reason: MediaTypeSyntaxReason;
-  readonly index: number;
+  /** The index the reason names, in UTF-16 units; absent for `NO_SLASH`, which names none. */
+  readonly index?: number;
 }
 
 /** RFC 6838's longest name. */
@@ -119,6 +124,8 @@ const NO_PARAMETERS: readonly MediaTypeParameter[] = Object.freeze([]);
 function refused(reason: MediaTypeSyntaxReason, index: number): SyntaxRefusal {
   return { reason, index };
 }
+
+const NO_SLASH: SyntaxRefusal = Object.freeze({ reason: 'NO_SLASH' });
 
 export function isRefusal(scanned: object): scanned is SyntaxRefusal {
   return 'reason' in scanned;
@@ -132,7 +139,7 @@ export function isRefusal(scanned: object): scanned is SyntaxRefusal {
 export function scanMediaType(text: string): MediaType | SyntaxRefusal {
   const slash = text.indexOf('/');
   if (slash < 0) {
-    return refused('NO_SLASH', -1);
+    return NO_SLASH;
   }
   const end = subtypeEnd(text, slash + 1);
   if (isStar(text, 0, slash)) {
@@ -141,14 +148,14 @@ export function scanMediaType(text: string): MediaType | SyntaxRefusal {
   if (isStar(text, slash + 1, end)) {
     return refused('MEDIA_RANGE', slash + 1);
   }
-  if (!isNameLength(slash)) {
+  if (!isNameLength(text, 0, slash)) {
     return refused('TYPE_LENGTH', 0);
   }
   let character = nameCharacterRefused(text, 0, slash);
   if (character >= 0) {
     return refused('TYPE_CHARACTER', character);
   }
-  if (!isNameLength(end - slash - 1)) {
+  if (!isNameLength(text, slash + 1, end)) {
     return refused('SUBTYPE_LENGTH', slash + 1);
   }
   character = nameCharacterRefused(text, slash + 1, end);
@@ -185,8 +192,17 @@ function isStar(text: string, from: number, to: number): boolean {
   return to - from === 1 && text.charCodeAt(from) === 0x2a;
 }
 
-function isNameLength(length: number): boolean {
-  return length >= 1 && length <= MAX_NAME;
+/**
+ * Whether the name over `[from, to)` is 1 to 127 code points long. A name of at most 127 UTF-16
+ * units is no longer in code points, and one of more than twice that is too long however many
+ * of its characters are two units, so the code points are counted only between the two.
+ */
+function isNameLength(text: string, from: number, to: number): boolean {
+  const units = to - from;
+  return (
+    units >= 1 &&
+    (units <= MAX_NAME || (units <= 2 * MAX_NAME && codePointCount(text, from, to) <= MAX_NAME))
+  );
 }
 
 /** The first character of the name over `[from, to)`, not empty, that may not stand where it does, or -1. */
@@ -399,7 +415,8 @@ export function mediaTypesEqual(a: MediaType, b: MediaType): boolean {
 /**
  * Whether `name` may be a type, a subtype or a structured syntax suffix: RFC 6838's
  * `restricted-name`, which is 1 to 127 characters, the first an ASCII letter or digit and each
- * other a letter, a digit or one of `! # $ & - ^ _ . +`. Its case does not enter into it.
+ * other a letter, a digit or one of `! # $ & - ^ _ . +`. Its case does not enter into it. A
+ * name is judged as the type of a media type is: by its length, then by its characters.
  *
  * @throws TypeError if `name` is not a string
  */
@@ -407,5 +424,5 @@ export function isMediaTypeName(name: string): boolean {
   if (typeof name !== 'string') {
     throw new TypeError('name must be a string');
   }
-  return isNameLength(name.length) && nameCharacterRefused(name, 0, name.length) < 0;
+  return isNameLength(name, 0, name.length) && nameCharacterRefused(name, 0, name.length) < 0;
 }
