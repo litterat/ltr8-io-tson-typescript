@@ -110,7 +110,7 @@ export default defineConfig(
               target: './packages/tson/src/jsonpointer/**',
               from: './packages/tson/src/!(jsonpointer)/**',
               message:
-                'jsonpointer/ is a library, RFC 6901: a JSON Pointer read, written and evaluated; it must import nothing outside itself.',
+                'jsonpointer/ is a library, RFC 6901: a JSON Pointer read and written; it must import nothing outside itself.',
             },
             {
               target: './packages/tson/src/internet/**',
