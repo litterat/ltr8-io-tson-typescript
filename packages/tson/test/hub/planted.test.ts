@@ -281,10 +281,55 @@ if ('missing' in where) {
       expect(idle.skipped).toBe(1);
     });
 
+    it('a text of a lone surrogate within an accepted value marks the case', () => {
+      const directory = copy(source);
+      const planted = change(
+        directory,
+        'octets',
+        (c) => text(c.accepted).length > 0,
+        (c) => ({ ...c, accepted: [0x61, 0xd800] }),
+      );
+      const whole = runSuite(directory, BYTES_FORMATS, judgeBytes);
+      expect(whole.faults).toEqual([]);
+      expect(whole.failures.map((f) => f.id)).toEqual([planted]);
+      const lacking = runSuite(directory, BYTES_FORMATS, judgeBytes, {
+        [LONE_SURROGATES]: 'planted',
+      });
+      expect(lacking.failures).toEqual([]);
+      expect(lacking.skipped).toBe(1);
+    });
+
+    it('a README stating no version, or one this reader does not read, refuses the suite', () => {
+      const readme = readFileSync(join(source, 'README.md'), 'utf8');
+      const line = 'The cases are written to version 2 of the case format.';
+      expect(readme).toContain(line);
+      for (const [planted, fault] of [
+        ['', 'states no version of the case format'],
+        ['The cases are written to version 3 of the case format.', 'states version 3'],
+      ] as const) {
+        const directory = copy(source);
+        writeFileSync(join(directory, 'README.md'), readme.replace(line, planted));
+        const report = runSuite(directory, BYTES_FORMATS, judgeBytes);
+        expect(report.faults.map((f) => `${f.file}: ${f.fault}`)).toEqual([
+          `README.md: ${fault}, and this reader reads version 2`,
+        ]);
+        expect(report.files).toBe(0);
+        expect(report.run).toBe(0);
+      }
+      const directory = copy(source);
+      rmSync(join(directory, 'README.md'));
+      expect(runSuite(directory, BYTES_FORMATS, judgeBytes).faults.map((f) => f.fault)).toEqual([
+        'there is none, and this reader reads version 2',
+      ]);
+    });
+
     it('a directory of no file, and one named as a file that is none, are faults', () => {
       const empty = mkdtempSync(join(tmpdir(), 'ltr8-bytes-planted-'));
       directories.push(empty);
-      expect(runSuite(empty, BYTES_FORMATS, judgeBytes).faults).toHaveLength(1);
+      cpSync(join(source, 'README.md'), join(empty, 'README.md'));
+      expect(runSuite(empty, BYTES_FORMATS, judgeBytes).faults.map((f) => f.fault)).toEqual([
+        'the suite holds no .json file',
+      ]);
       const directory = copy(source);
       cpSync(source, join(directory, 'nested.json'), { recursive: true });
       const report = runSuite(directory, BYTES_FORMATS, judgeBytes);

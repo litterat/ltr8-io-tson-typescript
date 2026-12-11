@@ -26,9 +26,9 @@ port is written against:
   port target cannot move underneath the work. Its `spec/` holds the spec snapshots, the six
   live bundled schemas `spec/m/{meta,numeric,temporal,net,core,policy}.tn` (`meta.tn` is the kernel)
   and the `*-resolved.tn` resolver-output fixtures of the first five, under `spec/fixtures/`.
-- `.references/ltr8-io-tson-test-suite` — the shared, language-agnostic conformance corpus, 1485
-  subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (325: `lexer`, `parser`, `reader`,
-  `resolver`, `vocabulary` and `identity`) and Class 2 (1160: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
+- `.references/ltr8-io-tson-test-suite` — the shared, language-agnostic conformance corpus, 1497
+  subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (329: `lexer`, `parser`, `reader`,
+  `resolver`, `vocabulary` and `identity`) and Class 2 (1168: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
 - `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under

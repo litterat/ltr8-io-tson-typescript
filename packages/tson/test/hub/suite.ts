@@ -8,10 +8,11 @@
  * fault of the suite, never a failed case), and hands each well-formed case to the judge a
  * library's test gives it. {@link describeHubSuite} is what a library's test calls.
  *
- * A case is skipped only where it asks what the port declares it cannot be asked, a capability
- * it lacks ({@link capabilitiesOf}). A JavaScript string holds a lone surrogate, so a text
- * written as an array of code points is read to the string of those code points and its case is
- * asked.
+ * A suite is read only where its README states a version of the case format this reader reads
+ * ({@link VERSIONS}). A case is skipped only where it asks what the port declares it cannot be
+ * asked, a capability it lacks ({@link capabilitiesOf}). A JavaScript string holds a lone
+ * surrogate, so a text written as an array of code points, wherever in a case it stands, is read
+ * to the string of those code points and its case is asked.
  */
 
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -22,6 +23,13 @@ import { describe, expect, it } from 'vitest';
 
 /** Set in the environment, a hub that cannot be found fails where it would be skipped. */
 export const REQUIRE = 'LTR8_REQUIRE_HUB_VECTORS';
+
+/** The versions of the case format this reader reads. */
+export const VERSIONS: readonly number[] = [2];
+
+/** The line of a hub's README that states the version its cases are written to. */
+const VERSION_LINE = /^The cases are written to version (\d+) of the case format\.$/mu;
+const COMMON_BEGIN = '<!-- common: begin -->';
 
 /** A JSON value of a case: `null` appears nowhere in a suite. */
 export type Json = string | number | boolean | readonly Json[] | { readonly [key: string]: Json };
@@ -44,6 +52,11 @@ export interface Format {
    * refusal states no index: a value has no position.
    */
   readonly writerReasons?: readonly string[];
+  /**
+   * Whether the format answers only whether a text is of it: its `accepted` is `true` or
+   * `false`, and its `refused` is only ever the options.
+   */
+  readonly answersWhether?: boolean;
 }
 
 /** A refusal: exactly one of a reason, with an index or none, a constraint, and the options. */
@@ -56,7 +69,8 @@ export interface Refusal {
 
 /**
  * A case, every key as the contract reads it. `input` and `written` are the text, a lone
- * surrogate included; `octets` the octets; `value` and `accepted` the JSON as read.
+ * surrogate included; `octets` the octets; `value`, `accepted` and each option the JSON as read,
+ * every text in them written as an array of code points read to its string.
  */
 export interface HubCase {
   readonly id: string;
@@ -76,21 +90,38 @@ export const OCTETS_CAPABILITY = 'octets';
 export const LONE_SURROGATES_CAPABILITY = 'lone_surrogates';
 
 /**
- * The capabilities a case marks by its content: `octets` where it holds octets,
- * `lone_surrogates` where its text or its written text holds a lone surrogate, and a writer's
- * reason, named as the reason is, where it is a value refused for that reason.
+ * A capability of a hub's own, as its README states it: what in a case's content marks it.
  */
-export function capabilitiesOf(c: HubCase): readonly string[] {
+export type OwnCapabilities = Readonly<Record<string, (c: HubCase) => boolean>>;
+
+/**
+ * The capabilities a case marks by its content: `octets` where it holds octets,
+ * `lone_surrogates` where any text of it holds a lone surrogate, a writer's reason, named as the
+ * reason is, where it is a value refused for that reason, and each of the hub's own that `own`
+ * says it marks.
+ */
+export function capabilitiesOf(c: HubCase, own: OwnCapabilities = {}): readonly string[] {
   const marks: string[] = [];
   if (c.octets !== undefined) marks.push(OCTETS_CAPABILITY);
   if (
-    (c.input !== undefined && hasLoneSurrogate(c.input)) ||
-    (c.written !== undefined && hasLoneSurrogate(c.written))
+    [c.input, c.written, c.value, c.accepted, c.options].some(
+      (member) => member !== undefined && holdsLoneSurrogate(member),
+    )
   ) {
     marks.push(LONE_SURROGATES_CAPABILITY);
   }
   if (c.value !== undefined && c.refused?.reason !== undefined) marks.push(c.refused.reason);
+  for (const [capability, marked] of Object.entries(own)) {
+    if (marked(c)) marks.push(capability);
+  }
   return marks;
+}
+
+function holdsLoneSurrogate(value: Json): boolean {
+  if (typeof value === 'string') return hasLoneSurrogate(value);
+  if (Array.isArray(value)) return (value as readonly Json[]).some(holdsLoneSurrogate);
+  if (typeof value === 'object') return Object.values(value).some(holdsLoneSurrogate);
+  return false;
 }
 
 /**
@@ -202,10 +233,34 @@ export function hubCases(
 // ── reading a suite ─────────────────────────────────────────────────────────────────────────
 
 /**
+ * The version of the case format the README in `directory` states its cases are written to, or
+ * the fault that refuses the suite: no README, no line stating a version before the contract, or
+ * a version this reader does not read.
+ */
+export function suiteVersion(directory: string): number | Fault {
+  const path = join(directory, 'README.md');
+  const reads = `this reader reads version ${VERSIONS.join(', ')}`;
+  if (!existsSync(path)) return { file: 'README.md', fault: `there is none, and ${reads}` };
+  const text = readFileSync(path, 'utf8');
+  const begin = text.indexOf(COMMON_BEGIN);
+  const stated = VERSION_LINE.exec(begin < 0 ? text : text.slice(0, begin));
+  if (stated === null) {
+    return { file: 'README.md', fault: `states no version of the case format, and ${reads}` };
+  }
+  const version = Number(stated[1]);
+  return VERSIONS.includes(version)
+    ? version
+    : { file: 'README.md', fault: `states version ${String(version)}, and ${reads}` };
+}
+
+/**
  * Reads every file of the suite in `directory`, holding each to the contract. `formats` is what
- * the hub's README lists, by format.
+ * the hub's README lists, by format. A suite of a version this reader does not read is its
+ * fault alone, and no file of it is read.
  */
 export function readSuite(directory: string, formats: Readonly<Record<string, Format>>): Suite {
+  const version = suiteVersion(directory);
+  if (typeof version !== 'number') return { directory, files: [], faults: [version] };
   const faults: Fault[] = [];
   const files: SuiteFile[] = [];
   const ids = new Map<string, string>();
@@ -360,7 +415,9 @@ function readCase(
   let options: Readonly<Record<string, Json>> | undefined;
   if ('options' in raw) {
     if (!isObject(raw.options)) return 'its options are not an object';
-    options = raw.options as Record<string, Json>;
+    const read = textsIn(raw.options as Json);
+    if (read instanceof TextFault) return `its options hold a text that ${read.fault}`;
+    options = read as Record<string, Json>;
     for (const option of Object.keys(options)) {
       if (!format.options.includes(option)) {
         return `its option ${option} is not one the README lists for ${formatName}`;
@@ -389,6 +446,18 @@ function readCase(
     if (typeof text !== 'string') return `its written ${text.fault}`;
     written = text;
   }
+  let value: Json | undefined;
+  if ('value' in raw) {
+    const read = textsIn(raw.value as Json);
+    if (read instanceof TextFault) return `its value holds a text that ${read.fault}`;
+    value = read;
+  }
+  let accepted: Json | undefined;
+  if ('accepted' in raw) {
+    const read = textsIn(raw.accepted as Json);
+    if (read instanceof TextFault) return `its accepted holds a text that ${read.fault}`;
+    accepted = read;
+  }
 
   let refused: Refusal | undefined;
   if ('refused' in raw) {
@@ -409,6 +478,14 @@ function readCase(
           : `holds written, and ${formatName} does not write`;
       }
       if (refused?.options === true) return 'holds a text, and its refusal is of the options';
+      if (format.answersWhether === true) {
+        if (refused !== undefined) {
+          return `holds a text refused, and ${formatName} answers only whether a text is of it`;
+        }
+        if (typeof accepted !== 'boolean') {
+          return `its accepted is no boolean, and ${formatName} answers only whether`;
+        }
+      }
       break;
     }
     case 'value':
@@ -431,9 +508,9 @@ function readCase(
     ...(options === undefined ? {} : { options }),
     ...(input === undefined ? {} : { input }),
     ...(octets === undefined ? {} : { octets }),
-    ...('value' in raw ? { value: raw.value as Json } : {}),
+    ...(value === undefined ? {} : { value }),
     ...(refused === undefined ? {} : { refused }),
-    ...('accepted' in raw ? { accepted: raw.accepted as Json } : {}),
+    ...(accepted === undefined ? {} : { accepted }),
     ...(written === undefined ? {} : { written }),
   };
 }
@@ -532,6 +609,49 @@ export function hasLoneSurrogate(text: string): boolean {
     if (isLow(unit)) return true;
   }
   return false;
+}
+
+/** What breaches the contract in a text within a case. */
+class TextFault {
+  constructor(readonly fault: string) {}
+}
+
+/**
+ * Every text within a value, an accepted value or the options read to its string: a JSON string
+ * holding no lone surrogate, or an array of integers one of which is a surrogate, which no shape
+ * a hub gives a value holds but as a text. Answers the fault of the first text that is neither.
+ */
+function textsIn(value: Json): Json | TextFault {
+  if (typeof value === 'string') {
+    return hasLoneSurrogate(value) ? new TextFault('is a string holding a lone surrogate') : value;
+  }
+  if (Array.isArray(value)) {
+    const members = value as readonly Json[];
+    if (
+      members.some((m) => typeof m === 'number' && m >= 0xd800 && m <= 0xdfff) &&
+      members.every((m) => typeof m === 'number')
+    ) {
+      const text = textValue(members);
+      return typeof text === 'string' ? text : new TextFault(text.fault);
+    }
+    const out: Json[] = [];
+    for (const member of members) {
+      const read = textsIn(member);
+      if (read instanceof TextFault) return read;
+      out.push(read);
+    }
+    return out;
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, Json> = {};
+    for (const [key, member] of Object.entries(value)) {
+      const read = textsIn(member);
+      if (read instanceof TextFault) return read;
+      out[key] = read;
+    }
+    return out;
+  }
+  return value;
 }
 
 /** A text value as a string: a JSON string, or the array of code points of a lone surrogate's. */
@@ -651,9 +771,14 @@ export function judgeFile(file: SuiteFile, judge: Judge): readonly Failure[] {
  * The file with the cases a declaration marks taken out, and each declaration that marked one
  * added to `met`.
  */
-function asked(file: SuiteFile, declared: Declarations, met: Set<string>): SuiteFile {
+function asked(
+  file: SuiteFile,
+  declared: Declarations,
+  met: Set<string>,
+  own: OwnCapabilities,
+): SuiteFile {
   const cases = file.cases.filter((c) => {
-    const marks = capabilitiesOf(c).filter((mark) => mark in declared);
+    const marks = capabilitiesOf(c, own).filter((mark) => mark in declared);
     for (const mark of marks) met.add(mark);
     return marks.length === 0;
   });
@@ -662,17 +787,18 @@ function asked(file: SuiteFile, declared: Declarations, met: Set<string>): Suite
 
 /**
  * Reads the suite in `directory` and judges every case of it but those a capability in
- * `declared` marks.
+ * `declared` marks, `own` being the hub's own capabilities.
  */
 export function runSuite(
   directory: string,
   formats: Readonly<Record<string, Format>>,
   judge: Judge,
   declared: Declarations = {},
+  own: OwnCapabilities = {},
 ): Report {
   const suite = readSuite(directory, formats);
   const met = new Set<string>();
-  const files = suite.files.map((file) => asked(file, declared, met));
+  const files = suite.files.map((file) => asked(file, declared, met, own));
   const failures = files.flatMap((file) => judgeFile(file, judge));
   const count = (of: readonly SuiteFile[]): number =>
     of.reduce((sum, file) => sum + file.cases.length, 0);
@@ -712,9 +838,10 @@ export type Differences = Readonly<Record<string, string>>;
 
 /**
  * The tests of a hub's suite: one for each file, every case of it judged by `judge`, and a last
- * one of the totals. A case marked by a capability in `declared` is skipped and counted. Where
- * the hub is not found the tests are skipped, saying where it was looked for, or fail where
- * {@link REQUIRE} is set.
+ * one of the totals. A case marked by a capability in `declared` is skipped and counted; `own`
+ * is each capability of the hub's own, as its README states what marks it. Where the hub is not
+ * found the tests are skipped, saying where it was looked for, or fail where {@link REQUIRE} is
+ * set.
  */
 export function describeHubSuite(
   hub: string,
@@ -722,6 +849,7 @@ export function describeHubSuite(
   judge: Judge,
   differences: Differences = {},
   declared: Declarations = {},
+  own: OwnCapabilities = {},
 ): void {
   const where = hubCases(hub);
   if ('missing' in where) {
@@ -748,7 +876,7 @@ export function describeHubSuite(
     const lacked = new Set<string>();
     let skipped = 0;
     for (const whole of suite.files) {
-      const file = asked(whole, declared, lacked);
+      const file = asked(whole, declared, lacked, own);
       skipped += whole.cases.length - file.cases.length;
       it(`${file.name}: ${String(file.cases.length)} cases`, () => {
         const failures = new Map(judgeFile(file, judge).map((f) => [f.id, f.differences]));
@@ -1045,6 +1173,15 @@ export function judgeRead<V, R extends object = object>(
   return out;
 }
 
+/**
+ * Whether `named`, a constraint as the library names it, is `stated`, the case's name of an
+ * option or rule, in the library's own casing: `allow_idn` is `ALLOW_IDN` or `allowIdn`.
+ */
+export function namesConstraint(named: string, stated: string): boolean {
+  const camel = stated.replace(/_([a-z0-9])/gu, (_, letter: string) => letter.toUpperCase());
+  return named === stated.toUpperCase() || named === camel;
+}
+
 /** A refusal as a difference states it. */
 export function refusalText(refusal: Refusal | CaseRefusal): string {
   if ('constraint' in refusal) return `a refusal for the constraint ${refusal.constraint}`;
@@ -1055,13 +1192,15 @@ export function refusalText(refusal: Refusal | CaseRefusal): string {
 
 /**
  * Holds a library's writer to a case that states a value: the text written is the case's, or
- * the writer refuses with the reason the case names. `reason` reads the library's refusal of a
- * value in what was thrown, as the case names it.
+ * the writer refuses. A writer's refusal is held to the verdict alone, as the contract holds it:
+ * the reason the case names is its own name for why, which the library's error need not carry.
+ * `isRefusal` tells the library's refusal of a value from an abnormal end, which fails the case;
+ * a writer that refuses no value is given none, and whatever it throws fails the case.
  */
 export function judgeWrite(
   c: HubCase,
   write: () => string,
-  reason?: (thrown: unknown) => string | undefined,
+  isRefusal: (thrown: unknown) => boolean = () => false,
 ): string[] {
   const outcome = outcomeOf(write);
   if (c.refused !== undefined) {
@@ -1070,8 +1209,7 @@ export function judgeWrite(
         `the writer wrote ${JSON.stringify(outcome.value)}, expected ${refusalText(c.refused)}`,
       ];
     }
-    const said = reason?.(outcome.thrown);
-    return said === c.refused.reason
+    return isRefusal(outcome.thrown)
       ? []
       : [`the writer threw ${describeThrown(outcome.thrown)}, expected ${refusalText(c.refused)}`];
   }
