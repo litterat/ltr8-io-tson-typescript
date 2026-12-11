@@ -69,13 +69,13 @@ fetch_pinned ltr8-io-tson-test-suite "$SUITE_REPO" "$SUITE_PIN"
 # reason. `packages/tson/test/hub/` reads them from here, or from where LTR8_HUBS or
 # LTR8_HUB_<NAME> says.
 HUB_ORG="https://github.com/ltr8-io"
-fetch_pinned hubs/ltr8-bytes       "$HUB_ORG/ltr8-bytes"       "907b8172d59f2d36684289433104873bc867c07a"
-fetch_pinned hubs/ltr8-uuid        "$HUB_ORG/ltr8-uuid"        "2371b2c8e965c0192786e91511284bd457a123c8"
-fetch_pinned hubs/ltr8-number      "$HUB_ORG/ltr8-number"      "47e9e9f425cb7a282b75c55539f9e3bae6f55337"
-fetch_pinned hubs/ltr8-datetime    "$HUB_ORG/ltr8-datetime"    "1502ba02030ad11a9142e29fce5dc496829018a9"
-fetch_pinned hubs/ltr8-http        "$HUB_ORG/ltr8-http"        "ad4e9ef9c00e1f2873474314320b4904df98c7b1"
-fetch_pinned hubs/ltr8-jsonpointer "$HUB_ORG/ltr8-jsonpointer" "9668be4ae012b3dcc5c76fd27276e4b095f27e56"
-fetch_pinned hubs/ltr8-internet    "$HUB_ORG/ltr8-internet"    "f6a5bd1aa1ac14202ebcda887ba85a66551f8ba0"
+fetch_pinned hubs/ltr8-bytes       "$HUB_ORG/ltr8-bytes"       "60e1b20d596a433f3e9a34c915403427de458edb"
+fetch_pinned hubs/ltr8-uuid        "$HUB_ORG/ltr8-uuid"        "95861ff076680994465ad36492b847bde04e22a5"
+fetch_pinned hubs/ltr8-number      "$HUB_ORG/ltr8-number"      "52869ca8e8675ed8cb40aea7b8d4249a0e044168"
+fetch_pinned hubs/ltr8-datetime    "$HUB_ORG/ltr8-datetime"    "ad847f7c366211db4777f269163766265273d607"
+fetch_pinned hubs/ltr8-http        "$HUB_ORG/ltr8-http"        "f94a1a2423ecaa2ad5c7efadeeece9cad46e9c60"
+fetch_pinned hubs/ltr8-jsonpointer "$HUB_ORG/ltr8-jsonpointer" "bc48c231dec83da46220136661517b1528a45937"
+fetch_pinned hubs/ltr8-internet    "$HUB_ORG/ltr8-internet"    "65fa6b61a07fc9dfb8dcbcb17df0d344d02bf456"
 
 echo
 echo "References ready in .references/"
