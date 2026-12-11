@@ -41,7 +41,7 @@ through `bytes/index.ts`.
 | Text that is not of the encoding         | `BytesSyntaxException`, an `IllegalArgumentException`     | `BytesSyntaxError`, a `SyntaxError`                                                                                        |
 | Why                                      | `exception.reason()`                                      | `error.reason`, one of four strings                                                                                        |
 | The reasons                              | `LENGTH`, `CHARACTER`, `PADDING`, `TRAILING`, `DECODER`   | the first four; no `DECODER`                                                                                               |
-| Where, `-1` for a refusal of length      | `exception.index()`                                       | `error.index`                                                                                                              |
+| Where                                    | `exception.index()`, `-1` for a refusal of length         | `error.index`, absent for a refusal of length                                                                              |
 | Octets of a number the parser refuses    | `BytesConstraintException`, an `IllegalArgumentException` | `BytesConstraintError`, a `RangeError`                                                                                     |
 | Which length, and the number of octets   | `exception.constraint()`, `exception.count()`             | `error.constraint`, `error.count`                                                                                          |
 | The three constraints                    | `MIN_LENGTH`, `MAX_LENGTH`, `LENGTH`                      | the same three, as strings                                                                                                 |
@@ -94,8 +94,8 @@ messages are the Java's too, word for word, and are held by tests; no caller sho
   here for `CHARACTER`, `PADDING` or `TRAILING` at an index, the same answer the Java gives the
   same text held in any other `CharSequence`.
 - **Why:** there is no second decoder here to give it.
-- **Needs:** none: recorded as a difference. A caller comparing the two ports must not compare
-  the reason of a refused base64 text of 24 characters or more.
+- **Needs:** none. The hub's `docs/differences.md` lists `DECODER` as the Java port's allowed
+  difference, and its cases state the reason and index a port that scans gives, which are these.
 
 ## Is the encoding a receiver or an argument?
 
@@ -134,14 +134,56 @@ encoding)`, `bytesParser(encoding, options)`. The encoding is a string, last in 
 - **Why:** the value is mutable and the host's, so the library holds none.
 - **Needs:** none: recorded as a difference.
 
-## What unit is the index in?
+## What unit is the index in, and what unit is a length?
 
-- **Java:** a `char` index, "into the caller's own buffer"; every character before it is ASCII.
-- **Here:** a UTF-16 unit index into the text, what `charAt` takes. Every character before it is
-  ASCII, so it is the same number counted in code points. A character beyond the BMP at the index
-  is refused at its first unit.
-- **Why:** it is the Java's number for the same text.
-- **Needs:** none: recorded as a difference.
+- **Java:** a `char` index, "into the caller's own buffer". A length is counted in code points
+  (`42b0a1f2`), as the hub's cases state it.
+- **Here:** the index is a UTF-16 unit index into the text, what `charAt` takes. Every character
+  before it is ASCII, so it is the same number counted in code points; a character beyond the
+  BMP at the index is refused at its first unit. A length is counted in code points: `TW😀`, four
+  units and three characters, is refused for `LENGTH`, where it was refused for `CHARACTER` at 2.
+  Only a refused text is counted a second time: a text of an encoding is ASCII.
+- **Why:** the hub's contract, so that a text beyond ASCII is refused for one reason in every
+  port. The index stays the host's unit because it is what a caller here indexes the string
+  with, and the two agree for every index this library gives.
+- **Needs:** none: recorded as a change (the length) and a difference (the unit).
+
+## A refusal for the length has no index
+
+- **Java:** `index()` is `-1` for `LENGTH` and `DECODER`.
+- **Here:** `error.index` is absent for `LENGTH` (`readonly index?: number`), where it was `-1`.
+- **Why:** the hub's contract states a refusal with no position as `index` absent, and names
+  `-1` as the alternative it did not take. Here an absent property is how "there is none" is
+  said, and a caller that writes `text.charAt(error.index)` is stopped by the compiler where
+  `-1` would have run and read nothing. It is the rule for all seven libraries.
+- **Needs:** the owner's word that a port states "no position" in its host's own way, since the
+  Java keeps `-1`.
+
+## The hub's cases: 2,757 of 2,757 hold
+
+- **Java:** `HubVectorsTest` passes them, with the allowance for `DECODER` its entry in the hub's
+  `docs/differences.md` gives.
+- **Here:** `packages/tson/test/hub/bytes.test.ts` asks each case of `parseBytes`,
+  `tryParseBytes`, `isValidBytes`, a parser's three reads, `bytesText`, `bytesOptionViolations`
+  and `bytesParser`. All hold, with no allowance and none listed as a difference.
+  `planted.test.ts` plants four wrong answers, four breaches of the layout and nine of the
+  contract in a copy of this suite, and the reader reports exactly those.
+- **Why:** the 44 cases that failed at first were the length in code points, above.
+- **Needs:** nothing of the library. Of the contract, as a second reader's author found it:
+  - _An option's unit is not said to be a unit of the value._ `min_length`, `max_length` and
+    `length` count octets, and the section "Indexes and lengths" speaks of "a length a format
+    judges a text by" in code points. The two are different lengths under one word; the hub's
+    README is clear on each, the shared contract is not.
+  - _Which entry points a case with `options` is asked of is the reader's guess._ "The port's
+    parser for the format with the case's options" is clear; whether the reads that take no
+    option must also be asked a case with none is not said. This reader asks them.
+  - _An options refusal has no reason._ A port that lists every violation as data
+    (`bytesOptionViolations`) has nothing in a case to hold its list to: `{"options": true}`
+    says only that a parser is refused.
+  - _The layout rule is checkable only by a reader that also writes._ A reader that does not
+    write the file back cannot find a key held twice, since its JSON parser keeps the last. The
+    contract says a reader need not; then the hub's own `check.py` is the only guard, and a port
+    in CI never runs it.
 
 ## Are the reasons options admit nothing a list?
 
