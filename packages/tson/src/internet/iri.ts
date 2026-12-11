@@ -28,7 +28,9 @@ import {
   IriSyntaxError,
   type IriConstraint,
   type IriGrammar,
+  type IriRefusal,
   type IriSyntaxReason,
+  type IriSyntaxRefusal,
 } from './errors.js';
 import { charCount } from './idna.js';
 import { codePointName, requireString } from './quote.js';
@@ -163,15 +165,19 @@ function isIprivate(codePoint: number): boolean {
   );
 }
 
-/** A reference refused, as plain data: only a throwing form builds an error and its sentence. */
-interface IriRefusal {
+/**
+ * A reference refused, as the grammar answers it: plain data, so that a read that only asks
+ * whether a text is a reference builds no sentence. {@link syntaxRefusal} makes of it what a
+ * caller is answered and an error states.
+ */
+interface IriFault {
   readonly reason: IriSyntaxReason;
   readonly index: number;
   /** The component a `CHARACTER` refusal stands in. */
   readonly component?: string;
 }
 
-function isIriRefusal(read: unknown): read is IriRefusal {
+function isIriFault(read: unknown): read is IriFault {
   return typeof read === 'object' && read !== null && 'reason' in read;
 }
 
@@ -187,7 +193,7 @@ function characters(
   extra: string,
   privateUse: boolean,
   component: string,
-): IriRefusal | undefined {
+): IriFault | undefined {
   for (let i = from; i < to;) {
     const c = text.codePointAt(i) ?? 0;
     if (c === 0x25) {
@@ -222,7 +228,7 @@ function schemeEnd(text: string, limit: number): number {
 }
 
 /** `IPv6address / IPvFuture` between the brackets, which stay US-ASCII under either grammar. */
-function ipLiteral(text: string, from: number, to: number): IriHost | IriRefusal {
+function ipLiteral(text: string, from: number, to: number): IriHost | IriFault {
   const literal = text.slice(from, to);
   const first = literal.charCodeAt(0);
   if (first === 0x76 || first === 0x56) {
@@ -245,7 +251,7 @@ function ipLiteral(text: string, from: number, to: number): IriHost | IriRefusal
 }
 
 /** `[ userinfo "@" ] host [ ":" port ]` over `[from, to)`. */
-function authority(text: string, from: number, to: number): IriAuthority | IriRefusal {
+function authority(text: string, from: number, to: number): IriAuthority | IriFault {
   let userinfo: string | undefined;
   let hostFrom = from;
   const at = text.indexOf('@', from);
@@ -263,7 +269,7 @@ function authority(text: string, from: number, to: number): IriAuthority | IriRe
       return { reason: 'UNCLOSED_IP_LITERAL', index: hostFrom };
     }
     const literal = ipLiteral(text, hostFrom + 1, close);
-    if (isIriRefusal(literal)) return literal;
+    if (isIriFault(literal)) return literal;
     host = literal;
     hostTo = close + 1;
     if (hostTo < to && text.charCodeAt(hostTo) !== COLON) {
@@ -295,7 +301,7 @@ function authority(text: string, from: number, to: number): IriAuthority | IriRe
 }
 
 /** The components the text holds under a grammar, or the refusal. */
-function read(text: string, iri: boolean): IriComponents | IriRefusal {
+function read(text: string, iri: boolean): IriComponents | IriFault {
   if (!iri) {
     // RFC 3986 section 2: a URI is US-ASCII throughout, so one character beyond it is said
     // first, wherever it is.
@@ -317,7 +323,7 @@ function read(text: string, iri: boolean): IriComponents | IriRefusal {
     let authorityEnd = text.indexOf('/', at + 2);
     authorityEnd = authorityEnd < 0 || authorityEnd > hierEnd ? hierEnd : authorityEnd;
     const readAuthority = authority(text, at + 2, authorityEnd);
-    if (isIriRefusal(readAuthority)) return readAuthority;
+    if (isIriFault(readAuthority)) return readAuthority;
     auth = readAuthority;
     at = authorityEnd;
   }
@@ -356,7 +362,7 @@ function read(text: string, iri: boolean): IriComponents | IriRefusal {
 }
 
 /** The refusal's sentence, every part of which the text and the index recover. */
-function detail(text: string, iri: boolean, refused: IriRefusal): string {
+function detail(text: string, iri: boolean, refused: IriFault): string {
   const i = refused.index;
   const codePoint = text.codePointAt(i) ?? 0;
   const has = `has '${String.fromCodePoint(codePoint)}' at index ${String(i)}`;
@@ -391,24 +397,34 @@ function detail(text: string, iri: boolean, refused: IriRefusal): string {
   }
 }
 
-function parse(text: string, grammar: IriGrammar): Iri {
+/**
+ * The grammar's refusal of `text` as it is answered to a caller and as the error states it:
+ * frozen, with its sentence, or `undefined` where the text is a reference.
+ */
+function syntaxRefusal(text: string, grammar: IriGrammar): IriSyntaxRefusal | undefined {
   requireString(text);
   const iri = grammar === 'IRI';
   const components = read(text, iri);
-  if (isIriRefusal(components)) {
-    throw new IriSyntaxError(
-      grammar,
-      components.reason,
-      components.index,
-      detail(text, iri, components),
-      text,
-    );
+  return isIriFault(components)
+    ? Object.freeze({
+        reason: components.reason,
+        index: components.index,
+        text,
+        detail: detail(text, iri, components),
+      })
+    : undefined;
+}
+
+function parse(text: string, grammar: IriGrammar): Iri {
+  const refused = syntaxRefusal(text, grammar);
+  if (refused !== undefined) {
+    throw new IriSyntaxError(grammar, refused.reason, refused.index, refused.detail, refused.text);
   }
   return text as Iri;
 }
 
 function isValid(text: string, grammar: IriGrammar): boolean {
-  return typeof text === 'string' && !isIriRefusal(read(text, grammar === 'IRI'));
+  return typeof text === 'string' && !isIriFault(read(text, grammar === 'IRI'));
 }
 
 /**
@@ -431,6 +447,17 @@ export function tryParseIri(text: string): Iri | undefined {
 /** Whether {@link parseIri} would return a reference; throws nothing. */
 export function isValidIri(text: string): boolean {
   return isValid(text, 'IRI');
+}
+
+/**
+ * Why and where {@link parseIri} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return a reference. The answer is frozen, and is what the
+ * `IriSyntaxError` of {@link parseIri} states: the same reason, index, text and detail.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function iriRefusal(text: string): IriSyntaxRefusal | undefined {
+  return syntaxRefusal(text, 'IRI');
 }
 
 /**
@@ -457,13 +484,24 @@ export function isValidUri(text: string): boolean {
 }
 
 /**
+ * Why and where {@link parseUri} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return a reference. The answer is frozen, and is what the
+ * `IriSyntaxError` of {@link parseUri} states: the same reason, index, text and detail.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function uriRefusal(text: string): IriSyntaxRefusal | undefined {
+  return syntaxRefusal(text, 'URI');
+}
+
+/**
  * The components of a reference, each as written, in a frozen object. They are a function of the
  * text, found again on each call.
  */
 export function iriComponents(iri: Iri): IriComponents {
   requireString(iri, 'iri');
   const components = read(iri, true);
-  if (isIriRefusal(components)) {
+  if (isIriFault(components)) {
     throw new TypeError('not an Iri');
   }
   return components;
@@ -527,6 +565,15 @@ export interface IriParser<R extends Iri> {
   readonly tryParse: (text: string) => R | undefined;
   /** Whether {@link parse} would return a reference. */
   readonly isValid: (text: string) => boolean;
+  /**
+   * Why {@link parse} would refuse `text`, as data and without an error made, or `undefined`
+   * where it would return a reference: where the text is not a reference under the grammar, what
+   * an `IriSyntaxError` states, and where it is and an option refuses it, the constraint and the
+   * reference an `IriConstraintError` states. The answer is frozen.
+   *
+   * @throws TypeError if `text` is not a string
+   */
+  readonly refusal: (text: string) => IriRefusal | undefined;
   /** The first option `iri` breaks, or `undefined`; the grammar is not judged. */
   readonly violation: (iri: Iri) => IriConstraint | undefined;
   /** The grammar a text is read under. */
@@ -589,6 +636,16 @@ function referenceParser(grammar: IriGrammar, options: IriParserOptions): IriPar
     },
     isValid(text: string): boolean {
       return isValid(text, grammar) && judge(text) === undefined;
+    },
+    refusal(text: string): IriRefusal | undefined {
+      const syntax = syntaxRefusal(text, grammar);
+      if (syntax !== undefined) {
+        return syntax;
+      }
+      const broken = judge(text);
+      return broken === undefined
+        ? undefined
+        : Object.freeze({ constraint: broken, iri: text as Iri });
     },
     violation(iri: Iri): IriConstraint | undefined {
       requireString(iri, 'iri');

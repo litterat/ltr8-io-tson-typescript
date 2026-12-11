@@ -19,13 +19,18 @@
  * or its components.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import {
-  IriSyntaxError,
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
+import {
   iriComponents,
+  iriRefusal,
   isValidIri,
-  parseIri,
-  parseUri,
+  tryParseIri,
+  tryParseUri,
+  uriRefusal,
 } from '../../internet/index.js';
 import type { IriType, UriType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -39,26 +44,30 @@ import type { UriShape } from './uriGrammar.js';
  */
 export function parseReference(text: string, iri: boolean, typeRef: string): UriShape {
   const family = iri ? 'IRI' : 'URI';
-  try {
-    const components = iriComponents(iri ? parseIri(text) : parseUri(text));
+  const reference = iri ? tryParseIri(text) : tryParseUri(text);
+  if (reference !== undefined) {
+    const components = iriComponents(reference);
     const fragment = components.fragment !== undefined;
     return components.scheme === undefined ? { fragment } : { scheme: components.scheme, fragment };
-  } catch (error) {
-    if (!(error instanceof IriSyntaxError)) throw error;
-    if (error.reason === 'NON_ASCII') {
-      const code = text.codePointAt(error.index) ?? 0;
-      throw new TsonAtomParseError(
-        typeRef,
-        `'${text}' has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
-        'a URI',
-      );
-    }
+  }
+  // The library is asked why only once it has refused, and makes no error of its own.
+  const refused = iri ? iriRefusal(text) : uriRefusal(text);
+  if (refused === undefined) {
+    throw new TsonInternalError(`'${typeRef}': a text refused as a reference has no refusal`);
+  }
+  if (refused.reason === 'NON_ASCII') {
+    const code = text.codePointAt(refused.index) ?? 0;
     throw new TsonAtomParseError(
       typeRef,
-      `'${text}' is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}'s ${family}-reference grammar, §5.5)`,
-      iri ? 'an IRI' : 'a URI',
+      `'${text}' has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
+      'a URI',
     );
   }
+  throw new TsonAtomParseError(
+    typeRef,
+    `'${text}' is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}'s ${family}-reference grammar, §5.5)`,
+    iri ? 'an IRI' : 'a URI',
+  );
 }
 
 /**

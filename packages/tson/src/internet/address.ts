@@ -8,8 +8,12 @@
  * filter bypasses, where a validator and the stack disagree about the address a text names.
  */
 
-import { familyOctets, scanAddress, type AddressRefusal } from './addressGrammar.js';
-import { InternetAddressSyntaxError, type AddressFamily } from './errors.js';
+import { familyOctets, scanAddress } from './addressGrammar.js';
+import {
+  InternetAddressSyntaxError,
+  type AddressFamily,
+  type InternetAddressSyntaxRefusal,
+} from './errors.js';
 import { requireString } from './quote.js';
 
 declare const ipv4Brand: unique symbol;
@@ -115,7 +119,10 @@ export function addressText(family: AddressFamily, octets: Uint8Array): Internet
 }
 
 /** The octets `text` names as an address of `family`, or the refusal. */
-export function readAddress(family: AddressFamily, text: string): Uint8Array | AddressRefusal {
+export function readAddress(
+  family: AddressFamily,
+  text: string,
+): Uint8Array | InternetAddressSyntaxRefusal {
   requireString(text);
   const out = new Uint8Array(familyOctets(family));
   return scanAddress(family, text, 0, text.length, out) ?? out;
@@ -148,6 +155,13 @@ function isValid(family: AddressFamily, text: string): boolean {
   return (
     typeof text === 'string' && scanAddress(family, text, 0, text.length, undefined) === undefined
   );
+}
+
+/** The scan's refusal of `text` as an address of `family`, frozen, with no octets written. */
+function refusal(family: AddressFamily, text: string): InternetAddressSyntaxRefusal | undefined {
+  requireString(text);
+  const refused = scanAddress(family, text, 0, text.length, undefined);
+  return refused === undefined ? undefined : Object.freeze(refused);
 }
 
 function fromBytes(family: AddressFamily, octets: Uint8Array): InternetAddress {
@@ -183,6 +197,17 @@ export function tryParseIpv4Address(text: string): Ipv4Address | undefined {
 /** Whether {@link parseIpv4Address} would return an address; throws nothing. */
 export function isValidIpv4Address(text: string): boolean {
   return isValid('IPV4', text);
+}
+
+/**
+ * Why and where {@link parseIpv4Address} would refuse `text`, as data and without an error made,
+ * or `undefined` where it would return an address. The answer is frozen, and is what the
+ * `InternetAddressSyntaxError` of {@link parseIpv4Address} states: the same reason and index.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function ipv4AddressRefusal(text: string): InternetAddressSyntaxRefusal | undefined {
+  return refusal('IPV4', text);
 }
 
 /**
@@ -224,6 +249,17 @@ export function tryParseIpv6Address(text: string): Ipv6Address | undefined {
 /** Whether {@link parseIpv6Address} would return an address; throws nothing. */
 export function isValidIpv6Address(text: string): boolean {
   return isValid('IPV6', text);
+}
+
+/**
+ * Why and where {@link parseIpv6Address} would refuse `text`, as data and without an error made,
+ * or `undefined` where it would return an address. The answer is frozen, and is what the
+ * `InternetAddressSyntaxError` of {@link parseIpv6Address} states: the same reason and index.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function ipv6AddressRefusal(text: string): InternetAddressSyntaxRefusal | undefined {
+  return refusal('IPV6', text);
 }
 
 /**

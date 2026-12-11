@@ -11,12 +11,14 @@
 
 import { addressText, type Ipv4Address, type Ipv6Address } from './address.js';
 import { scanIpv4, scanIpv6 } from './addressGrammar.js';
+import type { HostSyntaxRefusal } from './errors.js';
 import {
   hostSyntaxError,
+  hostSyntaxRefusal,
   isRefusal,
   judgeHostName,
+  type HostFault,
   type HostName,
-  type HostRefusal,
 } from './hostName.js';
 import { requireString } from './quote.js';
 
@@ -54,7 +56,7 @@ function ipv6Refused(text: string, bracketed: boolean): number {
 }
 
 /** The host `text` names, or the refusal of it. */
-function judgeHost(text: string): Host | HostRefusal {
+function judgeHost(text: string): Host | HostFault {
   const bracketed = text.startsWith('[');
   if (bracketed || text.includes(':')) {
     const percent = text.indexOf('%');
@@ -110,7 +112,7 @@ export function parseHost(text: string): Host {
   requireString(text);
   const judged = judgeHost(text);
   if (isRefusal(judged)) {
-    throw hostSyntaxError('a host', judged, text);
+    throw hostSyntaxError('a host', hostSyntaxRefusal(judged, text));
   }
   return judged;
 }
@@ -125,6 +127,20 @@ export function tryParseHost(text: string): Host | undefined {
 /** Whether {@link parseHost} would return a host; throws nothing. */
 export function isValidHost(text: string): boolean {
   return typeof text === 'string' && !isRefusal(judgeHost(text));
+}
+
+/**
+ * Why and where {@link parseHost} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return a host. The answer is frozen, and is what the
+ * `HostSyntaxError` of {@link parseHost} states: the same reason, the same index or none, the
+ * text, the detail and, where an IDNA2008 rule is broken, the violation.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function hostRefusal(text: string): HostSyntaxRefusal | undefined {
+  requireString(text);
+  const judged = judgeHost(text);
+  return isRefusal(judged) ? hostSyntaxRefusal(judged, text) : undefined;
 }
 
 /**

@@ -4,29 +4,25 @@
  * `undefined` where the range is one, and the refusal as plain data where it is not, so that a
  * caller that only asks builds no error. It writes octets into `out` as it goes, or nothing
  * where `out` is `undefined`.
+ *
+ * A refusal is a new object each time and is not frozen here: a scan is also how a host and a
+ * reference ask whether a range is an address at all, and what answers a refusal to a caller
+ * freezes it.
  */
 
-import type { AddressFamily, CidrSyntaxReason, InternetAddressSyntaxReason } from './errors.js';
-
-/** Why and where a range was refused as an address. */
-export interface AddressRefusal {
-  readonly reason: InternetAddressSyntaxReason;
-  readonly index: number;
-}
-
-/** Why and where a range was refused as a network, with the address's own refusal where it is that. */
-export interface CidrRefusal {
-  readonly reason: CidrSyntaxReason;
-  readonly index: number;
-  readonly address?: AddressRefusal;
-}
+import type {
+  AddressFamily,
+  CidrSyntaxRefusal,
+  InternetAddressSyntaxReason,
+  InternetAddressSyntaxRefusal,
+} from './errors.js';
 
 const DOT = 0x2e;
 const COLON = 0x3a;
 const SLASH = 0x2f;
 const PREFIX_DIGITS = 3;
 
-function refusal(reason: InternetAddressSyntaxReason, index: number): AddressRefusal {
+function refusal(reason: InternetAddressSyntaxReason, index: number): InternetAddressSyntaxRefusal {
   return { reason, index };
 }
 
@@ -54,7 +50,7 @@ export function scanIpv4(
   to: number,
   out: Uint8Array | undefined,
   offset: number,
-): AddressRefusal | undefined {
+): InternetAddressSyntaxRefusal | undefined {
   return decOctets(text, from, to, 0, out, offset);
 }
 
@@ -69,7 +65,7 @@ function decOctets(
   first: number,
   out: Uint8Array | undefined,
   offset: number,
-): AddressRefusal | undefined {
+): InternetAddressSyntaxRefusal | undefined {
   let pos = start;
   for (let octet = first; octet < 4; octet++) {
     if (octet > 0) {
@@ -100,7 +96,7 @@ export function scanIpv6(
   from: number,
   to: number,
   out: Uint8Array | undefined,
-): AddressRefusal | undefined {
+): InternetAddressSyntaxRefusal | undefined {
   // The groups read, a dotted quad counting two.
   let groups = 0;
   // The groups before the `::`.
@@ -170,7 +166,7 @@ function dottedTail(
   groups: number,
   compressedAt: number,
   out: Uint8Array | undefined,
-): AddressRefusal | undefined {
+): InternetAddressSyntaxRefusal | undefined {
   if (compressedAt < 0 ? groups !== 6 : groups > 5) return refusal('GROUP_COUNT', dot);
   let value = 0;
   for (let i = start; i < dot; i++) {
@@ -191,7 +187,7 @@ export function scanAddress(
   from: number,
   to: number,
   out: Uint8Array | undefined,
-): AddressRefusal | undefined {
+): InternetAddressSyntaxRefusal | undefined {
   return family === 'IPV4' ? scanIpv4(text, from, to, out, 0) : scanIpv6(text, from, to, out);
 }
 
@@ -214,7 +210,7 @@ export function scanCidr(
   from: number,
   to: number,
   out: Uint8Array | undefined,
-): number | CidrRefusal {
+): number | CidrSyntaxRefusal {
   const slash = slashIndex(text, from, to);
   if (slash === to) return { reason: 'SLASH', index: to };
   const second = slashIndex(text, slash + 1, to);
@@ -232,6 +228,6 @@ export function scanCidr(
   if (prefixLength > familyOctets(family) * 8)
     return { reason: 'PREFIX_ABOVE_WIDTH', index: start };
   const address = scanAddress(family, text, from, slash, out);
-  if (address !== undefined) return { reason: 'ADDRESS', index: address.index, address };
+  if (address !== undefined) return { reason: 'ADDRESS', index: address.index, cause: address };
   return prefixLength;
 }

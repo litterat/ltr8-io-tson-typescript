@@ -19,8 +19,13 @@ import {
   type Ipv4Address,
   type Ipv6Address,
 } from './address.js';
-import { familyOctets, scanCidr, type CidrRefusal } from './addressGrammar.js';
-import { CidrSyntaxError, InternetAddressSyntaxError, type AddressFamily } from './errors.js';
+import { familyOctets, scanCidr } from './addressGrammar.js';
+import {
+  CidrSyntaxError,
+  InternetAddressSyntaxError,
+  type AddressFamily,
+  type CidrSyntaxRefusal,
+} from './errors.js';
 import { requireString } from './quote.js';
 
 declare const ipv4NetworkBrand: unique symbol;
@@ -76,14 +81,14 @@ export function familyOf(value: string): AddressFamily {
 }
 
 /** The network `text` names in `family`, or the refusal. */
-export function readNetwork(family: AddressFamily, text: string): NetworkBits | CidrRefusal {
+export function readNetwork(family: AddressFamily, text: string): NetworkBits | CidrSyntaxRefusal {
   requireString(text);
   const prefix = new Uint8Array(familyOctets(family));
   const scanned = scanCidr(family, text, 0, text.length, prefix);
   return typeof scanned === 'number' ? { family, prefix, prefixLength: scanned } : scanned;
 }
 
-function isBits(read: NetworkBits | CidrRefusal): read is NetworkBits {
+function isBits(read: NetworkBits | CidrSyntaxRefusal): read is NetworkBits {
   return 'prefix' in read;
 }
 
@@ -100,19 +105,25 @@ export function networkBits(network: CidrNetwork): NetworkBits {
 /** The error for a refusal of `text` as a network of `family`. */
 export function cidrSyntaxError(
   family: AddressFamily,
-  refused: CidrRefusal,
+  refused: CidrSyntaxRefusal,
   text: string,
 ): CidrSyntaxError {
   const cause =
-    refused.address === undefined
+    refused.cause === undefined
       ? undefined
       : new InternetAddressSyntaxError(
           family,
-          refused.address.reason,
-          refused.address.index,
+          refused.cause.reason,
+          refused.cause.index,
           text.slice(0, text.indexOf('/')),
         );
   return new CidrSyntaxError(family, refused.reason, refused.index, text, cause);
+}
+
+/** A scan's refusal as it is answered to a caller: frozen, and the address's own within it. */
+export function frozenCidrRefusal(refused: CidrSyntaxRefusal): CidrSyntaxRefusal {
+  if (refused.cause !== undefined) Object.freeze(refused.cause);
+  return Object.freeze(refused);
 }
 
 function parse(family: AddressFamily, text: string): CidrNetwork {
@@ -134,6 +145,13 @@ function isValid(family: AddressFamily, text: string): boolean {
     typeof text === 'string' &&
     typeof scanCidr(family, text, 0, text.length, undefined) === 'number'
   );
+}
+
+/** The scan's refusal of `text` as a network of `family`, frozen, with no octets written. */
+function refusal(family: AddressFamily, text: string): CidrSyntaxRefusal | undefined {
+  requireString(text);
+  const scanned = scanCidr(family, text, 0, text.length, undefined);
+  return typeof scanned === 'number' ? undefined : frozenCidrRefusal(scanned);
 }
 
 function make(family: AddressFamily, prefix: string, prefixLength: number): CidrNetwork {
@@ -169,6 +187,18 @@ export function isValidIpv4Network(text: string): boolean {
 }
 
 /**
+ * Why and where {@link parseIpv4Network} would refuse `text`, as data and without an error made,
+ * or `undefined` where it would return a network. The answer is frozen, and is what the
+ * `CidrSyntaxError` of {@link parseIpv4Network} states: the same reason and index, and, where
+ * the reason is `ADDRESS`, the address's own refusal as its `cause`, data too.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function ipv4NetworkRefusal(text: string): CidrSyntaxRefusal | undefined {
+  return refusal('IPV4', text);
+}
+
+/**
  * The IPv4 network of a prefix and a prefix length, the prefix kept with whatever host bits it
  * has.
  *
@@ -200,6 +230,18 @@ export function tryParseIpv6Network(text: string): Ipv6Network | undefined {
 /** Whether {@link parseIpv6Network} would return a network; throws nothing. */
 export function isValidIpv6Network(text: string): boolean {
   return isValid('IPV6', text);
+}
+
+/**
+ * Why and where {@link parseIpv6Network} would refuse `text`, as data and without an error made,
+ * or `undefined` where it would return a network. The answer is frozen, and is what the
+ * `CidrSyntaxError` of {@link parseIpv6Network} states: the same reason and index, and, where
+ * the reason is `ADDRESS`, the address's own refusal as its `cause`, data too.
+ *
+ * @throws TypeError if `text` is not a string
+ */
+export function ipv6NetworkRefusal(text: string): CidrSyntaxRefusal | undefined {
+  return refusal('IPV6', text);
 }
 
 /**
