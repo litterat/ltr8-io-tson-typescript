@@ -242,6 +242,7 @@ describe('a host refusal', () => {
     ]);
     // A refusal that names no place has no index, and never one of -1.
     expect('index' in thrown).toBe(index !== undefined);
+    expect('idnaViolation' in thrown).toBe(rule !== undefined);
     expect(thrown.text).toBe(text);
     expect(thrown).toBeInstanceOf(SyntaxError);
     expect(form === 'host' ? isValidHost(text) : isValidHostName(text)).toBe(false);

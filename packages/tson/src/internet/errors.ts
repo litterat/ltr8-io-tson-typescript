@@ -379,7 +379,7 @@ export class HostSyntaxError extends SyntaxError {
    * The IDNA2008 rule broken, its index in the label judged -- the U-label, where the text wrote
    * an A-label -- for `CHARACTER_NOT_PERMITTED` and `BIDI_RULE`; absent for every other reason.
    */
-  readonly idnaViolation?: IdnaViolation;
+  declare readonly idnaViolation?: IdnaViolation;
 
   constructor(
     form: 'a host name' | 'a host',

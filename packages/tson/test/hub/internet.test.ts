@@ -336,6 +336,10 @@ function syntaxOf(text: string): (thrown: unknown) => SyntaxRefusal | undefined 
       thrown instanceof IriSyntaxError
     ) {
       const index: number | undefined = thrown.index;
+      // An index outside the text is never read as a refusal that names no place.
+      if (index !== undefined && (!Number.isInteger(index) || index < 0 || index > text.length)) {
+        throw new RangeError(`the index ${String(index)} is outside the text`);
+      }
       return {
         reason: thrown.reason,
         index: index === undefined ? undefined : codePointIndex(text, index),
