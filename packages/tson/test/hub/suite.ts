@@ -820,8 +820,11 @@ export interface SyntaxRefusal {
   readonly index: number | undefined;
 }
 
+/** A library's refusal of a text answered as data, as a case states one. */
+export type CaseRefusal = SyntaxRefusal | { readonly constraint: string };
+
 /** How a library's entry points for one question are held to a case. */
-export interface Question<V> {
+export interface Question<V, R extends object = object> {
   /** Each read that refuses by raising, by the name a difference states it under. */
   readonly raising: Readonly<Record<string, () => V>>;
   /** Each read that answers the value or `undefined`. */
@@ -836,13 +839,23 @@ export interface Question<V> {
   readonly differs: (value: V, accepted: Json) => string | undefined;
   /** The library's writer, where the format writes. */
   readonly write?: (value: V) => string;
+  /**
+   * Each function that answers why and where the text is refused without raising: the library's
+   * own data, or `undefined` where the text is read.
+   */
+  readonly refusal?: Readonly<Record<string, () => R | undefined>>;
+  /** What {@link refusal} answered, as the case states a refusal, or `undefined` if it is none. */
+  readonly refused?: (answer: R) => CaseRefusal | undefined;
 }
 
 /**
  * Holds every entry point of `question` to a case that states a text: refused with a reason,
  * refused with a constraint, or accepted, with the text written where the case holds one.
  */
-export function judgeRead<V>(c: HubCase, question: Question<V>): string[] {
+export function judgeRead<V, R extends object = object>(
+  c: HubCase,
+  question: Question<V, R>,
+): string[] {
   const out: string[] = [];
   const refused = c.refused;
   for (const [name, read] of Object.entries(question.raising)) {
@@ -922,11 +935,40 @@ export function judgeRead<V>(c: HubCase, question: Question<V>): string[] {
       );
     }
   }
+  for (const [name, ask] of Object.entries(question.refusal ?? {})) {
+    const outcome = outcomeOf(ask);
+    if ('thrown' in outcome) {
+      out.push(`${name} threw ${describeThrown(outcome.thrown)}, and it raises nothing`);
+      continue;
+    }
+    const answer = outcome.value;
+    if (refused === undefined) {
+      if (answer !== undefined) {
+        out.push(`${name} answered ${JSON.stringify(answer)}, expected nothing of a text accepted`);
+      }
+      continue;
+    }
+    if (answer === undefined) {
+      out.push(`${name} answered nothing, expected ${refusalText(refused)}`);
+      continue;
+    }
+    if (!Object.isFrozen(answer)) out.push(`${name} answered data that is not frozen`);
+    const stated = question.refused?.(answer);
+    if (stated === undefined) {
+      out.push(`${name} answered ${JSON.stringify(answer)}, expected ${refusalText(refused)}`);
+    } else if (
+      'constraint' in stated
+        ? stated.constraint !== refused.constraint
+        : stated.reason !== refused.reason || stated.index !== refused.index
+    ) {
+      out.push(`${name} answered ${refusalText(stated)}, expected ${refusalText(refused)}`);
+    }
+  }
   return out;
 }
 
 /** A refusal as a difference states it. */
-export function refusalText(refusal: Refusal | SyntaxRefusal): string {
+export function refusalText(refusal: Refusal | CaseRefusal): string {
   if ('constraint' in refusal) return `a refusal for the constraint ${refusal.constraint}`;
   if ('options' in refusal) return 'a refusal of the options';
   const at = refusal.index === undefined ? 'at no index' : `at ${String(refusal.index)}`;

@@ -1,4 +1,4 @@
-import { BytesSyntaxError } from './errors.js';
+import { BytesSyntaxError, type BytesSyntaxRefusal } from './errors.js';
 import { BYTES_ENCODINGS, count, LABEL, scan, write, type BytesEncoding } from './rfc4648.js';
 
 /**
@@ -28,6 +28,23 @@ export function tryParseBytes(text: string, encoding: BytesEncoding): Uint8Array
  */
 export function isValidBytes(text: string, encoding: BytesEncoding): boolean {
   return isText(text) && isEncoding(encoding) && scan(encoding, text, undefined) === undefined;
+}
+
+/**
+ * Why and where {@link parseBytes} would refuse `text`, as data and without an error made, or
+ * `undefined` where it would return octets. No array is made. The answer is frozen, and is what
+ * the `BytesSyntaxError` of {@link parseBytes} states: the same reason, and the same index or
+ * none.
+ *
+ * @throws TypeError if `text` is not a string or `encoding` is not one of the four
+ */
+export function bytesRefusal(
+  text: string,
+  encoding: BytesEncoding,
+): BytesSyntaxRefusal | undefined {
+  checkedText(text);
+  const refusal = scan(checkedEncoding(encoding), text, undefined);
+  return refusal === undefined ? undefined : Object.freeze(refusal);
 }
 
 /**
