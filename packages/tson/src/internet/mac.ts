@@ -1,10 +1,11 @@
 /**
- * The EUI-48 and EUI-64 text forms, as functions from text to octets: six or eight pairs of
+ * The EUI-48 and EUI-64 text forms, as functions between text and octets: six or eight pairs of
  * hexadecimal digits, the first the first octet. RFC 9542 section 1.1 writes each octet as two
- * hexadecimal digits and separates successive octets by a hyphen, for both widths; `:` is read in
- * its place, though the RFC does not write it. The text keeps one separator throughout, the two
- * being alternatives and not a character class, so a mixed spelling (`AA-BB:CC-DD:EE-FF`) is not
- * an address. A text of one width is not an address of the other.
+ * hexadecimal digits and separates successive octets by a hyphen, for both widths, and that is
+ * the text written here, its digits in upper case; `:` is read in the hyphen's place, though the
+ * RFC does not write it, and a digit is read in either case. The text keeps one separator
+ * throughout, the two being alternatives and not a character class, so a mixed spelling
+ * (`AA-BB:CC-DD:EE-FF`) is not an address. A text of one width is not an address of the other.
  */
 
 import { MacAddressSyntaxError, type MacAddressSyntaxReason } from './errors.js';
@@ -110,4 +111,46 @@ export function tryParseEui64(text: string): Uint8Array | undefined {
 /** Whether {@link parseEui64} would return the octets; throws nothing. */
 export function isValidEui64(text: string): boolean {
   return typeof text === 'string' && scan(text, 8, undefined) === undefined;
+}
+
+const UPPER_DIGITS = '0123456789ABCDEF';
+
+function write(octets: Uint8Array, count: 6 | 8): string {
+  if (!(octets instanceof Uint8Array)) {
+    throw new TypeError('octets must be a Uint8Array');
+  }
+  if (octets.length !== count) {
+    throw new RangeError(`expected ${String(count)} octets, found ${String(octets.length)}`);
+  }
+  let text = '';
+  for (let i = 0; i < count; i++) {
+    const octet = octets[i] ?? 0;
+    if (i > 0) text += '-';
+    text += UPPER_DIGITS.charAt(octet >> 4) + UPPER_DIGITS.charAt(octet & 0xf);
+  }
+  return text;
+}
+
+/**
+ * The text of an EUI-48 address in RFC 9542 section 1.1's notation: each octet as two upper-case
+ * hexadecimal digits, successive octets separated by a hyphen, as in `00-00-5E-00-53-01`. The
+ * array is read and not kept.
+ *
+ * @throws RangeError if `octets` does not hold exactly 6
+ * @throws TypeError if `octets` is not a `Uint8Array`
+ */
+export function eui48Text(octets: Uint8Array): string {
+  return write(octets, 6);
+}
+
+/**
+ * The text of an EUI-64 address in RFC 9542 section 1.1's notation: each octet as two upper-case
+ * hexadecimal digits, successive octets separated by a hyphen, as in `02-00-5E-10-00-00-00-01`.
+ * The array is read and not kept.
+ *
+ * @throws RangeError if `octets` does not hold exactly 8
+ * @throws TypeError if `octets` is not a `Uint8Array`
+ */
+export function eui64Text(octets: Uint8Array): string {
+  return write(octets, 8);
 }

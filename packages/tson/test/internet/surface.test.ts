@@ -53,6 +53,8 @@ describe('the surface of the library', () => {
         'parseEui64',
         'tryParseEui64',
         'isValidEui64',
+        'eui48Text',
+        'eui64Text',
         // Host names.
         'parseHostName',
         'tryParseHostName',

@@ -79,8 +79,10 @@ export {
   type ResolvedInternetAddressParserOptions,
 } from './addressParser.js';
 
-// EUI-48 and EUI-64 addresses, to their octets.
+// EUI-48 and EUI-64 addresses, to their octets and from them.
 export {
+  eui48Text,
+  eui64Text,
   isValidEui48,
   isValidEui64,
   parseEui48,
