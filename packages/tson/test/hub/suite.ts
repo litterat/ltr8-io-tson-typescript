@@ -8,8 +8,10 @@
  * fault of the suite, never a failed case), and hands each well-formed case to the judge a
  * library's test gives it. {@link describeHubSuite} is what a library's test calls.
  *
- * A JavaScript string holds a lone surrogate, so no case is skipped by the rule for them: a
- * text written as an array of code points is read to the string of those code points.
+ * A case is skipped only where it asks what the port declares it cannot be asked, a capability
+ * it lacks ({@link capabilitiesOf}). A JavaScript string holds a lone surrogate, so a text
+ * written as an array of code points is read to the string of those code points and its case is
+ * asked.
  */
 
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -68,6 +70,35 @@ export interface HubCase {
   readonly written?: string;
 }
 
+/** What a case asks that a port may be unable to be asked, the first of the contract's two. */
+export const OCTETS_CAPABILITY = 'octets';
+/** A text that is no sequence of Unicode scalar values. */
+export const LONE_SURROGATES_CAPABILITY = 'lone_surrogates';
+
+/**
+ * The capabilities a case marks by its content: `octets` where it holds octets,
+ * `lone_surrogates` where its text or its written text holds a lone surrogate, and a writer's
+ * reason, named as the reason is, where it is a value refused for that reason.
+ */
+export function capabilitiesOf(c: HubCase): readonly string[] {
+  const marks: string[] = [];
+  if (c.octets !== undefined) marks.push(OCTETS_CAPABILITY);
+  if (
+    (c.input !== undefined && hasLoneSurrogate(c.input)) ||
+    (c.written !== undefined && hasLoneSurrogate(c.written))
+  ) {
+    marks.push(LONE_SURROGATES_CAPABILITY);
+  }
+  if (c.value !== undefined && c.refused?.reason !== undefined) marks.push(c.refused.reason);
+  return marks;
+}
+
+/**
+ * The capabilities a port declares it lacks, each with why. A reader skips exactly the cases
+ * they mark, and one that marks no case of the suite fails it.
+ */
+export type Declarations = Readonly<Record<string, string>>;
+
 /** Judges one case against the library, answering what differed, empty where the case holds. */
 export type Judge = (c: HubCase) => readonly string[];
 
@@ -103,8 +134,10 @@ export interface Report {
   readonly files: number;
   readonly run: number;
   readonly passed: number;
-  /** Cases skipped by the rule for lone surrogates: none, since a string here holds one. */
+  /** Cases skipped, each marked by a capability the port declares it lacks. */
   readonly skipped: number;
+  /** The declared capabilities that mark no case of the suite, each of which fails the reader. */
+  readonly idle: readonly string[];
   readonly failures: readonly Failure[];
   readonly faults: readonly Fault[];
 }
@@ -614,21 +647,43 @@ export function judgeFile(file: SuiteFile, judge: Judge): readonly Failure[] {
   return failures;
 }
 
-/** Reads the suite in `directory` and judges every case of it. */
+/**
+ * The file with the cases a declaration marks taken out, and each declaration that marked one
+ * added to `met`.
+ */
+function asked(file: SuiteFile, declared: Declarations, met: Set<string>): SuiteFile {
+  const cases = file.cases.filter((c) => {
+    const marks = capabilitiesOf(c).filter((mark) => mark in declared);
+    for (const mark of marks) met.add(mark);
+    return marks.length === 0;
+  });
+  return { ...file, cases };
+}
+
+/**
+ * Reads the suite in `directory` and judges every case of it but those a capability in
+ * `declared` marks.
+ */
 export function runSuite(
   directory: string,
   formats: Readonly<Record<string, Format>>,
   judge: Judge,
+  declared: Declarations = {},
 ): Report {
   const suite = readSuite(directory, formats);
-  const failures = suite.files.flatMap((file) => judgeFile(file, judge));
-  const run = suite.files.reduce((sum, file) => sum + file.cases.length, 0);
+  const met = new Set<string>();
+  const files = suite.files.map((file) => asked(file, declared, met));
+  const failures = files.flatMap((file) => judgeFile(file, judge));
+  const count = (of: readonly SuiteFile[]): number =>
+    of.reduce((sum, file) => sum + file.cases.length, 0);
+  const run = count(files);
   return {
     directory,
     files: suite.files.length,
     run,
     passed: run - failures.length,
-    skipped: 0,
+    skipped: count(suite.files) - run,
+    idle: Object.keys(declared).filter((capability) => !met.has(capability)),
     failures,
     faults: [...suite.faults, ...suite.files.flatMap((file) => file.faults)],
   };
@@ -642,6 +697,7 @@ export function reportText(hub: string, report: Report): string {
       `${String(report.failures.length)} failed, ${String(report.skipped)} skipped, ` +
       `${String(report.faults.length)} faults`,
     ...report.faults.map((f) => `  fault of the suite: ${f.file}: ${f.fault}`),
+    ...report.idle.map((capability) => `  declared, and marking no case: ${capability}`),
     ...report.failures.map((f) => `  ${f.id}: ${f.differences.join('; ')}`),
   ];
   return lines.join('\n');
@@ -656,14 +712,16 @@ export type Differences = Readonly<Record<string, string>>;
 
 /**
  * The tests of a hub's suite: one for each file, every case of it judged by `judge`, and a last
- * one of the totals. Where the hub is not found the tests are skipped, saying where it was
- * looked for, or fail where {@link REQUIRE} is set.
+ * one of the totals. A case marked by a capability in `declared` is skipped and counted. Where
+ * the hub is not found the tests are skipped, saying where it was looked for, or fail where
+ * {@link REQUIRE} is set.
  */
 export function describeHubSuite(
   hub: string,
   formats: Readonly<Record<string, Format>>,
   judge: Judge,
   differences: Differences = {},
+  declared: Declarations = {},
 ): void {
   const where = hubCases(hub);
   if ('missing' in where) {
@@ -687,7 +745,11 @@ export function describeHubSuite(
     let differing = 0;
     let judged = 0;
     const met = new Set<string>();
-    for (const file of suite.files) {
+    const lacked = new Set<string>();
+    let skipped = 0;
+    for (const whole of suite.files) {
+      const file = asked(whole, declared, lacked);
+      skipped += whole.cases.length - file.cases.length;
       it(`${file.name}: ${String(file.cases.length)} cases`, () => {
         const failures = new Map(judgeFile(file, judge).map((f) => [f.id, f.differences]));
         const said = file.faults.map((f) => `fault of the suite: ${f.fault}`);
@@ -717,7 +779,8 @@ export function describeHubSuite(
       const report =
         `${hub}'s suite at ${suite.directory}: ${String(judged)} files, ${String(run)} cases run, ` +
         `${String(run - failed - differing)} passed, ${String(failed)} failed, ` +
-        `${String(differing)} listed as differences, 0 skipped, ${String(faults.length)} faults`;
+        `${String(differing)} listed as differences, ${String(skipped)} skipped, ` +
+        `${String(faults.length)} faults`;
       console.log(report);
       // A run that filtered out a file's test would otherwise total a part of the suite as the
       // whole.
@@ -727,6 +790,10 @@ export function describeHubSuite(
       expect(
         Object.keys(differences).filter((id) => !met.has(id)),
         'each listed difference names a case of the suite',
+      ).toEqual([]);
+      expect(
+        Object.keys(declared).filter((capability) => !lacked.has(capability)),
+        'each declared capability marks a case of the suite',
       ).toEqual([]);
     });
   });

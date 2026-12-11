@@ -205,20 +205,6 @@ export function yearUnwritten(value: PlainDate): boolean {
   return Number.isInteger(value.year) && (value.year < 0 || value.year > LARGEST_YEAR);
 }
 
-/**
- * Whether the offset alone keeps a time from being one, by holding seconds: a number of minutes
- * that is not whole, within a day either way. Asked of a value whose fields are of their types.
- */
-export function offsetSecondsUnwritten(value: OffsetTime, name: string): boolean {
-  const offsetMinutes = value.offsetMinutes;
-  return (
-    Number.isFinite(offsetMinutes) &&
-    !Number.isInteger(offsetMinutes) &&
-    Math.abs(offsetMinutes) <= WIDEST_OFFSET_MINUTES &&
-    timeFault({ ...timeCopy(value), offsetMinutes: 0, unknownOffset: false }, name) === undefined
-  );
-}
-
 /** A copy of a time holding the fields of the type and no other. */
 export function timeCopy(time: OffsetTime): OffsetTime {
   return {

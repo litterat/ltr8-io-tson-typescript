@@ -4,9 +4,8 @@
  *
  * **The text is the datetime library's to judge** (`datetime/index.ts`): `HH:MM:SS`, an optional
  * fraction of one to nine digits, and a mandatory offset, `Z`, `z` or `±HH:MM`. A leap second,
- * second 60, is refused as §5.4 requires, and so is a fraction finer than a nanosecond. One step
- * is this processor's: an offset beyond ±18:00 is no value of `UtcOffset`, so its token is
- * refused as not a time (`host.ts`).
+ * second 60, is refused as §5.4 requires, and so is a fraction finer than a nanosecond. The
+ * offset is read as written, to RFC 3339's `±23:59`.
  *
  * **The facets are the library's too**, the options of a library parser built once, judged in
  * its order: `fraction_digits`, then `min`, `exclusive_min`, `max`, `exclusive_max`.
@@ -36,7 +35,7 @@ import { hostTime, libraryTime, readLibraryTime, writeTime } from './host.js';
  * type for error reporting, e.g. `'time'` for §5.4's unconstrained `time => !time_type {}`.
  *
  * `write` throws a `RangeError` for a host value that is no time, a field out of its range or an
- * offset beyond ±18:00: there is no token to write, and text made from it would not read back.
+ * offset beyond ±23:59: there is no token to write, and text made from it would not read back.
  *
  * @throws TsonInternalError if the facets admit no time, or `fraction_digits` is outside 0 to 9,
  *   which the coherence check refuses

@@ -4,9 +4,8 @@
  * **The text is the datetime library's to judge** (`datetime/index.ts`): RFC 3339 Appendix A's
  * `dur-date`, `dur-time` and `dur-week` with no `Y` or month-`M` component, an optional leading
  * `-`, a fraction on the seconds alone, any of D, H, M and S omitted and at least one present,
- * and the week form standing alone. One answer is this module's: a `T` is followed by a
- * component, as `dur-time` has it, where the library reads `P1DT` as `P1D`
- * (`host.ts`, `endsInBareT`).
+ * and the week form standing alone. A `T` is followed by a component, as `dur-time` has it, so
+ * `P1DT` is no duration.
  *
  * **The value space is a signed exact count of nanoseconds, of magnitude at most 2^63 - 1**
  * (§5.4), about 292 years, stated as a magnitude so that negating an admitted duration yields an
@@ -39,7 +38,7 @@ import type { DurationType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonDuration } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, coherent, limitOf, offGrid, offStep, spanBound } from './facets.js';
-import { endsInBareT, writeDurationNanoseconds } from './host.js';
+import { writeDurationNanoseconds } from './host.js';
 
 /** 2^63 - 1: the widest nanosecond magnitude a duration carries (§5.4). */
 const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;
@@ -85,9 +84,6 @@ export function createDurationParser(
   }
 
   function parse(text: string): Duration {
-    // Judged before the library reads the text, so that a token ending in a `T` with no component
-    // after it is not of the form whatever its magnitude.
-    if (endsInBareT(text)) throw notOfTheForm(text);
     const duration = tryParseDuration(text);
     if (duration !== undefined) return duration;
     // The library is asked why only once it has refused, and makes no error of its own.

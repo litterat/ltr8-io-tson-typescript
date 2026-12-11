@@ -930,7 +930,17 @@ function memberToken(text: string): { readonly text: string; readonly form: 'sin
   return { text, form: 'single-line' };
 }
 
-/** `bytes_type.encoding` carries no narrowing relation at all (§5.5, §5.7): a refinement may neither set nor change it, so the only legal comparison is equality -- an alphabet is a spelling, and another one is a fresh instance, never a tightening of this one. */
+/**
+ * `bytes_type.encoding` carries no narrowing relation at all (§5.5, §5.7): a refinement may
+ * neither set nor change it, so the only legal comparison is equality -- an alphabet is a
+ * spelling, and another one is a fresh instance, never a tightening of this one.
+ *
+ * `length` is settable once. §5.7 names no kind for an exact length, which is a floor and a
+ * ceiling at once, and the reference reads a bytes type's as settable once: a source's exact
+ * length admits one length, so a refinement stating another admits nothing its source admits.
+ * A range bound written over an inherited `length` is left to {@link bytesCoherence}, which
+ * refuses the pair where no length satisfies both.
+ */
 function bytesNarrows(source: BytesType, refined: BytesType): string[] {
   const out: string[] = [];
   if (source.encoding !== refined.encoding) {
@@ -940,14 +950,34 @@ function bytesNarrows(source: BytesType, refined: BytesType): string[] {
   }
   checkAtLeast(out, 'min_length', source.minLength, refined.minLength, compareBigint);
   checkAtMost(out, 'max_length', source.maxLength, refined.maxLength, compareBigint);
+  if (source.length !== undefined && refined.length !== source.length) {
+    const stated = refined.length === undefined ? '(unset)' : refined.length.toString();
+    out.push(
+      `length ${stated} replaces the source's own ${source.length.toString()}; an exact length is not re-settable`,
+    );
+  }
   return out;
 }
 
+/**
+ * The lengths count octets (§5.5). An exact length and a range are each legal alone and admit
+ * nothing together where the one falls outside the other, so the pair is refused (§7.4).
+ */
 function bytesCoherence(t: BytesType): string[] {
   const out: string[] = [];
   checkNonNegative(out, 'min_length', t.minLength);
   checkNonNegative(out, 'max_length', t.maxLength);
   checkOrdered(out, 'min_length', t.minLength, 'max_length', t.maxLength, compareBigint);
+  checkNonNegative(out, 'length', t.length);
+  const { length, minLength, maxLength } = t;
+  if (length !== undefined) {
+    if (minLength !== undefined && length < minLength) {
+      out.push(`length ${length.toString()} is below min_length ${minLength.toString()}`);
+    }
+    if (maxLength !== undefined && length > maxLength) {
+      out.push(`length ${length.toString()} is above max_length ${maxLength.toString()}`);
+    }
+  }
   return out;
 }
 

@@ -25,7 +25,7 @@ SUITE_REPO="https://github.com/litterat/ltr8-io-tson-test-suite"
 # 2026 Revision 40 baseline: one directive (`!!import`) and a root tagged `!schema`, one namespace
 # per schema, the merged kernel with nested schema maps, types written in place, parametric
 # records, incomplete entries, dependent fields, and the extern.
-SUITE_PIN="87f4969c6ecc6f34d41b489c1da5c5c572072a2e"
+SUITE_PIN="659017eee5f0567ee29addca727f6b051b893961"
 
 if [ "${1:-}" = "--force" ]; then
   echo "==> --force: removing $REF_DIR"
@@ -72,7 +72,7 @@ HUB_ORG="https://github.com/ltr8-io"
 fetch_pinned hubs/ltr8-bytes       "$HUB_ORG/ltr8-bytes"       "60e1b20d596a433f3e9a34c915403427de458edb"
 fetch_pinned hubs/ltr8-uuid        "$HUB_ORG/ltr8-uuid"        "95861ff076680994465ad36492b847bde04e22a5"
 fetch_pinned hubs/ltr8-number      "$HUB_ORG/ltr8-number"      "52869ca8e8675ed8cb40aea7b8d4249a0e044168"
-fetch_pinned hubs/ltr8-datetime    "$HUB_ORG/ltr8-datetime"    "ad847f7c366211db4777f269163766265273d607"
+fetch_pinned hubs/ltr8-datetime    "$HUB_ORG/ltr8-datetime"    "1be93e233be6c3a13251b4dc11c12f4f7af33111"
 fetch_pinned hubs/ltr8-http        "$HUB_ORG/ltr8-http"        "f94a1a2423ecaa2ad5c7efadeeece9cad46e9c60"
 fetch_pinned hubs/ltr8-jsonpointer "$HUB_ORG/ltr8-jsonpointer" "bc48c231dec83da46220136661517b1528a45937"
 fetch_pinned hubs/ltr8-internet    "$HUB_ORG/ltr8-internet"    "65fa6b61a07fc9dfb8dcbcb17df0d344d02bf456"

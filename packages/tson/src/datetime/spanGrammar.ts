@@ -100,8 +100,11 @@ export function scanDuration(text: string, explain: boolean): Duration | Refused
       );
     }
     i++;
-    // A `T` may end the text: after a day it is the day alone, and with no component before it
-    // either the text is refused below for holding none at all.
+    // RFC 3339's `dur-time` puts a component after every `T`. With none before it either, the
+    // text is refused below for holding none at all.
+    if (i === to && any) {
+      return refused(explain, true, 'END', i, DIGIT, text);
+    }
     let passed = 0;
     while (i < to) {
       if (!isDigit(text.charCodeAt(i))) {

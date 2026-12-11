@@ -163,6 +163,10 @@ function unwritten(write: () => string): { type: unknown; reason: unknown; messa
     if (e instanceof DateTimeTextError || e instanceof SpanTextError) {
       return { type: e.constructor, reason: e.reason, message: e.message };
     }
+    // A value that is none of its type: no refusal of the form's, and so no reason.
+    if (e instanceof RangeError) {
+      return { type: e.constructor, reason: undefined, message: e.message };
+    }
     throw e;
   }
   throw new Error('nothing was refused');
@@ -188,22 +192,25 @@ describe('a value whose fields hold what the form does not write', () => {
       time(12, 0, 0, 0, -3601 / 60),
       `time.offsetMinutes is ${String(-3601 / 60)}, not an integer from -1439 to 1439`,
     ],
-  ])('refuses the time %j for the seconds of its offset', (value, message) => {
+  ])('the time %j, its offset no whole number of minutes, is no time', (value, message) => {
+    // An offset is whole minutes, as RFC 3339's is: one that is not is out of its range, and
+    // no value the form leaves unwritten.
     expect(unwritten(() => timeText(value))).toEqual({
-      type: DateTimeTextError,
-      reason: 'OFFSET_SECONDS',
+      type: RangeError,
+      reason: undefined,
       message,
     });
   });
 
-  it('refuses a date-time for its year before the seconds of its offset', () => {
+  it('refuses a date-time for its year before the offset is judged', () => {
     expect(unwritten(() => dateTimeText(dateTime(10_000, 1, 1, 12, 0, 0, 0, 0.5))).reason).toBe(
       'YEAR',
     );
     expect(unwritten(() => dateTimeText(dateTime(-5, 1, 1, 12, 0, 0, 0, 0))).reason).toBe('YEAR');
-    expect(unwritten(() => dateTimeText(dateTime(2026, 1, 31, 12, 0, 0, 0, 0.5))).reason).toBe(
-      'OFFSET_SECONDS',
-    );
+    expect(unwritten(() => dateTimeText(dateTime(2026, 1, 31, 12, 0, 0, 0, 0.5)))).toMatchObject({
+      type: RangeError,
+      reason: undefined,
+    });
   });
 
   it.each([LONGEST + 1n, -LONGEST - 1n, 400_000n * NANOS_PER_DAY, -(2n ** 63n)])(

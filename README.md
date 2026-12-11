@@ -4,7 +4,7 @@ A TypeScript implementation of **TSON** (Typed Schema Object Notation), for Node
 browsers, with **two runtime dependencies**, the I-Regexp library `@ltr8/iregex` and the Unicode
 identifier library `@ltr8/unicode-identifier`, which have none.
 
-> **Status: all three spec parts implemented, including the Part 3 JSON encoding; 1458/1458 shared
+> **Status: all three spec parts implemented, including the Part 3 JSON encoding; 1485/1485 shared
 > conformance subjects passing at the pinned suite commit, Class 1 and Class 2.** See
 > [STATUS.md](STATUS.md) for the full checklist. Not yet published to npm, though the packaging is
 > ready: `publint` and `arethetypeswrong` run in CI on every commit, and a browser-bundle smoke test
@@ -361,7 +361,7 @@ npm run typecheck
 npm run lint
 npm run format:check
 npm test                        # unit
-npm run test:conformance        # 1458 shared subjects, at the pinned suite commit
+npm run test:conformance        # 1485 shared subjects, at the pinned suite commit
 npm run build                   # tsup, ESM + CJS + dts, both packages
 ```
 

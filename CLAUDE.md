@@ -26,13 +26,13 @@ port is written against:
   port target cannot move underneath the work. Its `spec/` holds the spec snapshots, the six
   live bundled schemas `spec/m/{meta,numeric,temporal,net,core,policy}.tn` (`meta.tn` is the kernel)
   and the `*-resolved.tn` resolver-output fixtures of the first five, under `spec/fixtures/`.
-- `.references/ltr8-io-tson-test-suite` — the shared, language-agnostic conformance corpus, 1458
-  subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (319: `lexer`, `parser`, `reader`,
-  `resolver`, `vocabulary` and `identity`) and Class 2 (1139: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
+- `.references/ltr8-io-tson-test-suite` — the shared, language-agnostic conformance corpus, 1485
+  subjects over `tests/<class>/<layer>/<bucket>/`: Class 1 (325: `lexer`, `parser`, `reader`,
+  `resolver`, `vocabulary` and `identity`) and Class 2 (1160: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
 - `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under
-  `packages/tson/src/`, for its `conformance/cases/`: 19,882 stated cases that every port of a
+  `packages/tson/src/`, for its `conformance/cases/`: 19,874 stated cases that every port of a
   library answers alike. **Pinned**, each to a commit of its `main`. The contract of a suite is
   the section between the `common` markers of a hub's `conformance/cases/README.md`, and
   `packages/tson/test/hub/suite.ts` is that contract's reader.
@@ -154,7 +154,10 @@ weight:
   the field is `declare readonly index?: number`, absent and never `-1`. A case is never
   changed. Where the library answers otherwise and should, the case's id is listed in the
   `differences` argument of `describeHubSuite`, where it must differ, with the entry of
-  `questions/<name>.md` that argues it; none is listed today. `test/hub/planted.test.ts` plants
+  `questions/<name>.md` that argues it; none is listed today. A case is skipped only where it
+  asks what a port cannot be asked: a capability (`octets`, `lone_surrogates`, a writer's
+  reason) the port declares it lacks, in the `declared` argument, which must mark a case. This
+  port declares none. `test/hub/planted.test.ts` plants
   wrong answers and breaches of the contract in a copy of a suite and holds the reader to
   reporting exactly those. Moving a hub's pin is a deliberate commit, as moving the corpus's is.
 

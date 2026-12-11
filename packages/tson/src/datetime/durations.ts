@@ -105,8 +105,8 @@ const DURATION: Kind<Duration> = {
  * `T` and a time part of hours, minutes and seconds, each optional and in that order, with at
  * least one component in all: `P1D`, `PT36H`, `P1DT12H`, `PT1H30S`, `PT0.5S`. Only the seconds
  * take a fraction, of one to nine digits after a `.`; a number has any count of digits, leading
- * zeros among them; the designators are upper case. A `T` may end the text after a day, `P1DT`
- * being `P1D`, which neither RFC 3339 nor XML Schema admits.
+ * zeros among them; the designators are upper case. A `T` is followed by a component, as both
+ * grammars have it, so `P1DT` is refused.
  *
  * A day is 24 hours and a week seven days, so the value is a count of nanoseconds and `PT90M`,
  * `PT1H30M` and `PT5400S` are one duration. A year or a month is refused, having no fixed

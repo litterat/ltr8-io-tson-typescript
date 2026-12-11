@@ -5,9 +5,8 @@
  * **The text is the datetime library's to judge** (`datetime/index.ts`): a `date`, a `T` or a
  * `t`, and a `time`, each as its own atom reads it. A space in place of the `T` is refused: RFC
  * 3339's `date-time` names the separator, and a space is another profile's. A leap second and a
- * fraction finer than a nanosecond are refused as a `time`'s are, and one step is this
- * processor's: an offset beyond ±18:00 is no value of `UtcOffset`, so its token is refused as not
- * a datetime (`host.ts`).
+ * fraction finer than a nanosecond are refused as a `time`'s are, and the offset is read as
+ * written, to RFC 3339's `±23:59`.
  *
  * **The facets are the library's too**, the options of a library parser built once, judged in
  * its order: `fraction_digits`, then `min`, `exclusive_min`, `max`, `exclusive_max`. A bound
@@ -29,7 +28,7 @@ import { hostDateTime, libraryTime, readLibraryDateTime, writeDateTime } from '.
  * `datetime => !datetime_type {}`.
  *
  * `write` throws a `RangeError` for a host value that is no datetime, a field out of its range,
- * a year past 9999 or an offset beyond ±18:00 among them: there is no token to write, and text
+ * a year past 9999 or an offset beyond ±23:59 among them: there is no token to write, and text
  * made from it would not read back.
  *
  * @throws TsonInternalError if the facets admit no datetime, or `fraction_digits` is outside 0 to

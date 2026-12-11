@@ -160,9 +160,8 @@ export function timeRefusal(text: string | Uint8Array): DateTimeSyntaxRefusal | 
  * `12:00:00.500`) and none for a whole second, an offset of zero written `Z`, and the unknown
  * local offset `-00:00`.
  *
- * @throws DateTimeTextError if its offset is not a whole number of minutes, where the form's is
- *   hours and minutes: reason `OFFSET_SECONDS`
- * @throws RangeError if a field of it is otherwise out of its range
+ * @throws RangeError if a field of it is out of its range, an offset that is not a whole number
+ *   of minutes among them
  * @throws TypeError if `time` is not a time by its types
  */
 export function timeText(time: OffsetTime): string {

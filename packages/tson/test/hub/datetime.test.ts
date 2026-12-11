@@ -112,11 +112,8 @@ function format(
 
 const FORMATS: Readonly<Record<string, Format>> = {
   date: format(BOUNDS, DATE_TIME_REASONS, ['YEAR']),
-  time: format([...BOUNDS, 'fraction_digits'], DATE_TIME_REASONS, ['OFFSET_SECONDS']),
-  'date-time': format([...BOUNDS, 'fraction_digits'], DATE_TIME_REASONS, [
-    'YEAR',
-    'OFFSET_SECONDS',
-  ]),
+  time: format([...BOUNDS, 'fraction_digits'], DATE_TIME_REASONS, []),
+  'date-time': format([...BOUNDS, 'fraction_digits'], DATE_TIME_REASONS, ['YEAR']),
   duration: format([...BOUNDS, 'fraction_digits', 'multiple_of'], SPAN_REASONS, ['MAGNITUDE']),
   period: format([...BOUNDS, 'multiple_of'], SPAN_REASONS, ['MONTHS_RANGE']),
 };
@@ -255,26 +252,23 @@ function dateOf(fields: Readonly<Record<string, Json>>): PlainDate {
 }
 
 /**
- * A time as a case states one: the fraction is one count of nanoseconds, where the library's is
- * three fields of three digits, and the offset is in seconds, where the library's is in minutes.
+ * A time as a case states one: `nanosecond` is the whole fraction as one count of nanoseconds,
+ * where the library's is three fields of three digits.
  */
 function timeFields(time: OffsetTime): Record<string, Json> {
   return {
     hour: time.hour,
     minute: time.minute,
     second: time.second,
-    nano: time.millisecond * 1_000_000 + time.microsecond * 1_000 + time.nanosecond,
-    offset_seconds: time.offsetMinutes * 60,
+    nanosecond: time.millisecond * 1_000_000 + time.microsecond * 1_000 + time.nanosecond,
+    offset_minutes: time.offsetMinutes,
     unknown_offset: time.unknownOffset === true,
   };
 }
 
-/**
- * The library's time of a case's fields. An offset with seconds is a number of minutes that is
- * not whole, which the library's value holds and its form does not write.
- */
+/** The library's time of a case's fields. */
 function timeOf(fields: Readonly<Record<string, Json>>): OffsetTime {
-  const nano = integer(fields, 'nano');
+  const nano = integer(fields, 'nanosecond');
   return {
     hour: integer(fields, 'hour'),
     minute: integer(fields, 'minute'),
@@ -282,12 +276,10 @@ function timeOf(fields: Readonly<Record<string, Json>>): OffsetTime {
     millisecond: Math.trunc(nano / 1_000_000),
     microsecond: Math.trunc(nano / 1_000) % 1_000,
     nanosecond: nano % 1_000,
-    offsetMinutes: integer(fields, 'offset_seconds') / 60,
+    offsetMinutes: integer(fields, 'offset_minutes'),
     ...(fields.unknown_offset === true ? { unknownOffset: true } : {}),
   };
 }
-
-const NANOS_PER_SECOND = 1_000_000_000n;
 
 const DATE: Kit<PlainDate> = {
   name: 'Date',
@@ -366,17 +358,9 @@ const DURATION: Kit<Duration> = {
       ...fractionDigits(options),
       ...multipleOf(options, parseDuration),
     }),
-  // A floor division, as the cases state a duration: -PT1.5S is -2 seconds and 500000000.
-  fields: (duration) => {
-    const nano = ((duration.nanoseconds % NANOS_PER_SECOND) + NANOS_PER_SECOND) % NANOS_PER_SECOND;
-    return {
-      seconds: Number((duration.nanoseconds - nano) / NANOS_PER_SECOND),
-      nano: Number(nano),
-    };
-  },
-  value: (fields) => ({
-    nanoseconds: big(fields, 'seconds') * NANOS_PER_SECOND + big(fields, 'nano'),
-  }),
+  // One signed count of nanoseconds, a string in a case since it may pass 2^53 - 1.
+  fields: (duration) => ({ nanoseconds: duration.nanoseconds.toString() }),
+  value: (fields) => ({ nanoseconds: big(fields, 'nanoseconds') }),
   syntax: spanSyntax,
   constraint: (thrown) =>
     thrown instanceof DurationConstraintError ? optionName(thrown.constraint) : undefined,
