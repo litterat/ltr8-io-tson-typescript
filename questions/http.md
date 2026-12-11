@@ -41,6 +41,7 @@ subtype named by RFC 6838's `restricted-name`, with RFC 6839's structured syntax
 | A refusal that names no position         | `index()` is -1                              | `error.index` is absent                                       |
 | The fourteen reasons                     | `NO_SLASH` … `DUPLICATE_PARAMETER`           | the same fourteen, as strings                                 |
 | What is wrong, in words                  | `detail()`                                   | `error.detail`                                                |
+| Why, and where, without an exception     | `MediaTypeRefusal`, passed to `parse`        | `mediaTypeRefusal(text)`, `parser.refusal(text)`, frozen data |
 | The text refused                         | `text()`                                     | none: the message quotes its first 80 units, escaped          |
 | A media type the options refuse          | `MediaTypeConstraintException`               | `MediaTypeConstraintError extends RangeError`                 |
 | Which option, and the media type it read | `constraint()` → `Constraint`, `mediaType()` | `error.constraint` → `MediaTypeConstraint`, `error.mediaType` |
@@ -385,21 +386,49 @@ message }`, and `mediaTypeParser` throws `RangeError(first.message)`. The messag
   are this port's.
 - **Needs:** the shape and the two codes confirmed, or the Java given a `validate` to copy.
 
-## What the library does not port
+## A refusal without an exception, and what the library does not port
 
-- **Java:** `MediaTypeParser.parse(text, from, to, value, refusal)` and its `(text, value,
-refusal)` form; `MediaTypeValue`, `MediaTypeRefusal`, `MediaTypeReader` and
-  `MediaTypeParser.reader`; `MediaType.of(text, from, to, slash, subtypeEnd)`; the static
-  `MediaTypeSyntaxException.detail(text, from, to, reason, index)`; `text()`; `hashCode`;
+- **Java:** `MediaTypeParser.parse(text, value, refusal)`, and its form over a range of the
+  text, call the caller's `MediaTypeRefusal` in place of throwing:
+  `syntax(text, from, to, reason, index)`, the index -1 where the reason names none, and
+  `constraint(text, from, to, constraint, slash, subtypeEnd)`. The static
+  `MediaTypeSyntaxException.detail(text, from, to, reason, index)` words the first. Beside them:
+  `MediaTypeValue`, `MediaTypeReader` and `MediaTypeParser.reader`;
+  `MediaType.of(text, from, to, slash, subtypeEnd)`; `text()`; `hashCode`;
   `MediaTypeParser.ANY`; and `MediaTypeParseAllocationTest` with the README's allocation table.
-- **Here:** none of them. A parser's `tryParse` and `isValid` build no error, the one saving of
-  those forms that carries over. What `MediaTypeRefusal.constraint` gives its caller, the media
-  type an option refused so that the caller may admit it after all, is
-  `MediaTypeConstraintError.mediaType` and `parser.violation(mediaType)`.
-- **Why:** they exist to read a range of a larger `CharSequence` and to refuse without
-  allocating on the JVM. A JavaScript caller slices, and has no allocation contract to hold.
-- **Needs:** none, unless a port to a language without a garbage collector needs the pattern
-  named in the map of questions.
+- **Here:** the refusal is answered as data, and nothing is passed in. `mediaTypeRefusal(text)`
+  beside `parseMediaType`, and `parser.refusal(text)` on a parser, answer `undefined` where the
+  read would return a media type, and otherwise a frozen object with no error made:
+  - `MediaTypeSyntaxRefusal`, `{ reason, index, detail }`, where the text is not a media type:
+    what a `MediaTypeSyntaxError` states, `index` in UTF-16 units and absent for `NO_SLASH`;
+  - `MediaTypeConstraintRefusal`, `{ constraint, mediaType }`, of a parser alone, where the
+    text is a media type and an option refuses it: what a `MediaTypeConstraintError` states.
+
+  `MediaTypeRefusal` is the two, told apart by `'reason' in refusal`. The answer and the error
+  of the raising read come from one scan and one wording, so they cannot differ, and
+  `test/http/refusal.test.ts` holds them equal over generated texts. What is no string is a
+  `TypeError`, as it is of `parse`. `isMediaTypeName` has no raising read and so no refusal.
+  The hub's test asks both wherever it asks the raising reads, a name alone as `NAME/x`.
+  TSON's atom asks `tryParse` and, of a text refused, the refusal, and words its one error
+  from that data; it catches no error of the library.
+
+  None of the rest is ported: the caller's value and reader, the ranges, `MediaType.of`, the
+  static `detail`, `text()`, `hashCode`, `MediaTypeParser.ANY`, and the allocation test. A
+  parser's `tryParse` and `isValid` build no error either. What `MediaTypeRefusal.constraint`
+  gives its caller, the media type an option refused so that the caller may admit it after
+  all, is the refusal's `mediaType`, `MediaTypeConstraintError.mediaType` and
+  `parser.violation(mediaType)`.
+
+- **Why:** the shape is the family's, ruled by the owner for the seven: one function beside each
+  `parse<X>` with its arguments and one on a parser, the data being what a hub case states
+  under `refused` and what the library's error carries beside it, here `detail` and the media
+  type. The Java passes functions in so that a refusal allocates nothing on the JVM; a
+  JavaScript caller has no allocation contract to hold and wants an answer to route on without
+  a `try`, and gets the error's data without the error and its stack. The ranges exist to read
+  part of a larger `CharSequence`, and a JavaScript caller slices.
+- **Needs:** none for the shape. Two costs stand as they are. A caller that asks `tryParse` and
+  then the refusal has a refused text scanned twice, no one function answering both the value
+  and the refusal. And `detail` is worded for every refusal, read or not.
 
 ## Would a host type change the answer?
 
