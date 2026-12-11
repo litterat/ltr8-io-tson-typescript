@@ -34,6 +34,15 @@ describe('the detail of a refusal', () => {
       `${'x'.repeat(128)}/html`,
       'has a type of 128 characters, and a type is 1 to 127 (RFC 6838 §4.2)',
     ],
+    // A length is stated in code points: 127 letters and a character of two units are 128.
+    [
+      `${'x'.repeat(127)}😀/html`,
+      'has a type of 128 characters, and a type is 1 to 127 (RFC 6838 §4.2)',
+    ],
+    [
+      `text/${'😀'.repeat(130)}`,
+      'has a subtype of 130 characters, and a subtype is 1 to 127 (RFC 6838 §4.2)',
+    ],
     [
       '-text/html',
       "has a type beginning with '-', and a type begins with a letter or digit (RFC 6838 §4.2)",

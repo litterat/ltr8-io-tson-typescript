@@ -102,6 +102,24 @@ export function tokenEnd(text: string, from: number): number {
 }
 
 /**
+ * The number of code points of the text over `[from, to)`: a character of two UTF-16 units is
+ * one, and so is a surrogate that stands alone.
+ */
+export function codePointCount(text: string, from: number, to: number): number {
+  let count = 0;
+  for (let i = from; i < to; i++, count++) {
+    const unit = text.charCodeAt(i);
+    if (unit >= 0xd800 && unit <= 0xdbff && i + 1 < to) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i++;
+      }
+    }
+  }
+  return count;
+}
+
+/**
  * The text with each of `A` to `Z` as its lower-case letter and every other character as it is.
  * The host's `toLowerCase` also maps characters beyond ASCII onto ASCII letters (the Kelvin sign
  * onto `k`), which would make two names equal that no RFC compares as equal.

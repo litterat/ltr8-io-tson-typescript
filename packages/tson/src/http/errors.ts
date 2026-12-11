@@ -1,4 +1,4 @@
-import { asciiLowerCase, isTchar, tokenEnd } from './chars.js';
+import { asciiLowerCase, codePointCount, isTchar, tokenEnd } from './chars.js';
 import {
   mediaTypeText,
   subtypeEnd,
@@ -100,11 +100,11 @@ function detailOf(reason: MediaTypeSyntaxReason, index: number, text: string): s
     case 'MEDIA_RANGE':
       return "is a media range, Accept's pattern over media types, and not a media type";
     case 'TYPE_LENGTH':
-      return length('type', slash(text));
+      return length('type', codePointCount(text, 0, slash(text)));
     case 'TYPE_CHARACTER':
       return character('type', text, index, index === 0);
     case 'SUBTYPE_LENGTH':
-      return length('subtype', subtypeEnd(text, index) - index);
+      return length('subtype', codePointCount(text, index, subtypeEnd(text, index)));
     case 'SUBTYPE_CHARACTER':
       return character('subtype', text, index, index === slash(text) + 1);
     case 'TRAILING_WHITESPACE':
@@ -126,8 +126,8 @@ function detailOf(reason: MediaTypeSyntaxReason, index: number, text: string): s
   }
 }
 
-function length(part: string, units: number): string {
-  return `has a ${part} of ${String(units)} characters, and a ${part} is 1 to 127 (RFC 6838 §4.2)`;
+function length(part: string, characters: number): string {
+  return `has a ${part} of ${String(characters)} characters, and a ${part} is 1 to 127 (RFC 6838 §4.2)`;
 }
 
 function character(part: string, text: string, index: number, first: boolean): string {
