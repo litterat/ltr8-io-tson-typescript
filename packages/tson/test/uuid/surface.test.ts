@@ -20,6 +20,7 @@ describe('the surface of the library', () => {
         'tryParseUuid',
         'uuidOptionViolations',
         'uuidParser',
+        'uuidRefusal',
         // What the bits mean.
         'uuidEpochMilliseconds',
         'uuidTimestamp',

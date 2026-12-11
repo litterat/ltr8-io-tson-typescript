@@ -27,13 +27,13 @@ import {
   dateTimeInstant,
   dateTimeText,
   durationText,
-  parsePeriod,
+  periodRefusal,
   periodText,
-  SpanSyntaxError,
   timeText,
   tryParseDate,
   tryParseDateTime,
   tryParseDuration,
+  tryParsePeriod,
   tryParseTime,
   type OffsetDateTime,
   type OffsetTime,
@@ -255,11 +255,10 @@ export function writeDurationNanoseconds(nanoseconds: bigint): string {
  * optional `-`, `P`, and digits before a `Y`, an `M`, or both in that order.
  */
 export function readPeriodMonths(text: string): bigint | undefined {
-  try {
-    return BigInt(parsePeriod(text).months);
-  } catch (e) {
-    if (!(e instanceof SpanSyntaxError) || e.reason !== 'MONTHS_RANGE') return undefined;
-  }
+  const period = tryParsePeriod(text);
+  if (period !== undefined) return BigInt(period.months);
+  // The library is asked why only once it has refused, and makes no error.
+  if (periodRefusal(text)?.reason !== 'MONTHS_RANGE') return undefined;
   const negative = text.startsWith('-');
   const start = negative ? 2 : 1;
   const year = text.indexOf('Y');

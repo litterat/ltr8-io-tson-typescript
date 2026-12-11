@@ -55,6 +55,7 @@ those of tson-java's copy.
 | Why, and where                             | `reason()`, `index()`                                               | `error.reason`, `error.index`                                                    |         |
 | A UUID the options refuse                  | `UuidConstraintException`                                           | `UuidConstraintError`, a `RangeError`                                            | new     |
 | Which option, and the UUID                 | `constraint()`, `uuid()`                                            | `error.constraint`, `error.uuid`                                                 | new     |
+| Why and where, with no exception made      | `parse(text, value, refusal)`, the caller's `UuidRefusal`           | `uuidRefusal(text)`, `parser.refusal(text)` → frozen data or `undefined`         | differs |
 | Options no parser has                      | `IllegalArgumentException` from `build()`                           | `RangeError` from `uuidParser`                                                   | new     |
 | Octets that are not 16                     | `IllegalArgumentException`                                          | `RangeError`                                                                     |         |
 | An argument of the wrong type              | `NullPointerException` for null                                     | `TypeError`                                                                      |         |
@@ -258,16 +259,27 @@ port and tson-java's copy now differ on what a refusal states.
   caller's `UuidRefusal`, and `UuidParser.reader(value, refusal)` binds the two functions once
   (`CallerFunctionsTest`). `tson-atom`'s `UuidParser` uses it so that "a refused read builds one
   exception and not the library's as well".
-- **Here:** not ported. `tryParse` answers `undefined` with no reason; the reason and index come
-  only from a caught `UuidSyntaxError`. For a constraint there is `parser.violation(uuid)`, which
-  TSON's atom uses, so a UUID the `version` facet refuses makes one error. For text that is no
-  UUID the atom catches the library's error and throws TSON's: two errors, each with a stack
-  trace.
-- **Why:** the port's rules set the caller's functions aside as answers to JVM allocation. What they
-  carry that a JavaScript caller may want is the reason and index without a throw.
-- **Needs:** whether the family wants that as a function, such as one answering
-  `{ reason, index }` or `undefined` for a text. Not designed here, so that the seven libraries get
-  one shape.
+- **Here:** `uuidRefusal(text)` answers why and where `parseUuid` would refuse a text, a string
+  or its octets, as frozen data, `{ reason, index }`, and `undefined` where it would return a
+  UUID. `parser.refusal(text)` answers the same, and `{ constraint, uuid }` where the text is a
+  UUID and an option refuses it; `'reason' in refusal` tells the two apart. The types are
+  `UuidSyntaxRefusal`, `UuidConstraintRefusal` and `UuidRefusal`, their union. The data is what
+  the error states: the index counts UTF-16 units of a string and octets of an array, every
+  reason states one, and the UUID is the one `UuidConstraintError` carries. `parseUuid` throws
+  the error made from that data, so the two cannot disagree, and what is no text is a `TypeError`
+  from each. TSON's atom asks `tryParseUuid` and, only where that answers `undefined`,
+  `uuidRefusal`, so text that is no UUID makes one error; for the `version` facet it asks
+  `parser.violation(uuid)` of the UUID read. The caller's functions and the reader bound once
+  are not ported.
+- **Why:** the owner's ruling for the seven libraries: one function beside each `parse<X>`, with
+  its arguments, and one on each parser, answering as data what a hub's case states under
+  `refused`. The caller's functions answer JVM allocation; what they carry that a JavaScript
+  caller wants is the reason and index with no throw, and data gives it with no callback. The
+  hub's 1,686 cases are asked of both functions, of the string and of its octets
+  (`test/hub/uuid.test.ts`), and none differs.
+- **Needs:** the hub's word on the name: `UuidRefusal` is the caller's function in the Java and
+  the data here. A refusal as data is in no case's contract beyond what `refused` states, so the
+  `uuid` of a constraint refusal is held by this repository's tests alone.
 
 ## Hub: what its contract leaves to a second reader
 

@@ -1,5 +1,10 @@
 import { checkedEncoding, checkedOctets, checkedText, decode, isText } from './bytes.js';
-import { BytesConstraintError, BytesSyntaxError, type BytesConstraint } from './errors.js';
+import {
+  BytesConstraintError,
+  BytesSyntaxError,
+  type BytesConstraint,
+  type BytesRefusal,
+} from './errors.js';
 import { count, scan, type BytesEncoding } from './rfc4648.js';
 
 /**
@@ -82,6 +87,17 @@ export interface BytesParser {
    * that is not a string is answered `false`.
    */
   readonly isValid: (text: string) => boolean;
+
+  /**
+   * Why {@link parse} would refuse `text`, as data and without an error made, or `undefined`
+   * where it would return octets: where the text is not of the encoding, the reason and the
+   * index a `BytesSyntaxError` states, and where it is and an option refuses its octets, the
+   * constraint and the count a `BytesConstraintError` states. No array is made, and the answer
+   * is frozen.
+   *
+   * @throws TypeError if `text` is not a string
+   */
+  readonly refusal: (text: string) => BytesRefusal | undefined;
 
   /**
    * The first option the number of `octets` breaks, or `undefined` where every one admits it.
@@ -226,6 +242,17 @@ export function bytesParser(
       return (
         octets >= 0 && judge(octets) === undefined && scan(encoding, text, undefined) === undefined
       );
+    },
+    refusal(text: string): BytesRefusal | undefined {
+      const syntax = scan(encoding, checkedText(text), undefined);
+      if (syntax !== undefined) {
+        return Object.freeze(syntax);
+      }
+      const octets = count(encoding, text);
+      const broken = judge(octets);
+      return broken === undefined
+        ? undefined
+        : Object.freeze({ constraint: broken, count: octets });
     },
     violation(octets: Uint8Array): BytesConstraint | undefined {
       return judge(checkedOctets(octets).length);

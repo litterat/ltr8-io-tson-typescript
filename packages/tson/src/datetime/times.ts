@@ -1,5 +1,11 @@
 import { scanTime } from './dateTimeGrammar.js';
-import { TimeConstraintError, type TimeConstraint } from './errors.js';
+import {
+  dateTimeSyntaxError,
+  TimeConstraintError,
+  type DateTimeSyntaxRefusal,
+  type TimeConstraint,
+  type TimeRefusal,
+} from './errors.js';
 import {
   boundConflicts,
   boundsOutOfRange,
@@ -67,6 +73,15 @@ export interface TimeParser {
   /** Whether `parse` would return a time. */
   readonly isValid: (text: string | Uint8Array) => boolean;
   /**
+   * Why `parse` would refuse `text`, as data and without an error made, or undefined where it
+   * would return a time: where the text is no time, the reason, index and detail a
+   * `DateTimeSyntaxError` states, and where it is one and an option refuses it, the constraint and
+   * the time a `TimeConstraintError` states. The answer is frozen.
+   *
+   * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+   */
+  readonly refusal: (text: string | Uint8Array) => TimeRefusal | undefined;
+  /**
    * The first option `time` breaks, or undefined where every one admits it.
    *
    * @throws TypeError if `time` is not a time by its types
@@ -105,7 +120,12 @@ const TIME: Kind<OffsetTime> = {
  * @throws TypeError if `text` is neither a string nor a `Uint8Array`
  */
 export function parseTime(text: string | Uint8Array): OffsetTime {
-  return scanTime(requireText(text), true);
+  const read = requireText(text);
+  const time = scanTime(read, true);
+  if ('reason' in time) {
+    throw dateTimeSyntaxError(time, read);
+  }
+  return time;
 }
 
 /**
@@ -119,6 +139,19 @@ export function tryParseTime(text: string | Uint8Array): OffsetTime | undefined 
 /** Whether `parseTime` would return a time. It throws nothing. */
 export function isValidTime(text: string | Uint8Array): boolean {
   return tryParseTime(text) !== undefined;
+}
+
+/**
+ * Why and where `parseTime` would refuse `text`, as data and without an error made, or
+ * undefined where it would return a time. The answer is frozen, and is what the
+ * `DateTimeSyntaxError` of `parseTime` states: the same reason, index and detail, the index
+ * counting the UTF-16 units of a string and the octets of a `Uint8Array`.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ */
+export function timeRefusal(text: string | Uint8Array): DateTimeSyntaxRefusal | undefined {
+  const time = scanTime(requireText(text), true);
+  return 'reason' in time ? time : undefined;
 }
 
 /**
@@ -204,6 +237,14 @@ export function timeParser(options: TimeOptions = {}): TimeParser {
     },
     tryParse,
     isValid: (text: string | Uint8Array): boolean => tryParse(text) !== undefined,
+    refusal: (text: string | Uint8Array): TimeRefusal | undefined => {
+      const time = scanTime(requireText(text), true);
+      if ('reason' in time) {
+        return time;
+      }
+      const broken = judge(time);
+      return broken === undefined ? undefined : Object.freeze({ constraint: broken, time });
+    },
     violation: (time: OffsetTime): TimeConstraint | undefined => {
       required(time, 'time', timeFault);
       return judge(time);

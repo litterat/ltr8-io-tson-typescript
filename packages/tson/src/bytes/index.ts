@@ -18,7 +18,7 @@
 export { BYTES_ENCODINGS, type BytesEncoding } from './rfc4648.js';
 
 // Octets from their text and to it.
-export { bytesText, isValidBytes, parseBytes, tryParseBytes } from './bytes.js';
+export { bytesRefusal, bytesText, isValidBytes, parseBytes, tryParseBytes } from './bytes.js';
 
 // A parser that also judges how many octets there are.
 export {
@@ -30,10 +30,13 @@ export {
   type BytesParserOptions,
 } from './parser.js';
 
-// Why a text, or a number of octets, was refused.
+// Why a text, or a number of octets, was refused: thrown, and as data.
 export {
   BytesConstraintError,
   BytesSyntaxError,
   type BytesConstraint,
+  type BytesConstraintRefusal,
+  type BytesRefusal,
   type BytesSyntaxReason,
+  type BytesSyntaxRefusal,
 } from './errors.js';

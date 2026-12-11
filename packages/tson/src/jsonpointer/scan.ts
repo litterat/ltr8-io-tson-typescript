@@ -1,10 +1,4 @@
-import type { JsonPointerSyntaxReason } from './errors.js';
-
-/** A refusal of a text: the reason, and the index in the unit of the text judged. */
-export interface Fault {
-  readonly reason: JsonPointerSyntaxReason;
-  readonly index: number;
-}
+import type { JsonPointerSyntaxRefusal } from './errors.js';
 
 const SLASH = 0x2f;
 const TILDE = 0x7e;
@@ -59,12 +53,12 @@ export function loneSurrogateIndex(text: string): number | undefined {
  * layer; a refusal of the pointer is held, so that a lone surrogate after it is still the one
  * given.
  */
-export function scanText(text: string): Fault | undefined {
+export function scanText(text: string): JsonPointerSyntaxRefusal | undefined {
   const length = text.length;
   if (length === 0) {
     return undefined;
   }
-  let syntax: Fault | undefined =
+  let syntax: JsonPointerSyntaxRefusal | undefined =
     text.charCodeAt(0) === SLASH ? undefined : { reason: 'START', index: 0 };
   for (let i = 0; i < length; i++) {
     const unit = text.charCodeAt(i);
@@ -84,12 +78,13 @@ export function scanText(text: string): Fault | undefined {
 }
 
 /** Judges a pointer's text in its UTF-8 octets, as {@link scanText} judges a string. */
-export function scanOctets(octets: Uint8Array): Fault | undefined {
+export function scanOctets(octets: Uint8Array): JsonPointerSyntaxRefusal | undefined {
   const length = octets.length;
   if (length === 0) {
     return undefined;
   }
-  let syntax: Fault | undefined = octets[0] === SLASH ? undefined : { reason: 'START', index: 0 };
+  let syntax: JsonPointerSyntaxRefusal | undefined =
+    octets[0] === SLASH ? undefined : { reason: 'START', index: 0 };
   let i = 0;
   while (i < length) {
     const octet = octets[i] ?? 0;
@@ -202,10 +197,10 @@ function encodedOctet(text: string | Uint8Array, i: number): number {
  * Every character the form admits is ASCII, so a string and octets differ only in what they
  * refuse, and both refuse a unit beyond ASCII as a character.
  */
-export function scanFragment(text: string | Uint8Array): Fault | undefined {
+export function scanFragment(text: string | Uint8Array): JsonPointerSyntaxRefusal | undefined {
   const length = text.length;
-  let encoding: Fault | undefined;
-  let syntax: Fault | undefined;
+  let encoding: JsonPointerSyntaxRefusal | undefined;
+  let syntax: JsonPointerSyntaxRefusal | undefined;
   let pending = 0;
   let least = 0x80;
   let greatest = 0xbf;

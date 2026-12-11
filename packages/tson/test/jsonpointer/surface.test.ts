@@ -18,6 +18,8 @@ describe('the surface of the library', () => {
         // The value from its text and from a fragment.
         'isValidJsonPointer',
         'isValidJsonPointerFragment',
+        'jsonPointerFragmentRefusal',
+        'jsonPointerRefusal',
         'parseJsonPointer',
         'parseJsonPointerFragment',
         'tryParseJsonPointer',

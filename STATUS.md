@@ -847,6 +847,9 @@ record for 'base', found an array`) names the terminal regardless of how many al
       `test/hub/suite.ts` reads a suite to the hubs' shared contract, `test/hub/<name>.test.ts`
       judges it, and none is listed as a difference. The hubs are pinned in
       `scripts/fetch-references.sh` and CI requires them
+- [x] Each library answers a text's refusal as data (`<x>Refusal(text)`, a parser's `refusal`),
+      held to every hub case, and each atom asks `tryParse` and then the refusal, building one
+      error
 - [x] The JSON lexer reads a number through the number library's JSON grammar, suspending
       inside the `Task` as before
 - [ ] The seven move to `@ltr8/<name>` packages, which changes the constraint that allows two

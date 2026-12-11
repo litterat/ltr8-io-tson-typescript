@@ -45,6 +45,7 @@ through `bytes/index.ts`.
 | Octets of a number the parser refuses    | `BytesConstraintException`, an `IllegalArgumentException` | `BytesConstraintError`, a `RangeError`                                                                                     |
 | Which length, and the number of octets   | `exception.constraint()`, `exception.count()`             | `error.constraint`, `error.count`                                                                                          |
 | The three constraints                    | `MIN_LENGTH`, `MAX_LENGTH`, `LENGTH`                      | the same three, as strings                                                                                                 |
+| Why, and where, with no exception made   | a caller's `BytesRefusal`, given to the read              | `bytesRefusal(text, encoding)`, `parser.refusal(text)`: frozen data, `undefined` where the text is read                    |
 | An argument of the wrong JavaScript type | the compiler's                                            | `TypeError` from `parse`, a writer and a factory; `undefined` and `false` from `tryParse` and `isValid`, which never throw |
 
 The reason and the index are the Java's for every text, with the one exception of `DECODER`. The

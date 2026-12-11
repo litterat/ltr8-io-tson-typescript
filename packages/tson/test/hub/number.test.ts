@@ -13,11 +13,14 @@ import {
   numberOptionViolations,
   type NumberParser,
   numberParser,
+  type NumberRefusal,
   type NumberSign,
   NumberSyntaxError,
+  type NumberSyntaxRefusal,
   type RationalForm,
 } from '../../src/number/index.js';
 import {
+  type CaseRefusal,
   codePointIndex,
   describeHubSuite,
   describeThrown,
@@ -34,8 +37,8 @@ import {
 /**
  * ltr8-number's stated cases, each asked of every entry point of `src/number` that answers its
  * format: a grammar's three reads of each form and its two scans, a parser's two reads of each
- * target with `violation` beside them, the writer of a binary64, and the two judges of a
- * parser's options.
+ * target with `violation` beside them, the refusal answered as data beside each raising read,
+ * the writer of a binary64, and the two judges of a parser's options.
  */
 
 const SWITCHES = [
@@ -205,31 +208,57 @@ function decimalJson(value: Decimal): Json {
 }
 
 /**
- * The library's syntax refusal in what was thrown, its index counted from `offset`. An index
- * outside the text is a fault and is thrown as one, never read as a refusal that names none.
+ * A reason and an index of the library as a case states them, the index counted from `offset`.
+ * An index outside the text is a fault and is thrown as one, never read as a refusal that names
+ * none.
  */
+function stated(text: string, offset: number, refusal: NumberSyntaxRefusal): SyntaxRefusal {
+  const index = refusal.index - offset;
+  if (!Number.isInteger(index) || index < 0 || index > text.length) {
+    throw new RangeError(
+      `${refusal.reason} at ${String(refusal.index)} is outside the text "${text}"`,
+    );
+  }
+  return { reason: refusal.reason, index: codePointIndex(text, index) };
+}
+
+/** The library's syntax refusal in what was thrown, its index counted from `offset`. */
 function syntaxOf(text: string, offset = 0): (thrown: unknown) => SyntaxRefusal | undefined {
-  return (thrown) => {
-    if (!(thrown instanceof NumberSyntaxError)) {
-      return undefined;
-    }
-    const index = thrown.index - offset;
-    if (!Number.isInteger(index) || index < 0 || index > text.length) {
-      throw new RangeError(
-        `${thrown.reason} at ${String(thrown.index)} is outside the text "${text}"`,
-      );
-    }
-    return { reason: thrown.reason, index: codePointIndex(text, index) };
-  };
+  return (thrown) =>
+    thrown instanceof NumberSyntaxError ? stated(text, offset, thrown) : undefined;
 }
 
 function constraintOf(thrown: unknown): string | undefined {
   return thrown instanceof NumberConstraintError ? thrown.constraint.toLowerCase() : undefined;
 }
 
+/** A refusal the library answered as data, its index counted from `offset`. */
+function refusedOf(text: string, offset = 0): (answer: NumberRefusal) => CaseRefusal {
+  return (answer) =>
+    'constraint' in answer
+      ? { constraint: answer.constraint.toLowerCase() }
+      : stated(text, offset, answer);
+}
+
+/**
+ * A hex float's refusal as the hub states one, with no reason of the library's and no index:
+ * the library's own are held to `END` exactly where the index is the end of the text.
+ */
+function hexFloatRefused(text: string, refusal: NumberSyntaxRefusal): SyntaxRefusal | undefined {
+  return (refusal.reason === 'END' || refusal.reason === 'CHARACTER') &&
+    (refusal.reason === 'END') === (refusal.index === text.length) &&
+    refusal.index >= 0 &&
+    refusal.index <= text.length
+    ? { reason: 'SYNTAX', index: undefined }
+    : undefined;
+}
+
 // ── the forms a grammar reads ───────────────────────────────────────────────────────────────
 
-/** The three reads of one form, of the case's grammar and, with no option, of JSON's too. */
+/**
+ * The three reads of one form and its refusal as data, of the case's grammar and, with no
+ * option, of JSON's too.
+ */
 function judgeForm<F>(
   c: HubCase,
   text: string,
@@ -238,12 +267,15 @@ function judgeForm<F>(
     readonly parse: (text: string) => F;
     readonly tryParse: (text: string) => F | undefined;
     readonly is: (text: string) => boolean;
+    readonly refusal: (text: string) => NumberSyntaxRefusal | undefined;
   },
   json: (form: F) => Json,
 ): string[] {
   const made = reads(grammarOf(c));
   const plain = c.options === undefined ? reads(JSON_NUMBER_GRAMMAR) : undefined;
-  return judgeRead<F>(c, {
+  const refusal =
+    name === '' ? 'refusal' : `${name.charAt(0).toLowerCase()}${name.slice(1)}Refusal`;
+  return judgeRead<F, NumberSyntaxRefusal>(c, {
     raising: {
       [`grammar.parse${name}`]: () => made.parse(text),
       ...(plain === undefined
@@ -264,29 +296,33 @@ function judgeForm<F>(
     },
     syntax: syntaxOf(text),
     differs: (form, accepted) => jsonDiffers(json(form), accepted),
+    refusal: {
+      [`grammar.${refusal}`]: () => made.refusal(text),
+      ...(plain === undefined
+        ? {}
+        : { [`JSON_NUMBER_GRAMMAR.${refusal}`]: () => plain.refusal(text) }),
+    },
+    refused: refusedOf(text),
   });
 }
 
 /**
  * A hex float. The hub states no reason and no index for one, for a port that answers only
- * whether; this library's raising read refuses with a reason and an index, which are held to the
- * rule the hub gives every other form: `END` exactly where the index is the end of the text.
+ * whether; this library's raising read refuses with a reason and an index, and its refusal as
+ * data answers them, which are held to the rule the hub gives every other form: `END` exactly
+ * where the index is the end of the text.
  */
 function judgeHexFloat(c: HubCase, text: string): string[] {
   const grammar = grammarOf(c);
-  return judgeRead(c, {
+  return judgeRead<unknown, NumberSyntaxRefusal>(c, {
     raising: { 'grammar.parseHexFloat': () => grammar.parseHexFloat(text) },
     optional: { 'grammar.tryParseHexFloat': () => grammar.tryParseHexFloat(text) },
     boolean: { 'grammar.isHexFloat': () => grammar.isHexFloat(text) },
     syntax: (thrown) =>
-      thrown instanceof NumberSyntaxError &&
-      (thrown.reason === 'END' || thrown.reason === 'CHARACTER') &&
-      (thrown.reason === 'END') === (thrown.index === text.length) &&
-      thrown.index >= 0 &&
-      thrown.index <= text.length
-        ? { reason: 'SYNTAX', index: undefined }
-        : undefined,
+      thrown instanceof NumberSyntaxError ? hexFloatRefused(text, thrown) : undefined,
     differs: () => undefined,
+    refusal: { 'grammar.hexFloatRefusal': () => grammar.hexFloatRefusal(text) },
+    refused: (answer) => hexFloatRefused(text, answer),
   });
 }
 
@@ -300,13 +336,15 @@ function judgeScan(c: HubCase, text: string): string[] {
   const buffer = BEFORE + text;
   const from = BEFORE.length;
   return [
-    ...judgeRead<number>(c, {
+    ...judgeRead<number, NumberSyntaxRefusal>(c, {
       raising: { 'grammar.scan': () => grammar.scan(text) },
       optional: { 'grammar.tryScan': () => grammar.tryScan(text) },
       syntax: syntaxOf(text),
       differs,
+      refusal: { 'grammar.scanRefusal': () => grammar.scanRefusal(text) },
+      refused: refusedOf(text),
     }),
-    ...judgeRead<number>(c, {
+    ...judgeRead<number, NumberSyntaxRefusal>(c, {
       raising: { 'grammar.scan(text, from)': () => grammar.scan(buffer, from) - from },
       optional: {
         'grammar.tryScan(text, from)': () => {
@@ -316,6 +354,8 @@ function judgeScan(c: HubCase, text: string): string[] {
       },
       syntax: syntaxOf(text, from),
       differs,
+      refusal: { 'grammar.scanRefusal(text, from)': () => grammar.scanRefusal(buffer, from) },
+      refused: refusedOf(text, from),
     }),
   ];
 }
@@ -349,15 +389,18 @@ function judgeTyped(c: HubCase): string[] {
   }
   const parser = numberParser(options);
   const syntax = syntaxOf(text);
+  const refused = refusedOf(text);
   switch (c.format) {
     case 'long':
       return [
         ...out,
-        ...judgeRead<bigint>(c, {
+        ...judgeRead<bigint, NumberRefusal>(c, {
           raising: { 'parser.parseInt64': () => parser.parseInt64(text) },
           optional: { 'parser.tryParseInt64': () => parser.tryParseInt64(text) },
           syntax,
           constraint: constraintOf,
+          refusal: { 'parser.int64Refusal': () => parser.int64Refusal(text) },
+          refused,
           differs: (value, accepted) => jsonDiffers(value.toString(), accepted),
         }),
         ...judgeSafeInteger(c, parser, text),
@@ -366,11 +409,13 @@ function judgeTyped(c: HubCase): string[] {
     case 'big-integer':
       return [
         ...out,
-        ...judgeRead<bigint>(c, {
+        ...judgeRead<bigint, NumberRefusal>(c, {
           raising: { 'parser.parseBigInt': () => parser.parseBigInt(text) },
           optional: { 'parser.tryParseBigInt': () => parser.tryParseBigInt(text) },
           syntax,
           constraint: constraintOf,
+          refusal: { 'parser.bigIntRefusal': () => parser.bigIntRefusal(text) },
+          refused,
           differs: (value, accepted) => jsonDiffers(value.toString(), accepted),
         }),
         ...judgeViolation(c, parser, text),
@@ -378,22 +423,26 @@ function judgeTyped(c: HubCase): string[] {
     case 'double':
       return [
         ...out,
-        ...judgeRead<number>(c, {
+        ...judgeRead<number, NumberRefusal>(c, {
           raising: { 'parser.parseNumber': () => parser.parseNumber(text) },
           optional: { 'parser.tryParseNumber': () => parser.tryParseNumber(text) },
           syntax,
           constraint: constraintOf,
+          refusal: { 'parser.numberRefusal': () => parser.numberRefusal(text) },
+          refused,
           differs: (value, accepted) => jsonDiffers(bitsOf(value), accepted),
         }),
       ];
     default:
       return [
         ...out,
-        ...judgeRead<Decimal>(c, {
+        ...judgeRead<Decimal, NumberRefusal>(c, {
           raising: { 'parser.parseDecimal': () => parser.parseDecimal(text) },
           optional: { 'parser.tryParseDecimal': () => parser.tryParseDecimal(text) },
           syntax,
           constraint: constraintOf,
+          refusal: { 'parser.decimalRefusal': () => parser.decimalRefusal(text) },
+          refused,
           differs: (value, accepted) => jsonDiffers(decimalJson(value), accepted),
         }),
         ...judgeViolation(c, parser, text),
@@ -408,6 +457,7 @@ const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
  * text refused as a `long` is refused the same way, a `long` that is a safe integer is read as
  * that `number`, and one that is not is `RANGE` at 0. A `long` that breaks a constraint is
  * refused for it, or as `RANGE` at 0, the case not stating which side of 2^53 its value is.
+ * `safeIntegerRefusal` is held to the same, and to answering what `parseSafeInteger` threw.
  */
 function judgeSafeInteger(c: HubCase, parser: NumberParser, text: string): string[] {
   const read = outcomeOf(() => parser.parseSafeInteger(text));
@@ -444,6 +494,41 @@ function judgeSafeInteger(c: HubCase, parser: NumberParser, text: string): strin
     out.push(`parser.tryParseSafeInteger threw ${describeThrown(quiet.thrown)}`);
   } else if ((quiet.value !== undefined) !== accepts) {
     out.push(`parser.tryParseSafeInteger answered ${String(quiet.value)}`);
+  }
+  const answer = outcomeOf(() => parser.safeIntegerRefusal(text));
+  if ('thrown' in answer) {
+    out.push(`parser.safeIntegerRefusal threw ${describeThrown(answer.thrown)}`);
+    return out;
+  }
+  const answered = answer.value === undefined ? undefined : refusedOf(text)(answer.value);
+  const told = answer.value === undefined ? 'nothing' : JSON.stringify(answer.value);
+  if (answer.value !== undefined && !Object.isFrozen(answer.value)) {
+    out.push('parser.safeIntegerRefusal answered data that is not frozen');
+  }
+  if (accepts) {
+    if (answered !== undefined) {
+      out.push(`parser.safeIntegerRefusal answered ${told} of a safe integer`);
+    }
+  } else if (answered === undefined) {
+    out.push('parser.safeIntegerRefusal answered nothing of a text refused');
+  } else if ('constraint' in answered) {
+    if (answered.constraint !== c.refused?.constraint) {
+      out.push(`parser.safeIntegerRefusal answered ${told}`);
+    }
+  } else if (
+    typeof c.accepted === 'string' || c.refused?.constraint !== undefined
+      ? answered.reason !== 'RANGE' || answered.index !== 0
+      : answered.reason !== c.refused?.reason || answered.index !== c.refused.index
+  ) {
+    out.push(`parser.safeIntegerRefusal answered ${told}`);
+  }
+  // What is answered as data is what the raising read threw, whichever of the two a case admits.
+  const thrown =
+    'thrown' in read
+      ? (syntaxOf(text)(read.thrown) ?? { constraint: constraintOf(read.thrown) })
+      : undefined;
+  if (JSON.stringify(answered) !== JSON.stringify(thrown)) {
+    out.push(`parser.safeIntegerRefusal answered ${told}, and parseSafeInteger did otherwise`);
   }
   return out;
 }
@@ -505,7 +590,7 @@ function judge(c: HubCase): string[] {
         c,
         text,
         '',
-        (g) => ({ parse: g.parse, tryParse: g.tryParse, is: g.isValid }),
+        (g) => ({ parse: g.parse, tryParse: g.tryParse, is: g.isValid, refusal: g.refusal }),
         formJson,
       );
     case 'rational':
@@ -513,7 +598,12 @@ function judge(c: HubCase): string[] {
         c,
         text,
         'Rational',
-        (g) => ({ parse: g.parseRational, tryParse: g.tryParseRational, is: g.isRational }),
+        (g) => ({
+          parse: g.parseRational,
+          tryParse: g.tryParseRational,
+          is: g.isRational,
+          refusal: g.rationalRefusal,
+        }),
         rationalJson,
       );
     case 'complex':
@@ -521,7 +611,12 @@ function judge(c: HubCase): string[] {
         c,
         text,
         'Complex',
-        (g) => ({ parse: g.parseComplex, tryParse: g.tryParseComplex, is: g.isComplex }),
+        (g) => ({
+          parse: g.parseComplex,
+          tryParse: g.tryParseComplex,
+          is: g.isComplex,
+          refusal: g.complexRefusal,
+        }),
         complexJson,
       );
     case 'hex-float':

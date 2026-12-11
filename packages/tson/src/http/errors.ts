@@ -17,6 +17,57 @@ import {
  */
 export type MediaTypeConstraint = 'PARAMETERS' | 'TYPE' | 'SUFFIX';
 
+/**
+ * Why and where a text is not a media type, as data: what `mediaTypeRefusal` answers and a
+ * {@link MediaTypeSyntaxError} states.
+ */
+export interface MediaTypeSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: MediaTypeSyntaxReason;
+  /**
+   * The index, from 0, that the {@link reason} names, in the text's UTF-16 units; absent where
+   * the reason is `NO_SLASH`, which names none.
+   */
+  readonly index?: number;
+  /**
+   * What is wrong, as words that follow the text or a name for it: the `detail` of a
+   * {@link MediaTypeSyntaxError}, for reading, which may change.
+   */
+  readonly detail: string;
+}
+
+/**
+ * The option of a parser that refused the media type a text spells, as data: what a
+ * {@link MediaTypeConstraintError} states.
+ */
+export interface MediaTypeConstraintRefusal {
+  /** The first option, in the order they are judged, that refused the media type. */
+  readonly constraint: MediaTypeConstraint;
+  /** The media type the text spells. */
+  readonly mediaType: MediaType;
+}
+
+/**
+ * Why a parser refused a text, as data: `'reason' in refusal` where the text is not a media
+ * type, `'constraint' in refusal` where it is one and an option refused it.
+ */
+export type MediaTypeRefusal = MediaTypeSyntaxRefusal | MediaTypeConstraintRefusal;
+
+/**
+ * The refusal of `text` for `reason` at `index`, frozen, with the detail a
+ * {@link MediaTypeSyntaxError} of the same three states. It has no `index` where it is given
+ * none.
+ */
+export function syntaxRefusal(
+  reason: MediaTypeSyntaxReason,
+  index: number | undefined,
+  text: string,
+): MediaTypeSyntaxRefusal {
+  // Only `NO_SLASH` names no index, and its sentence reads none.
+  const detail = detailOf(reason, index ?? 0, text);
+  return Object.freeze(index === undefined ? { reason, detail } : { reason, index, detail });
+}
+
 /** The UTF-16 units of a text a message quotes at most: a media type is seldom longer. */
 const QUOTED = 80;
 

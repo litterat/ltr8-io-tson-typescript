@@ -2,16 +2,19 @@ import {
   DateConstraintError,
   dateOptionViolations,
   dateParser,
+  dateRefusal,
   dateText,
   DateTimeConstraintError,
   dateTimeOptionViolations,
   dateTimeParser,
+  dateTimeRefusal,
   DateTimeSyntaxError,
   dateTimeText,
   DateTimeTextError,
   DurationConstraintError,
   durationOptionViolations,
   durationParser,
+  durationRefusal,
   durationText,
   isValidDate,
   isValidDateTime,
@@ -26,12 +29,14 @@ import {
   PeriodConstraintError,
   periodOptionViolations,
   periodParser,
+  periodRefusal,
   periodText,
   SpanSyntaxError,
   SpanTextError,
   TimeConstraintError,
   timeOptionViolations,
   timeParser,
+  timeRefusal,
   timeText,
   tryParseDate,
   tryParseDateTime,
@@ -60,8 +65,9 @@ import {
 
 /**
  * ltr8-datetime's stated cases, each asked of every entry point of `src/datetime`: the three
- * reads of a text and the three of a parser, each of the text and of its UTF-8 octets, the
- * writer, a parser's `violation`, and the two judges of a parser's options.
+ * reads of a text and the three of a parser, and the refusal answered as data by each, all of
+ * the text and of its UTF-8 octets; the writer, a parser's `violation`, and the two judges of a
+ * parser's options.
  */
 
 const BOUNDS = ['min', 'exclusive_min', 'max', 'exclusive_max'];
@@ -115,20 +121,31 @@ const FORMATS: Readonly<Record<string, Format>> = {
   period: format([...BOUNDS, 'multiple_of'], SPAN_REASONS, ['MONTHS_RANGE']),
 };
 
+/**
+ * A refusal the library answers as data, as much of it as a case states: every refusal type of
+ * the five formats is one.
+ */
+type Answered =
+  { readonly reason: string; readonly index: number } | { readonly constraint: string };
+
 /** A parser of the library, as much of it as a case asks. */
 interface Parser<V> {
   readonly parse: (text: string | Uint8Array) => V;
   readonly tryParse: (text: string | Uint8Array) => V | undefined;
   readonly isValid: (text: string | Uint8Array) => boolean;
+  readonly refusal: (text: string | Uint8Array) => Answered | undefined;
   readonly violation: (value: V) => string | undefined;
 }
 
 /** The entry points the library gives one format, and its value beside a case's fields. */
 interface Kit<V> {
   readonly name: string;
+  /** The name of the format's refusal function, `dateRefusal`. */
+  readonly refusalName: string;
   readonly parse: (text: string | Uint8Array) => V;
   readonly tryParse: (text: string | Uint8Array) => V | undefined;
   readonly isValid: (text: string | Uint8Array) => boolean;
+  readonly refusal: (text: string | Uint8Array) => Answered | undefined;
   readonly text: (value: V) => string;
   /** The parser of the case's options, each bound and step read by the format's own `parse`. */
   readonly parser: (options: Readonly<Record<string, Json>>) => Parser<V>;
@@ -274,9 +291,11 @@ const NANOS_PER_SECOND = 1_000_000_000n;
 
 const DATE: Kit<PlainDate> = {
   name: 'Date',
+  refusalName: 'dateRefusal',
   parse: parseDate,
   tryParse: tryParseDate,
   isValid: isValidDate,
+  refusal: dateRefusal,
   text: dateText,
   parser: (options) => dateParser(bounds(options, parseDate)),
   optionViolations: (options) => dateOptionViolations(bounds(options, parseDate)),
@@ -290,9 +309,11 @@ const DATE: Kit<PlainDate> = {
 
 const TIME: Kit<OffsetTime> = {
   name: 'Time',
+  refusalName: 'timeRefusal',
   parse: parseTime,
   tryParse: tryParseTime,
   isValid: isValidTime,
+  refusal: timeRefusal,
   text: timeText,
   parser: (options) => timeParser({ ...bounds(options, parseTime), ...fractionDigits(options) }),
   optionViolations: (options) =>
@@ -307,9 +328,11 @@ const TIME: Kit<OffsetTime> = {
 
 const DATE_TIME: Kit<OffsetDateTime> = {
   name: 'DateTime',
+  refusalName: 'dateTimeRefusal',
   parse: parseDateTime,
   tryParse: tryParseDateTime,
   isValid: isValidDateTime,
+  refusal: dateTimeRefusal,
   text: dateTimeText,
   parser: (options) =>
     dateTimeParser({ ...bounds(options, parseDateTime), ...fractionDigits(options) }),
@@ -325,9 +348,11 @@ const DATE_TIME: Kit<OffsetDateTime> = {
 
 const DURATION: Kit<Duration> = {
   name: 'Duration',
+  refusalName: 'durationRefusal',
   parse: parseDuration,
   tryParse: tryParseDuration,
   isValid: isValidDuration,
+  refusal: durationRefusal,
   text: durationText,
   parser: (options) =>
     durationParser({
@@ -360,9 +385,11 @@ const DURATION: Kit<Duration> = {
 
 const PERIOD: Kit<Period> = {
   name: 'Period',
+  refusalName: 'periodRefusal',
   parse: parsePeriod,
   tryParse: tryParsePeriod,
   isValid: isValidPeriod,
+  refusal: periodRefusal,
   text: periodText,
   parser: (options) =>
     periodParser({ ...bounds(options, parsePeriod), ...multipleOf(options, parsePeriod) }),
@@ -463,7 +490,7 @@ function judgeWith<V>(c: HubCase, kit: Kit<V>): string[] {
     index: (at: number) => number | undefined,
     length: number,
   ) =>
-    judgeRead<V>(c, {
+    judgeRead<V, Answered>(c, {
       raising: reads(suffix, kit.parse, parser.parse, 'parse', given),
       optional: reads(suffix, kit.tryParse, parser.tryParse, 'tryParse', given),
       boolean: reads(suffix, kit.isValid, parser.isValid, 'isValid', given),
@@ -476,6 +503,14 @@ function judgeWith<V>(c: HubCase, kit: Kit<V>): string[] {
       constraint: kit.constraint,
       differs: (value, accepted) => jsonDiffers(kit.fields(value), accepted),
       write: kit.text,
+      refusal: {
+        ...(plain ? { [`${kit.refusalName}${suffix}`]: () => kit.refusal(given) } : {}),
+        [`parser.refusal${suffix}`]: () => parser.refusal(given),
+      },
+      refused: (answer) =>
+        'constraint' in answer
+          ? { constraint: optionName(answer.constraint) }
+          : { reason: answer.reason, index: index(within(answer.index, length)) },
     });
 
   if (c.octets !== undefined) {

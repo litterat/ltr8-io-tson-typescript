@@ -20,12 +20,16 @@
  * refuses an internationalized name as a constraint violation, the name being one.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import {
-  HostSyntaxError,
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
+import {
   hostNameAscii,
+  hostNameRefusal,
   isIdnHostName,
-  parseHostName as parseName,
+  tryParseHostName as tryParseName,
   type HostName,
 } from '../../internet/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -85,12 +89,14 @@ export function hostnameValue(name: HostName): HostnameValue {
  * `it `: `is empty, ...`, `has the label ...`.
  */
 export function parseHostName(text: string): Syntax<HostnameValue> {
-  try {
-    return syntaxSuccess(hostnameValue(parseName(text)));
-  } catch (error) {
-    if (error instanceof HostSyntaxError) return syntaxFailure(error.detail);
-    throw error;
+  const name = tryParseName(text);
+  if (name !== undefined) return syntaxSuccess(hostnameValue(name));
+  // The library is asked why only once it has refused, and makes no error of its own.
+  const refused = hostNameRefusal(text);
+  if (refused === undefined) {
+    throw new TsonInternalError('a text refused as a host name has no refusal');
   }
+  return syntaxFailure(refused.detail);
 }
 
 /**

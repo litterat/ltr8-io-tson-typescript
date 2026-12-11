@@ -11,7 +11,9 @@
  * a string of a type of its own, the canonical text of what it names, so that two are the same
  * value exactly when they are `===`; an EUI is its octets. Text that is not of a format is
  * refused by a `...SyntaxError` carrying a `reason` and an `index`; a value a configured parser's
- * options refuse by a `...ConstraintError` naming the option.
+ * options refuse by a `...ConstraintError` naming the option. Beside each `parse...` a
+ * `...Refusal` function answers the same refusal as frozen data and raises nothing, or
+ * `undefined` where the text is read, and a configured parser's `refusal` does so for its own.
  *
  * A host name is judged by IDNA2008 as it stands at one Unicode version,
  * {@link IDNA_UNICODE_VERSION}, whatever the runtime's own.
@@ -22,8 +24,10 @@
 // IPv4 and IPv6 addresses: from and to their text and their octets.
 export {
   ipv4AddressFromBytes,
+  ipv4AddressRefusal,
   ipv4AddressToBytes,
   ipv6AddressFromBytes,
+  ipv6AddressRefusal,
   ipv6AddressToBytes,
   isValidIpv4Address,
   isValidIpv6Address,
@@ -41,7 +45,9 @@ export {
   ALL_IPV4_NETWORK,
   ALL_IPV6_NETWORK,
   ipv4Network,
+  ipv4NetworkRefusal,
   ipv6Network,
+  ipv6NetworkRefusal,
   isValidIpv4Network,
   isValidIpv6Network,
   networkContains,
@@ -81,7 +87,9 @@ export {
 
 // EUI-48 and EUI-64 addresses, to their octets and from them.
 export {
+  eui48Refusal,
   eui48Text,
+  eui64Refusal,
   eui64Text,
   isValidEui48,
   isValidEui64,
@@ -95,6 +103,7 @@ export {
 export {
   hostNameAscii,
   hostNameParser,
+  hostNameRefusal,
   isIdnHostName,
   isValidHostName,
   parseHostName,
@@ -108,6 +117,7 @@ export {
 // Hosts: a host name or an address.
 export {
   hostKind,
+  hostRefusal,
   isValidHost,
   parseHost,
   tryParseHost,
@@ -119,6 +129,7 @@ export {
 export {
   iriComponents,
   iriParser,
+  iriRefusal,
   isRelativeIri,
   isUcschar,
   isValidIri,
@@ -128,6 +139,7 @@ export {
   tryParseIri,
   tryParseUri,
   uriParser,
+  uriRefusal,
   type Iri,
   type IriAuthority,
   type IriComponents,
@@ -145,6 +157,7 @@ export {
   mailboxDomain,
   mailboxLocalPart,
   mailboxParser,
+  mailboxRefusal,
   parseMailbox,
   tryParseMailbox,
   type Mailbox,
@@ -167,7 +180,7 @@ export { idnaBidiViolation, idnaHasRightToLeft } from './bidi.js';
 export { decodePunycode, encodePunycode } from './punycode.js';
 export { IDNA_UNICODE_VERSION } from './idna-tables.js';
 
-// Why and where a text was refused, and which option refused a value.
+// Why and where a text was refused, and which option refused a value: thrown, and as data.
 export {
   CidrConstraintError,
   CidrSyntaxError,
@@ -180,14 +193,28 @@ export {
   MacAddressSyntaxError,
   MailboxSyntaxError,
   type CidrConstraint,
+  type CidrConstraintRefusal,
+  type CidrRefusal,
   type CidrSyntaxReason,
+  type CidrSyntaxRefusal,
   type HostNameConstraint,
+  type HostNameConstraintRefusal,
+  type HostNameRefusal,
   type HostSyntaxReason,
+  type HostSyntaxRefusal,
   type InternetAddressConstraint,
+  type InternetAddressConstraintRefusal,
+  type InternetAddressRefusal,
   type InternetAddressSyntaxReason,
+  type InternetAddressSyntaxRefusal,
   type IriConstraint,
+  type IriConstraintRefusal,
   type IriGrammar,
+  type IriRefusal,
   type IriSyntaxReason,
+  type IriSyntaxRefusal,
   type MacAddressSyntaxReason,
+  type MacAddressSyntaxRefusal,
   type MailboxSyntaxReason,
+  type MailboxSyntaxRefusal,
 } from './errors.js';

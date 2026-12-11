@@ -5,6 +5,11 @@
  * the `constraint`. A message is for reading and may change. It quotes at most the first 40
  * UTF-16 units of the text and writes each one outside printable ASCII, and `"` and `\`, as
  * `\uXXXX`, so that no text can break, forge or reorder a line of a log.
+ *
+ * Beside each error is the same refusal as data, a `...SyntaxRefusal` or a
+ * `...ConstraintRefusal`: what a `...Refusal` function and a parser's `refusal` answer, frozen,
+ * holding every field its error states and no message. `'reason' in refusal` tells the two
+ * apart.
  */
 
 import type { Ipv4Address, Ipv6Address } from './address.js';
@@ -60,6 +65,22 @@ export type InternetAddressSyntaxReason =
   | 'SECOND_COMPRESSION';
 
 /**
+ * Why and where a text is not an address of the family asked for, as data: what
+ * `ipv4AddressRefusal` and `ipv6AddressRefusal` answer and an
+ * {@link InternetAddressSyntaxError} states.
+ */
+export interface InternetAddressSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: InternetAddressSyntaxReason;
+  /**
+   * The index, from 0, of the first character that cannot continue an address, or the text's
+   * length where it ends early. Every character before it is ASCII, so it is the same counted
+   * in UTF-16 units, in code points or in UTF-8 octets.
+   */
+  readonly index: number;
+}
+
+/**
  * Thrown when text is not an IPv4 address (RFC 3986's `IPv4address`) or not an IPv6 address (RFC
  * 4291 section 2.2), whichever was asked for.
  */
@@ -100,6 +121,24 @@ export class InternetAddressSyntaxError extends SyntaxError {
  * - `EXCLUDING`: the address lies inside one of the `excluding` networks.
  */
 export type InternetAddressConstraint = 'WITHIN' | 'EXCLUDING';
+
+/**
+ * The option of a parser that refused the address a text names, as data: what an
+ * {@link InternetAddressConstraintError} states.
+ */
+export interface InternetAddressConstraintRefusal {
+  /** The option that refused the address. */
+  readonly constraint: InternetAddressConstraint;
+  /** The address the text names. */
+  readonly address: Ipv4Address | Ipv6Address;
+}
+
+/**
+ * Why an address parser refused a text, as data: `'reason' in refusal` where the text is not an
+ * address of the family, `'constraint' in refusal` where it is and an option refused it.
+ */
+export type InternetAddressRefusal =
+  InternetAddressSyntaxRefusal | InternetAddressConstraintRefusal;
 
 /** Thrown by a configured address parser when the text is an address and an option refuses it. */
 export class InternetAddressConstraintError extends RangeError {
@@ -150,6 +189,25 @@ const CIDR_MESSAGES: Readonly<Record<CidrSyntaxReason, string>> = Object.freeze(
   PREFIX_ABOVE_WIDTH: 'the prefix length is longer than the address',
   ADDRESS: 'the address is not one',
 });
+
+/**
+ * Why and where a text is not a network of the family asked for, as data: what
+ * `ipv4NetworkRefusal` and `ipv6NetworkRefusal` answer and a {@link CidrSyntaxError} states.
+ */
+export interface CidrSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: CidrSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names. It counts UTF-16 units: the address is judged
+   * after the prefix length, so a character before a prefix length's index may be outside ASCII.
+   */
+  readonly index: number;
+  /**
+   * The address's own refusal where the {@link reason} is `ADDRESS`, as data and frozen, and
+   * otherwise absent: what the error's `cause` states.
+   */
+  readonly cause?: InternetAddressSyntaxRefusal;
+}
 
 /**
  * Thrown when text is not a CIDR network of the family asked for: an address, a `/` and a prefix
@@ -208,6 +266,20 @@ const CIDR_CONSTRAINT_MESSAGES: Readonly<Record<CidrConstraint, string>> = Objec
   EXCLUDING: ' overlaps an excluded network',
 });
 
+/** What refused the network a text names, as data: what a {@link CidrConstraintError} states. */
+export interface CidrConstraintRefusal {
+  /** What refused the network. */
+  readonly constraint: CidrConstraint;
+  /** The network the text names, host bits as written. */
+  readonly network: CidrNetwork;
+}
+
+/**
+ * Why a network parser refused a text, as data: `'reason' in refusal` where the text is not a
+ * network of the family, `'constraint' in refusal` where it is and the parser refused it.
+ */
+export type CidrRefusal = CidrSyntaxRefusal | CidrConstraintRefusal;
+
 /** Thrown by a configured network parser when the text is a network and the parser refuses it. */
 export class CidrConstraintError extends RangeError {
   override readonly name = 'CidrConstraintError';
@@ -241,6 +313,20 @@ export class CidrConstraintError extends RangeError {
  *   which is the first character past it, where it is longer.
  */
 export type MacAddressSyntaxReason = 'DIGIT' | 'SEPARATOR' | 'LENGTH';
+
+/**
+ * Why and where a text is not the EUI-48 or EUI-64 form asked for, as data: what `eui48Refusal`
+ * and `eui64Refusal` answer and a {@link MacAddressSyntaxError} states.
+ */
+export interface MacAddressSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: MacAddressSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names. Every character before it is ASCII, so it is the
+   * same counted in UTF-16 units, in code points or in UTF-8 octets.
+   */
+  readonly index: number;
+}
 
 /** Thrown when text is not the EUI-48 or EUI-64 text form asked for. */
 export class MacAddressSyntaxError extends SyntaxError {
@@ -347,6 +433,33 @@ export type HostSyntaxReason =
   | 'NOT_IPV6'
   | 'NOT_IPV4';
 
+/**
+ * Why and where a text is not a host name, or, read as a host, not a host name or an IP address,
+ * as data: what `hostNameRefusal` and `hostRefusal` answer and a {@link HostSyntaxError} states.
+ */
+export interface HostSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: HostSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names, in the text's UTF-16 units; absent where the
+   * reason is `NAME_TOO_LONG`, which names none.
+   */
+  readonly index?: number;
+  /** The text that was refused, as given. */
+  readonly text: string;
+  /**
+   * What is wrong, for a person, as a predicate on the text, with what to write instead where
+   * there is such a spelling. Its words may change, and it holds parts of the text as they were
+   * given.
+   */
+  readonly detail: string;
+  /**
+   * The IDNA2008 rule broken, frozen, its index in the label judged, for
+   * `CHARACTER_NOT_PERMITTED` and `BIDI_RULE`; absent for every other reason.
+   */
+  readonly idnaViolation?: IdnaViolation;
+}
+
 /** Thrown when text is not a host name, or, read as a host, not a host name or an IP address. */
 export class HostSyntaxError extends SyntaxError {
   override readonly name = 'HostSyntaxError';
@@ -408,6 +521,23 @@ export class HostSyntaxError extends SyntaxError {
  * - `IDN`: the name holds an internationalized label, and `allowIdn` is false.
  */
 export type HostNameConstraint = 'IDN';
+
+/**
+ * The option of a parser that refused the host name a text spells, as data: what a
+ * {@link HostNameConstraintError} states.
+ */
+export interface HostNameConstraintRefusal {
+  /** The option that refused the name. */
+  readonly constraint: HostNameConstraint;
+  /** The host name the text spells. */
+  readonly hostName: HostName;
+}
+
+/**
+ * Why a host name parser refused a text, as data: `'reason' in refusal` where the text is not a
+ * host name, `'constraint' in refusal` where it is and an option refused it.
+ */
+export type HostNameRefusal = HostSyntaxRefusal | HostNameConstraintRefusal;
 
 /** Thrown by a configured host name parser when the text is a host name an option refuses. */
 export class HostNameConstraintError extends RangeError {
@@ -477,6 +607,24 @@ export type IriSyntaxReason =
   | 'COLON_IN_FIRST_SEGMENT';
 
 /**
+ * Why and where a text is not a reference under the grammar asked for, as data: what
+ * `uriRefusal` and `iriRefusal` answer and an {@link IriSyntaxError} states.
+ */
+export interface IriSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: IriSyntaxReason;
+  /** The index, from 0, the {@link reason} names, counted in UTF-16 units into {@link text}. */
+  readonly index: number;
+  /** The text that was refused, as given. */
+  readonly text: string;
+  /**
+   * What is wrong, for a person, as a predicate on the text. Its words may change, and it holds
+   * parts of the text as they were given.
+   */
+  readonly detail: string;
+}
+
+/**
  * Thrown when text is not a URI reference (RFC 3986) or an IRI reference (RFC 3987) under the
  * grammar asked for.
  */
@@ -527,6 +675,23 @@ export class IriSyntaxError extends SyntaxError {
  *   false.
  */
 export type IriConstraint = 'RELATIVE' | 'SCHEME' | 'FRAGMENT';
+
+/**
+ * The option of a parser that refused the reference a text is, as data: what an
+ * {@link IriConstraintError} states.
+ */
+export interface IriConstraintRefusal {
+  /** The option that refused the reference. */
+  readonly constraint: IriConstraint;
+  /** The reference refused. */
+  readonly iri: Iri;
+}
+
+/**
+ * Why a reference parser refused a text, as data: `'reason' in refusal` where the text is not a
+ * reference under the grammar, `'constraint' in refusal` where it is and an option refused it.
+ */
+export type IriRefusal = IriSyntaxRefusal | IriConstraintRefusal;
 
 /** Thrown by a configured reference parser when the text is a reference an option refuses. */
 export class IriConstraintError extends RangeError {
@@ -607,6 +772,27 @@ const MAILBOX_MESSAGES: Readonly<Record<MailboxSyntaxReason, string>> = Object.f
   DOMAIN: 'expected a host name as the domain',
   DOMAIN_TOO_LONG: 'expected a domain of at most 253 octets',
 });
+
+/**
+ * Why and where a text is not a mailbox under the options it was read with, as data: what
+ * `mailboxRefusal` and a mailbox parser's `refusal` answer and a {@link MailboxSyntaxError}
+ * states. A mailbox parser's options widen what is read, so it has no refusal of a constraint.
+ */
+export interface MailboxSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: MailboxSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names, in the text's UTF-16 units; absent where the
+   * reason is `LOCAL_PART_TOO_LONG` or `DOMAIN_TOO_LONG`, which name none.
+   */
+  readonly index?: number;
+  /**
+   * The domain's own refusal where the {@link reason} is `DOMAIN` or `DOMAIN_TOO_LONG`, as data
+   * and frozen, its text the domain and its index counted from the domain's start, and otherwise
+   * absent: what the error's `cause` states.
+   */
+  readonly cause?: HostSyntaxRefusal;
+}
 
 /** Thrown when text is not a mailbox under the options it was read with. */
 export class MailboxSyntaxError extends SyntaxError {

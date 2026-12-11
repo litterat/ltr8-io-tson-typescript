@@ -39,4 +39,61 @@ describe('the surface of the library', () => {
       ].sort(),
     );
   });
+
+  it('is, of a grammar, the entry points listed here and no other', () => {
+    expect(Object.keys(library.JSON_NUMBER_GRAMMAR).sort()).toEqual(
+      [
+        'options',
+        // A number in full: its form, whether, and why not.
+        'parse',
+        'tryParse',
+        'isValid',
+        'refusal',
+        // A number out of a larger text.
+        'scan',
+        'tryScan',
+        'scanRefusal',
+        // The three forms beside a number.
+        'parseHexFloat',
+        'tryParseHexFloat',
+        'isHexFloat',
+        'hexFloatRefusal',
+        'parseRational',
+        'tryParseRational',
+        'isRational',
+        'rationalRefusal',
+        'parseComplex',
+        'tryParseComplex',
+        'isComplex',
+        'complexRefusal',
+      ].sort(),
+    );
+  });
+
+  it('is, of a parser, the entry points listed here and no other', () => {
+    const parser = library.numberParser({ grammar: library.JSON_NUMBER_GRAMMAR });
+    expect(Object.keys(parser).sort()).toEqual(
+      [
+        'options',
+        // Each target: its value, its value or nothing, and why not.
+        'parseSafeInteger',
+        'tryParseSafeInteger',
+        'safeIntegerRefusal',
+        'parseInt64',
+        'tryParseInt64',
+        'int64Refusal',
+        'parseNumber',
+        'tryParseNumber',
+        'numberRefusal',
+        'parseBigInt',
+        'tryParseBigInt',
+        'bigIntRefusal',
+        'parseDecimal',
+        'tryParseDecimal',
+        'decimalRefusal',
+        // A value already held.
+        'violation',
+      ].sort(),
+    );
+  });
 });

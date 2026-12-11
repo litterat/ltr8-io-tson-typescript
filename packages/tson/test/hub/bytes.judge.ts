@@ -4,6 +4,8 @@ import {
   bytesParser,
   type BytesEncoding,
   type BytesParserOptions,
+  type BytesRefusal,
+  bytesRefusal,
   BytesSyntaxError,
   bytesText,
   isValidBytes,
@@ -22,8 +24,8 @@ import {
 
 /**
  * The judge of ltr8-bytes' stated cases: each is asked of every entry point of `src/bytes`, the
- * three reads of a text and the three of a parser, the writer, and the two judges of a parser's
- * options.
+ * three reads of a text and the three of a parser, the refusal answered as data by each, the
+ * writer, and the two judges of a parser's options.
  */
 
 const FORMAT: Format = {
@@ -91,7 +93,7 @@ export function judgeBytes(c: HubCase): string[] {
   const plain = c.options === undefined;
   return [
     ...out,
-    ...judgeRead<Uint8Array>(c, {
+    ...judgeRead<Uint8Array, BytesRefusal>(c, {
       raising: {
         ...(plain ? { parseBytes: () => parseBytes(text, encoding) } : {}),
         'parser.parse': () => parser.parse(text),
@@ -118,6 +120,17 @@ export function judgeBytes(c: HubCase): string[] {
           ? undefined
           : `${base16(value)}, expected ${JSON.stringify(accepted)}`,
       write: (value) => bytesText(value, encoding),
+      refusal: {
+        ...(plain ? { bytesRefusal: () => bytesRefusal(text, encoding) } : {}),
+        'parser.refusal': () => parser.refusal(text),
+      },
+      refused: (answer) =>
+        'constraint' in answer
+          ? { constraint: answer.constraint.toLowerCase() }
+          : {
+              reason: answer.reason,
+              index: answer.index === undefined ? undefined : codePointIndex(text, answer.index),
+            },
     }),
   ];
 }

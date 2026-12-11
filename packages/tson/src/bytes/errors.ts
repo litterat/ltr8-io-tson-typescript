@@ -31,6 +31,37 @@ export type BytesSyntaxReason = 'LENGTH' | 'CHARACTER' | 'PADDING' | 'TRAILING';
  */
 export type BytesConstraint = 'MIN_LENGTH' | 'MAX_LENGTH' | 'LENGTH';
 
+/**
+ * Why and where a text is not of its encoding, as data: what `bytesRefusal` answers and a
+ * {@link BytesSyntaxError} states.
+ */
+export interface BytesSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: BytesSyntaxReason;
+  /**
+   * The index, from 0, of the character the {@link reason} names, in the text's UTF-16 units;
+   * absent where the reason is `LENGTH`, which names none.
+   */
+  readonly index?: number;
+}
+
+/**
+ * The option of a parser that refused the octets a text holds, as data: what a
+ * {@link BytesConstraintError} states.
+ */
+export interface BytesConstraintRefusal {
+  /** The option that refused the octets. */
+  readonly constraint: BytesConstraint;
+  /** The number of octets the text holds. */
+  readonly count: number;
+}
+
+/**
+ * Why a parser refused a text, as data: `'reason' in refusal` where the text is not of the
+ * encoding, `'constraint' in refusal` where it is and an option refused its octets.
+ */
+export type BytesRefusal = BytesSyntaxRefusal | BytesConstraintRefusal;
+
 /** The UTF-16 units of the text a message quotes at most; past that, the index shows the fault. */
 const QUOTED = 40;
 

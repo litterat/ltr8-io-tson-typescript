@@ -31,6 +31,36 @@ export type NumberSyntaxReason = 'CHARACTER' | 'END' | 'DECIMAL' | 'SPECIAL_VALU
  */
 export type NumberConstraint = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX' | 'MULTIPLE_OF';
 
+/**
+ * Why and where a text is refused as a number, as data: what a grammar's or a parser's
+ * `...Refusal` answers and a {@link NumberSyntaxError} states.
+ */
+export interface NumberSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: NumberSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names, in the UTF-16 units of the text read. Every
+   * reason names one.
+   */
+  readonly index: number;
+}
+
+/**
+ * The option of a parser that refused the value a text writes, as data: what a
+ * {@link NumberConstraintError} states.
+ */
+export interface NumberConstraintRefusal {
+  /** The option that refused the value. */
+  readonly constraint: NumberConstraint;
+}
+
+/**
+ * Why a parser refused a text, as data: `'reason' in refusal` where the text is not of the
+ * grammar or names a value the target of the read does not hold, `'constraint' in refusal`
+ * where the target holds the value and an option refused it.
+ */
+export type NumberRefusal = NumberSyntaxRefusal | NumberConstraintRefusal;
+
 /** The UTF-16 units of the text a message quotes at most. */
 const QUOTED = 40;
 

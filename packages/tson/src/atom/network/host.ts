@@ -20,14 +20,14 @@
  * any percent-encoding are refused. (`ipv6` itself still refuses brackets.)
  */
 
-import { TsonAtomParseError } from '../../core/errors.js';
+import { TsonAtomParseError, TsonInternalError } from '../../core/errors.js';
 import {
-  HostSyntaxError,
   hostKind,
+  hostRefusal,
   ipv4AddressToBytes,
   ipv6AddressFromBytes,
   ipv6AddressToBytes,
-  parseHost as parseHostOrAddress,
+  tryParseHost as tryParseHostOrAddress,
   type HostName,
   type Ipv4Address,
   type Ipv6Address,
@@ -68,27 +68,30 @@ export function formatIpv6Rfc5952(octets: Uint8Array): string {
  * Failing, the reason is worded to follow `it `.
  */
 export function parseHostText(text: string): Syntax<HostValue> {
-  try {
-    const host = parseHostOrAddress(text);
-    switch (hostKind(host)) {
-      case 'IPV4':
-        return syntaxSuccess({
-          kind: 'ipv4',
-          octets: ipv4AddressToBytes(host as Ipv4Address),
-          text: host,
-        });
-      case 'IPV6':
-        return syntaxSuccess({
-          kind: 'ipv6',
-          octets: ipv6AddressToBytes(host as Ipv6Address),
-          text: host,
-        });
-      case 'HOST_NAME':
-        return syntaxSuccess(hostnameValue(host as HostName));
+  const host = tryParseHostOrAddress(text);
+  if (host === undefined) {
+    // The library is asked why only once it has refused, and makes no error of its own.
+    const refused = hostRefusal(text);
+    if (refused === undefined) {
+      throw new TsonInternalError('a text refused as a host has no refusal');
     }
-  } catch (error) {
-    if (error instanceof HostSyntaxError) return syntaxFailure(error.detail);
-    throw error;
+    return syntaxFailure(refused.detail);
+  }
+  switch (hostKind(host)) {
+    case 'IPV4':
+      return syntaxSuccess({
+        kind: 'ipv4',
+        octets: ipv4AddressToBytes(host as Ipv4Address),
+        text: host,
+      });
+    case 'IPV6':
+      return syntaxSuccess({
+        kind: 'ipv6',
+        octets: ipv6AddressToBytes(host as Ipv6Address),
+        text: host,
+      });
+    case 'HOST_NAME':
+      return syntaxSuccess(hostnameValue(host as HostName));
   }
 }
 

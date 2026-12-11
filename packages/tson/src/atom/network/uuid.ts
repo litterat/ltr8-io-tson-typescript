@@ -25,18 +25,23 @@
  * written is always lower case, whichever case was read.
  */
 
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
 import type { UuidType } from '../../schema/meta/atoms-text.js';
 import {
-  parseUuid,
+  tryParseUuid,
   uuidFromBytes,
   uuidOptionViolations,
   uuidParser,
-  UuidSyntaxError,
+  uuidRefusal,
   uuidToBytes,
   uuidVersion,
   type Uuid as UuidText,
   type UuidParser,
+  type UuidSyntaxRefusal,
 } from '../../uuid/index.js';
 import type { Uuid } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -45,7 +50,7 @@ import type { AtomToken, AtomType } from '../contract.js';
  * Where the text stopped being a UUID's. The index is of a character every one before which is
  * ASCII, so it is the same counted in code points, as every position this processor reports is.
  */
-function fault(refusal: UuidSyntaxError): string {
+function fault(refusal: UuidSyntaxRefusal): string {
   switch (refusal.reason) {
     case 'SEPARATOR':
       return `a hyphen belongs at index ${String(refusal.index)}`;
@@ -57,16 +62,18 @@ function fault(refusal: UuidSyntaxError): string {
 }
 
 function parse(typeRef: string, text: string): UuidText {
-  try {
-    return parseUuid(text);
-  } catch (e) {
-    if (!(e instanceof UuidSyntaxError)) throw e;
-    throw new TsonAtomParseError(
-      typeRef,
-      `'${text}' is not a valid UUID -- expected RFC 9562's 8-4-4-4-12 hex-and-hyphen form (§5.5): ${fault(e)}`,
-      'a UUID',
-    );
+  const uuid = tryParseUuid(text);
+  if (uuid !== undefined) return uuid;
+  // The library is asked why only once it has refused, and makes no error of its own.
+  const refused = uuidRefusal(text);
+  if (refused === undefined) {
+    throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
   }
+  throw new TsonAtomParseError(
+    typeRef,
+    `'${text}' is not a valid UUID -- expected RFC 9562's 8-4-4-4-12 hex-and-hyphen form (§5.5): ${fault(refused)}`,
+    'a UUID',
+  );
 }
 
 /** The library's parser of the one version, or none where no UUID can have that version. */

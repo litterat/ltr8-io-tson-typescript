@@ -18,12 +18,12 @@
  */
 
 import {
-  BytesConstraintError,
   bytesParser,
-  BytesSyntaxError,
   bytesText,
+  type BytesConstraintRefusal,
   type BytesEncoding as Alphabet,
   type BytesParser,
+  type BytesSyntaxRefusal,
 } from '../../bytes/index.js';
 import {
   TsonAtomParseError,
@@ -89,7 +89,7 @@ function trailingPadding(text: string): number {
  * that is not of the alphabet. The index is of a character every one before which is ASCII, so
  * it is the same counted in code points.
  */
-function base64Fault(text: string, scheme: string, refused: BytesSyntaxError): string {
+function base64Fault(text: string, scheme: string, refused: BytesSyntaxRefusal): string {
   if (refused.reason === 'LENGTH') {
     return 'length must be a multiple of 4 once padded (RFC 4648, §5.3)';
   }
@@ -102,13 +102,13 @@ function base64Fault(text: string, scheme: string, refused: BytesSyntaxError): s
 }
 
 /** The character a refusal names, whole where it is beyond the Basic Multilingual Plane. */
-function characterAt(text: string, refused: BytesSyntaxError): string {
+function characterAt(text: string, refused: BytesSyntaxRefusal): string {
   const point = refused.index === undefined ? undefined : text.codePointAt(refused.index);
   return point === undefined ? '' : String.fromCodePoint(point);
 }
 
 /** What is wrong with a text that is not base32: its length, then its padding, then a character. */
-function base32Fault(text: string, refused: BytesSyntaxError): string {
+function base32Fault(text: string, refused: BytesSyntaxRefusal): string {
   switch (refused.reason) {
     case 'LENGTH':
       return 'length must be a multiple of 8 once padded (RFC 4648 §6, §5.3)';
@@ -125,7 +125,7 @@ function syntax(
   typeRef: string,
   encoding: BytesEncoding,
   text: string,
-  refused: BytesSyntaxError,
+  refused: BytesSyntaxRefusal,
 ): TsonAtomParseError {
   switch (encoding) {
     case 'BASE64':
@@ -164,7 +164,7 @@ function length(
   typeRef: string,
   constraints: BytesType,
   text: string,
-  refused: BytesConstraintError,
+  refused: BytesConstraintRefusal,
 ): TsonAtomValidationError {
   const decodes = `'${text}' decodes to ${String(refused.count)} bytes, `;
   const outside = (
@@ -205,17 +205,16 @@ export function createBinaryParser(typeRef: string, constraints: BytesType): Ato
   return {
     read(token: AtomToken) {
       const text = token.text;
-      try {
-        return parser.parse(text);
-      } catch (e) {
-        if (e instanceof BytesSyntaxError) {
-          throw syntax(typeRef, constraints.encoding, text, e);
-        }
-        if (e instanceof BytesConstraintError) {
-          throw length(typeRef, constraints, text, e);
-        }
-        throw e;
+      const octets = parser.tryParse(text);
+      if (octets !== undefined) return octets;
+      // The library is asked why only once it has refused, and makes no error of its own.
+      const refused = parser.refusal(text);
+      if (refused === undefined) {
+        throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
       }
+      throw 'reason' in refused
+        ? syntax(typeRef, constraints.encoding, text, refused)
+        : length(typeRef, constraints, text, refused);
     },
     write(value) {
       return bytesText(value, parser.encoding);

@@ -8,9 +8,12 @@ import {
   jsonPointerArrayIndex,
   jsonPointerChild,
   jsonPointerFragment,
+  jsonPointerFragmentRefusal,
   jsonPointerFromTokens,
   jsonPointerParent,
+  jsonPointerRefusal,
   JsonPointerSyntaxError,
+  type JsonPointerSyntaxRefusal,
   jsonPointerTokens,
   parseJsonPointer,
   parseJsonPointerFragment,
@@ -33,9 +36,10 @@ import {
 
 /**
  * ltr8-jsonpointer's stated cases, each asked of every entry point of `src/jsonpointer`: the
- * three reads of a pointer's text and the three of a fragment, each of a string and of octets,
- * the two writers over the value read and over the value made from its tokens, each way of
- * making a pointer, and the three questions of a token against an array.
+ * three reads of a pointer's text and the three of a fragment and the refusal answered as data
+ * by each form, each of a string and of octets, the two writers over the value read and over
+ * the value made from its tokens, each way of making a pointer, and the three questions of a
+ * token against an array.
  *
  * A case's `input` is read as a string and, where it holds no lone surrogate, as its UTF-8
  * octets too, where a refusal's index counts octets. A case's `octets` are read as octets alone:
@@ -55,12 +59,15 @@ const FORMATS: Readonly<Record<string, Format>> = {
   'array-index': { options: [], reasons: {}, constraints: [], writes: false },
 };
 
-/** The three reads of one form. */
+/** The three reads of one form, and its refusal answered as data. */
 interface Reads {
   readonly name: string;
   readonly parse: (text: string | Uint8Array) => JsonPointer;
   readonly tryParse: (text: string | Uint8Array) => JsonPointer | undefined;
   readonly isValid: (text: string | Uint8Array) => boolean;
+  /** The name of {@link refusal}. */
+  readonly refusalName: string;
+  readonly refusal: (text: string | Uint8Array) => JsonPointerSyntaxRefusal | undefined;
   /** The form's writer. */
   readonly write: (pointer: JsonPointer) => string;
 }
@@ -70,6 +77,8 @@ const TEXT: Reads = {
   parse: parseJsonPointer,
   tryParse: tryParseJsonPointer,
   isValid: isValidJsonPointer,
+  refusalName: 'jsonPointerRefusal',
+  refusal: jsonPointerRefusal,
   // The value is its text, which `question` holds to the case; this is the writer from tokens.
   write: (pointer) => jsonPointerFromTokens(jsonPointerTokens(pointer)),
 };
@@ -79,6 +88,8 @@ const FRAGMENT: Reads = {
   parse: parseJsonPointerFragment,
   tryParse: tryParseJsonPointerFragment,
   isValid: isValidJsonPointerFragment,
+  refusalName: 'jsonPointerFragmentRefusal',
+  refusal: jsonPointerFragmentRefusal,
   write: jsonPointerFragment,
 };
 
@@ -99,7 +110,7 @@ function question(
   text: string | Uint8Array,
   kind: string,
   index: (index: number) => number | undefined,
-): Question<JsonPointer> {
+): Question<JsonPointer, JsonPointerSyntaxRefusal> {
   return {
     raising: { [`parse${reads.name}(${kind})`]: () => reads.parse(text) },
     optional: { [`tryParse${reads.name}(${kind})`]: () => reads.tryParse(text) },
@@ -115,6 +126,8 @@ function question(
         ? `the pointer ${JSON.stringify(pointer)}, expected ${JSON.stringify(c.written)}`
         : undefined),
     write: reads.write,
+    refusal: { [`${reads.refusalName}(${kind})`]: () => reads.refusal(text) },
+    refused: (answer) => ({ reason: answer.reason, index: index(answer.index) }),
   };
 }
 

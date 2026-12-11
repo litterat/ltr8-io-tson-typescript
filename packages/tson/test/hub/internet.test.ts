@@ -1,32 +1,41 @@
 import {
   CidrConstraintError,
   CidrSyntaxError,
+  eui48Refusal,
   eui48Text,
+  eui64Refusal,
   eui64Text,
   HostNameConstraintError,
   hostKind,
   hostNameAscii,
   hostNameParser,
+  hostNameRefusal,
+  hostRefusal,
   HostSyntaxError,
   InternetAddressConstraintError,
   InternetAddressSyntaxError,
   ipv4AddressFromBytes,
   ipv4AddressOptionViolations,
   ipv4AddressParser,
+  ipv4AddressRefusal,
   ipv4AddressToBytes,
   ipv4Network,
   ipv4NetworkOptionViolations,
   ipv4NetworkParser,
+  ipv4NetworkRefusal,
   ipv6AddressFromBytes,
   ipv6AddressOptionViolations,
   ipv6AddressParser,
+  ipv6AddressRefusal,
   ipv6AddressToBytes,
   ipv6Network,
   ipv6NetworkOptionViolations,
   ipv6NetworkParser,
+  ipv6NetworkRefusal,
   IriConstraintError,
   iriComponents,
   iriParser,
+  iriRefusal,
   IriSyntaxError,
   isRelativeIri,
   isValidEui48,
@@ -44,6 +53,7 @@ import {
   mailboxDomain,
   mailboxLocalPart,
   mailboxParser,
+  mailboxRefusal,
   MailboxSyntaxError,
   networkPrefix,
   networkPrefixLength,
@@ -70,22 +80,30 @@ import {
   tryParseMailbox,
   tryParseUri,
   uriParser,
+  uriRefusal,
   type CidrNetwork,
   type CidrNetworkParserOptions,
+  type CidrRefusal,
   type Host,
   type HostName,
+  type HostNameRefusal,
   type InternetAddress,
   type InternetAddressParserOptions,
+  type InternetAddressRefusal,
   type Ipv4Address,
   type Ipv4Network,
   type Ipv6Address,
   type Ipv6Network,
   type Iri,
   type IriParserOptions,
+  type IriRefusal,
+  type MacAddressSyntaxRefusal,
   type Mailbox,
+  type MailboxSyntaxRefusal,
 } from '../../src/internet/index.js';
 import {
   base16,
+  type CaseRefusal,
   codePointIndex,
   describeHubSuite,
   describeThrown,
@@ -103,8 +121,9 @@ import {
 
 /**
  * ltr8-internet's stated cases, each asked of every entry point `src/internet` gives its format:
- * the three reads of a text and the three of a configured parser, the parser's `violation`, the
- * writer, and the judges of a parser's options beside its factory.
+ * the three reads of a text and the three of a configured parser, the refusal answered as data
+ * by each, the parser's `violation`, the writer, and the judges of a parser's options beside its
+ * factory.
  */
 
 // ── the formats, as the hub's README lists them ─────────────────────────────────────────────
@@ -361,11 +380,43 @@ function constraintOf(thrown: unknown): string | undefined {
   return undefined;
 }
 
+/** The library's refusal of a text answered as data, of whichever format. */
+type Answered =
+  | InternetAddressRefusal
+  | CidrRefusal
+  | MacAddressSyntaxRefusal
+  | HostNameRefusal
+  | IriRefusal
+  | MailboxSyntaxRefusal;
+
+/**
+ * A refusal answered as data, as a case states one: the constraint by the suite's name of it,
+ * or the reason and the index restated in code points.
+ */
+function refusedAs(text: string): (answer: Answered) => CaseRefusal | undefined {
+  return (answer) => {
+    if ('constraint' in answer) {
+      const constraint = CONSTRAINTS[answer.constraint];
+      return constraint === undefined ? undefined : { constraint };
+    }
+    const index: number | undefined = answer.index;
+    // An index outside the text is never read as a refusal that names no place.
+    if (index !== undefined && (!Number.isInteger(index) || index < 0 || index > text.length)) {
+      throw new RangeError(`the index ${String(index)} is outside the text`);
+    }
+    return {
+      reason: answer.reason,
+      index: index === undefined ? undefined : codePointIndex(text, index),
+    };
+  };
+}
+
 /** A read's entry points: `plain` those of the library's own functions, the parser with no option. */
 interface Reads<V> {
   readonly parse: (text: string) => V;
   readonly tryParse: (text: string) => V | undefined;
   readonly isValid: (text: string) => boolean;
+  readonly refusal: (text: string) => Answered | undefined;
 }
 
 /** A configured parser, and its judgement of a value where its options can refuse one. */
@@ -397,7 +448,7 @@ function judgeText<V>(
   write?: (value: V) => string,
 ): string[] {
   const own = c.options === undefined;
-  const question: Question<V> = {
+  const question: Question<V, Answered> = {
     raising: {
       ...(own ? { [names.parse]: () => plain.parse(text) } : {}),
       'parser.parse': () => parser.parse(text),
@@ -414,6 +465,11 @@ function judgeText<V>(
     constraint: constraintOf,
     differs,
     ...(write === undefined ? {} : { write }),
+    refusal: {
+      ...(own ? { [names.refusal]: () => plain.refusal(text) } : {}),
+      'parser.refusal': () => parser.refusal(text),
+    },
+    refused: refusedAs(text),
   };
   const out = judgeRead(c, question);
   // The parser's own judgement of the value read is held to the case too: none for a value
@@ -487,7 +543,12 @@ interface Family<A extends InternetAddress, N extends CidrNetwork> {
 
 const IPV4: Family<Ipv4Address, Ipv4Network> = {
   name: 'Ipv4',
-  address: { parse: parseIpv4Address, tryParse: tryParseIpv4Address, isValid: isValidIpv4Address },
+  address: {
+    parse: parseIpv4Address,
+    tryParse: tryParseIpv4Address,
+    isValid: isValidIpv4Address,
+    refusal: ipv4AddressRefusal,
+  },
   toBytes: ipv4AddressToBytes,
   fromBytes: ipv4AddressFromBytes,
   addressParser: (options) => {
@@ -496,7 +557,12 @@ const IPV4: Family<Ipv4Address, Ipv4Network> = {
   },
   addressOptionViolations: (options) =>
     ipv4AddressOptionViolations(options as InternetAddressParserOptions<Ipv4Network>),
-  network: { parse: parseIpv4Network, tryParse: tryParseIpv4Network, isValid: isValidIpv4Network },
+  network: {
+    parse: parseIpv4Network,
+    tryParse: tryParseIpv4Network,
+    isValid: isValidIpv4Network,
+    refusal: ipv4NetworkRefusal,
+  },
   networkOf: ipv4Network,
   prefix: (network) => networkPrefix(network),
   networkParser: (options) => {
@@ -509,7 +575,12 @@ const IPV4: Family<Ipv4Address, Ipv4Network> = {
 
 const IPV6: Family<Ipv6Address, Ipv6Network> = {
   name: 'Ipv6',
-  address: { parse: parseIpv6Address, tryParse: tryParseIpv6Address, isValid: isValidIpv6Address },
+  address: {
+    parse: parseIpv6Address,
+    tryParse: tryParseIpv6Address,
+    isValid: isValidIpv6Address,
+    refusal: ipv6AddressRefusal,
+  },
   toBytes: ipv6AddressToBytes,
   fromBytes: ipv6AddressFromBytes,
   addressParser: (options) => {
@@ -518,7 +589,12 @@ const IPV6: Family<Ipv6Address, Ipv6Network> = {
   },
   addressOptionViolations: (options) =>
     ipv6AddressOptionViolations(options as InternetAddressParserOptions<Ipv6Network>),
-  network: { parse: parseIpv6Network, tryParse: tryParseIpv6Network, isValid: isValidIpv6Network },
+  network: {
+    parse: parseIpv6Network,
+    tryParse: tryParseIpv6Network,
+    isValid: isValidIpv6Network,
+    refusal: ipv6NetworkRefusal,
+  },
   networkOf: ipv6Network,
   prefix: (network) => networkPrefix(network),
   networkParser: (options) => {
@@ -568,6 +644,7 @@ function judgeAddress<A extends InternetAddress, N extends CidrNetwork>(
         parse: `parse${family.name}Address`,
         tryParse: `tryParse${family.name}Address`,
         isValid: `isValid${family.name}Address`,
+        refusal: `${family.name.toLowerCase()}AddressRefusal`,
       },
       family.address,
       family.addressParser(options.value),
@@ -612,13 +689,17 @@ function judgeNetwork<A extends InternetAddress, N extends CidrNetwork>(
     // The format takes no option and judges no host bits: the library's own three reads.
     const text = c.input;
     if (text === undefined) return ['the case holds no input'];
-    return judgeRead<N>(c, {
+    return judgeRead<N, Answered>(c, {
       raising: { [`parse${family.name}Network`]: () => family.network.parse(text) },
       optional: { [`tryParse${family.name}Network`]: () => family.network.tryParse(text) },
       boolean: { [`isValid${family.name}Network`]: () => family.network.isValid(text) },
       syntax: syntaxOf(text),
       differs,
       write: (value) => value,
+      refusal: {
+        [`${family.name.toLowerCase()}NetworkRefusal`]: () => family.network.refusal(text),
+      },
+      refused: refusedAs(text),
     });
   }
   const options = outcomeOf(() => networkOptions(c));
@@ -645,6 +726,7 @@ function judgeNetwork<A extends InternetAddress, N extends CidrNetwork>(
         parse: `${family.name.toLowerCase()}NetworkParser().parse`,
         tryParse: `${family.name.toLowerCase()}NetworkParser().tryParse`,
         isValid: `${family.name.toLowerCase()}NetworkParser().isValid`,
+        refusal: `${family.name.toLowerCase()}NetworkParser().refusal`,
       },
       standard,
       parser,
@@ -657,12 +739,12 @@ function judgeNetwork<A extends InternetAddress, N extends CidrNetwork>(
 function judgeEui(c: HubCase, octets: 6 | 8): string[] {
   const text = c.input;
   if (text === undefined) return ['the case holds no input'];
-  const [parse, tryParse, isValid, write] =
+  const [parse, tryParse, isValid, write, refusal] =
     octets === 6
-      ? [parseEui48, tryParseEui48, isValidEui48, eui48Text]
-      : [parseEui64, tryParseEui64, isValidEui64, eui64Text];
+      ? [parseEui48, tryParseEui48, isValidEui48, eui48Text, eui48Refusal]
+      : [parseEui64, tryParseEui64, isValidEui64, eui64Text, eui64Refusal];
   const width = String(octets * 8);
-  return judgeRead<Uint8Array>(c, {
+  return judgeRead<Uint8Array, Answered>(c, {
     raising: { [`parseEui${width}`]: () => parse(text) },
     optional: { [`tryParseEui${width}`]: () => tryParse(text) },
     boolean: { [`isValidEui${width}`]: () => isValid(text) },
@@ -677,6 +759,8 @@ function judgeEui(c: HubCase, octets: 6 | 8): string[] {
         ? undefined
         : `${base16(value)}, which the writer's text does not read back to`;
     },
+    refusal: { [`eui${width}Refusal`]: () => refusal(text) },
+    refused: refusedAs(text),
   });
 }
 
@@ -692,8 +776,18 @@ function judgeHostName(c: HubCase): string[] {
   return judgeText<HostName>(
     c,
     text,
-    { parse: 'parseHostName', tryParse: 'tryParseHostName', isValid: 'isValidHostName' },
-    { parse: parseHostName, tryParse: tryParseHostName, isValid: isValidHostName },
+    {
+      parse: 'parseHostName',
+      tryParse: 'tryParseHostName',
+      isValid: 'isValidHostName',
+      refusal: 'hostNameRefusal',
+    },
+    {
+      parse: parseHostName,
+      tryParse: tryParseHostName,
+      isValid: isValidHostName,
+      refusal: hostNameRefusal,
+    },
     { ...parser, violation: (value) => named(parser.violation(value)) },
     (value, accepted) => jsonDiffers(nameValue(value), accepted),
     (value) => value,
@@ -714,13 +808,15 @@ function hostValue(host: Host): Json {
 function judgeHost(c: HubCase): string[] {
   const text = c.input;
   if (text === undefined) return ['the case holds no input'];
-  return judgeRead<Host>(c, {
+  return judgeRead<Host, Answered>(c, {
     raising: { parseHost: () => parseHost(text) },
     optional: { tryParseHost: () => tryParseHost(text) },
     boolean: { isValidHost: () => isValidHost(text) },
     syntax: syntaxOf(text),
     differs: (value, accepted) => jsonDiffers(hostValue(value), accepted),
     write: (value) => value,
+    refusal: { hostRefusal: () => hostRefusal(text) },
+    refused: refusedAs(text),
   });
 }
 
@@ -736,8 +832,18 @@ function judgeMailbox(c: HubCase): string[] {
   return judgeText<Mailbox>(
     c,
     text,
-    { parse: 'parseMailbox', tryParse: 'tryParseMailbox', isValid: 'isValidMailbox' },
-    { parse: parseMailbox, tryParse: tryParseMailbox, isValid: isValidMailbox },
+    {
+      parse: 'parseMailbox',
+      tryParse: 'tryParseMailbox',
+      isValid: 'isValidMailbox',
+      refusal: 'mailboxRefusal',
+    },
+    {
+      parse: parseMailbox,
+      tryParse: tryParseMailbox,
+      isValid: isValidMailbox,
+      refusal: mailboxRefusal,
+    },
     parser,
     (value, accepted) =>
       jsonDiffers(
@@ -780,10 +886,15 @@ function judgeReference(c: HubCase, uri: boolean): string[] {
   return judgeText<Iri>(
     c,
     text,
-    { parse: `parse${name}`, tryParse: `tryParse${name}`, isValid: `isValid${name}` },
+    {
+      parse: `parse${name}`,
+      tryParse: `tryParse${name}`,
+      isValid: `isValid${name}`,
+      refusal: `${name.toLowerCase()}Refusal`,
+    },
     uri
-      ? { parse: parseUri, tryParse: tryParseUri, isValid: isValidUri }
-      : { parse: parseIri, tryParse: tryParseIri, isValid: isValidIri },
+      ? { parse: parseUri, tryParse: tryParseUri, isValid: isValidUri, refusal: uriRefusal }
+      : { parse: parseIri, tryParse: tryParseIri, isValid: isValidIri, refusal: iriRefusal },
     { ...parser, violation: (value) => named(parser.violation(value)) },
     (value, accepted) =>
       jsonDiffers(referenceValue(value), accepted) ??

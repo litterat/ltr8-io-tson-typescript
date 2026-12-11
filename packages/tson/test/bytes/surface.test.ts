@@ -11,6 +11,7 @@ describe('the surface of the library', () => {
         // The encodings.
         'BYTES_ENCODINGS',
         // Octets from their text and to it.
+        'bytesRefusal',
         'bytesText',
         'isValidBytes',
         'parseBytes',

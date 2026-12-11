@@ -139,7 +139,11 @@ weight:
   `violation(value)` and the options as resolved, and `<x>OptionViolations(options)` judges
   options no parser can be made with. Text not of the form is an `<X>SyntaxError`, a
   `SyntaxError` with `reason` and `index`; a value the options refuse is an
-  `<X>ConstraintError`, a `RangeError` with `constraint`.
+  `<X>ConstraintError`, a `RangeError` with `constraint`. `<x>Refusal(text)`, beside each
+  `parse<X>` and on each parser, answers the same refusal as frozen data and makes no error,
+  or `undefined` where the text is read: `{ reason, index }`, or `{ constraint }`, with what
+  else the error carries. A raising read throws the error made from it, so the two cannot
+  disagree, and an atom asks `tryParse<X>` and then the refusal, building one error.
 
   **A library answers as its hub's stated cases do.** `packages/tson/test/hub/<name>.test.ts`
   asks every case of the hub of every entry point the library gives the format, and holds the

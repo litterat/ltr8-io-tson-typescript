@@ -26,6 +26,7 @@ export {
   isValidMediaType,
   mediaTypeOptionViolations,
   mediaTypeParser,
+  mediaTypeRefusal,
   parseMediaType,
   tryParseMediaType,
   type MediaTypeOptionViolation,
@@ -34,10 +35,13 @@ export {
   type ResolvedMediaTypeParserOptions,
 } from './parser.js';
 
-// Why and where a text was refused, and which option refused a media type.
+// Why and where a text was refused, and which option refused a media type: thrown, and as data.
 export {
   MediaTypeConstraintError,
   MediaTypeSyntaxError,
   type MediaTypeConstraint,
+  type MediaTypeConstraintRefusal,
+  type MediaTypeRefusal,
+  type MediaTypeSyntaxRefusal,
 } from './errors.js';
 export { type MediaTypeSyntaxReason } from './mediaType.js';
