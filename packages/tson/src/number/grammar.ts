@@ -43,7 +43,8 @@ export interface NumberGrammarOptions {
  * complex number, none of which `parse` reads.
  *
  * Each form has three entry points, which read the whole text or nothing: a text the grammar
- * does not match in full is refused, never read as the number it begins with.
+ * does not match in full is refused, never read as the number it begins with. `scan` and
+ * `tryScan` alone read a `number` out of a larger text.
  *
  * - `parse...` answers the form, or throws a {@link NumberSyntaxError} whose reason is
  *   `CHARACTER` or `END` and whose index is the first character no text of the form continues
@@ -64,6 +65,27 @@ export interface NumberGrammar {
   readonly tryParse: (text: string) => NumberForm | undefined;
   /** Whether `text` is a `number` in full. */
   readonly isValid: (text: string) => boolean;
+
+  /**
+   * Where the `number` that opens `text` at `from` ends, for a tokenizer reading one out of a
+   * larger text: the index after it, whose character, or the end, continues no `number`. `from`
+   * is 0 unless given, and the index answered counts from the start of `text`, as `from` does.
+   *
+   * It commits as `parse` does and never gives back a point or an exponent it took: `12,` ends
+   * at 2 and `01` at 1, while `1.x` is refused at its `x`, not read as `1`.
+   *
+   * @throws NumberSyntaxError where the text stops being a `number` before one is whole: at the
+   *   first character no `number` continues with, as `CHARACTER`, or at the end of the text, as
+   *   `END`. Its index counts from the start of `text`.
+   * @throws TypeError if `text` is not a string or `from` is not an integer
+   * @throws RangeError if `from` is not within `text`, its end included
+   */
+  readonly scan: (text: string, from?: number) => number;
+  /**
+   * Where the `number` that opens `text` at `from` ends, or `undefined` where {@link scan}
+   * throws. It throws nothing.
+   */
+  readonly tryScan: (text: string, from?: number) => number | undefined;
 
   /** The `hex-float` that `text` is in full, as its form. */
   readonly parseHexFloat: (text: string) => HexFloatForm;
@@ -180,6 +202,29 @@ export function numberGrammar(options: NumberGrammarOptions = {}): NumberGrammar
     parse: numbers.parse,
     tryParse: numbers.tryParse,
     isValid: numbers.is,
+    scan: (text: string, from = 0): number => {
+      if (typeof text !== 'string') {
+        throw new TypeError('text must be a string');
+      }
+      if (!Number.isInteger(from)) {
+        throw new TypeError('from must be an integer');
+      }
+      if (from < 0 || from > text.length) {
+        throw new RangeError('from must be within the text');
+      }
+      const end = number(text, from, switches);
+      if (end < 0) {
+        throw new NumberSyntaxError(~end === text.length ? 'END' : 'CHARACTER', ~end, text);
+      }
+      return end;
+    },
+    tryScan: (text: string, from = 0): number | undefined => {
+      if (typeof text !== 'string' || !Number.isInteger(from) || from < 0 || from > text.length) {
+        return undefined;
+      }
+      const end = number(text, from, switches);
+      return end < 0 ? undefined : end;
+    },
     parseHexFloat: hexFloats.parse,
     tryParseHexFloat: hexFloats.tryParse,
     isHexFloat: hexFloats.is,
