@@ -97,8 +97,14 @@ function base64Fault(text: string, scheme: string, refused: BytesSyntaxError): s
   if (padding > 2) {
     return `${String(padding)} trailing padding characters is not a legal count (RFC 4648)`;
   }
-  const character = refused.reason === 'CHARACTER' ? text.charAt(refused.index) : '=';
+  const character = refused.reason === 'CHARACTER' ? characterAt(text, refused) : '=';
   return `'${character}' is not in the ${scheme} alphabet (RFC 4648)`;
+}
+
+/** The character a refusal names, whole where it is beyond the Basic Multilingual Plane. */
+function characterAt(text: string, refused: BytesSyntaxError): string {
+  const point = refused.index === undefined ? undefined : text.codePointAt(refused.index);
+  return point === undefined ? '' : String.fromCodePoint(point);
 }
 
 /** What is wrong with a text that is not base32: its length, then its padding, then a character. */
@@ -107,9 +113,9 @@ function base32Fault(text: string, refused: BytesSyntaxError): string {
     case 'LENGTH':
       return 'length must be a multiple of 8 once padded (RFC 4648 §6, §5.3)';
     case 'PADDING':
-      return `${String(text.length - refused.index)} padding characters is not a legal count (RFC 4648 §6)`;
+      return `${String(text.length - (refused.index ?? text.length))} padding characters is not a legal count (RFC 4648 §6)`;
     case 'CHARACTER':
-      return `'${text.charAt(refused.index)}' is not in the base32 alphabet (RFC 4648 §6)`;
+      return `'${characterAt(text, refused)}' is not in the base32 alphabet (RFC 4648 §6)`;
     case 'TRAILING':
       throw new TsonInternalError('base32 has no character after its padding to refuse');
   }

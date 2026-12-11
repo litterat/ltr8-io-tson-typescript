@@ -164,14 +164,14 @@ export function shown(text: string): string {
 
 /**
  * What a read came to, as one string: the octets in hexadecimal, a syntax refusal's reason and
- * index, or a constraint refusal's constraint and count. Any other error is thrown on.
+ * its index where it names one, or a constraint refusal's constraint and count. Any other error is thrown on.
  */
 export function outcome(read: () => Uint8Array): string {
   try {
     return hex(read());
   } catch (e) {
     if (e instanceof BytesSyntaxError) {
-      return `${e.reason} ${String(e.index)}`;
+      return e.index === undefined ? e.reason : `${e.reason} ${String(e.index)}`;
     }
     if (e instanceof BytesConstraintError) {
       return `${e.constraint} of ${String(e.count)}`;

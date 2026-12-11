@@ -268,9 +268,11 @@ describe('the first code point of a label that is not permitted', () => {
 });
 
 describe("RFC 5893's Bidi rule", () => {
-  function where(label: string): readonly [IdnaRule | undefined, number, number] {
+  function where(
+    label: string,
+  ): readonly [IdnaRule | undefined, number | undefined, number | undefined] {
     const violation = idnaBidiViolation(label);
-    return [violation?.rule, violation?.index ?? -2, violation?.codePoint ?? -2];
+    return [violation?.rule, violation?.index, violation?.codePoint];
   }
 
   it('right-to-left text makes a bidi name (section 1.4)', () => {
@@ -293,7 +295,8 @@ describe("RFC 5893's Bidi rule", () => {
   });
 
   it('rule 1: an empty label breaks it with no place', () => {
-    expect(where('')).toEqual(['BIDI_RULE_1', -1, -1]);
+    expect(where('')).toEqual(['BIDI_RULE_1', undefined, undefined]);
+    expect(Object.keys(idnaBidiViolation('') ?? {}).sort()).toEqual(['message', 'rule']);
     expect(idnaBidiViolation('')?.message).toContain('RFC 5893 §2 rule 1');
   });
 
@@ -309,7 +312,7 @@ describe("RFC 5893's Bidi rule", () => {
 
   it('rule 4: a right-to-left label mixes no digit systems', () => {
     expect(idnaBidiViolation(`${ARABIC}1١`)?.message).toContain('rule 4');
-    expect(where(`${ARABIC}1١`)).toEqual(['BIDI_RULE_4', -1, -1]);
+    expect(where(`${ARABIC}1١`)).toEqual(['BIDI_RULE_4', undefined, undefined]);
   });
 
   it('rule 5: a left-to-right label holds no right-to-left character', () => {

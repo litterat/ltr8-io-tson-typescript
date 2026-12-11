@@ -19,12 +19,24 @@
  */
 export type NumberSyntaxReason = 'CHARACTER' | 'END' | 'DECIMAL' | 'SPECIAL_VALUE' | 'RANGE';
 
+/**
+ * The option of a parser that refused a value, in the order a parser judges them: the lower
+ * bound, then the upper, then the step.
+ *
+ * - `MIN`: the value is less than `min`.
+ * - `EXCLUSIVE_MIN`: the value is not greater than `exclusiveMin`.
+ * - `MAX`: the value is greater than `max`.
+ * - `EXCLUSIVE_MAX`: the value is not less than `exclusiveMax`.
+ * - `MULTIPLE_OF`: the value is not an integer multiple of `multipleOf`.
+ */
+export type NumberConstraint = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX' | 'MULTIPLE_OF';
+
 /** The UTF-16 units of the text a message quotes at most. */
 const QUOTED = 40;
 
 /**
- * Thrown by a `parse` of a grammar or of a parser when the text is not of the form read, or
- * names a value the target of the read does not hold. {@link reason} and {@link index} say what
+ * Thrown by a `parse...` or a `scan` of a grammar, or a `parse...` of a parser, when the text is
+ * not of the form read, or names a value the target of the read does not hold. {@link reason} and {@link index} say what
  * was wrong and where, and are the same in every port of this library. The message is for
  * reading and may change: it quotes at most the first 40 characters of the text, and shows each
  * one outside printable ASCII, and `"` and `\`, as `\uXXXX`, so that no text can break, forge or
@@ -37,8 +49,9 @@ export class NumberSyntaxError extends SyntaxError {
   readonly reason: NumberSyntaxReason;
 
   /**
-   * The index, from 0, the {@link reason} names. Every character before it is ASCII, so it is
-   * the same counted in UTF-16 units, in code points or in UTF-8 octets.
+   * The index, from 0, the {@link reason} names: what `String.prototype.charAt` takes, an index
+   * into the UTF-16 units of the text read. Every character before it is ASCII, so it is the same
+   * number counted in code points or in UTF-8 octets. Every reason names one.
    */
   readonly index: number;
 
@@ -46,6 +59,40 @@ export class NumberSyntaxError extends SyntaxError {
     super(message(reason, index, text));
     this.reason = reason;
     this.index = index;
+  }
+}
+
+/**
+ * Thrown by a `parse...` of a parser when the text is a number its target holds and the parser's
+ * options refuse its value: a different class from {@link NumberSyntaxError}, so that a text the
+ * read cannot take and a value outside the options are told apart. {@link constraint} names the
+ * option. The message is for reading and may change, and quotes the text as a
+ * {@link NumberSyntaxError}'s does.
+ */
+export class NumberConstraintError extends RangeError {
+  override readonly name = 'NumberConstraintError';
+
+  /** The option that refused the value. */
+  readonly constraint: NumberConstraint;
+
+  constructor(constraint: NumberConstraint, text: string) {
+    super(`"${quote(text)}" ${broken(constraint)}`);
+    this.constraint = constraint;
+  }
+}
+
+function broken(constraint: NumberConstraint): string {
+  switch (constraint) {
+    case 'MIN':
+      return 'is less than min';
+    case 'EXCLUSIVE_MIN':
+      return 'is not greater than exclusiveMin';
+    case 'MAX':
+      return 'is greater than max';
+    case 'EXCLUSIVE_MAX':
+      return 'is not less than exclusiveMax';
+    case 'MULTIPLE_OF':
+      return 'is not a multiple of multipleOf';
   }
 }
 

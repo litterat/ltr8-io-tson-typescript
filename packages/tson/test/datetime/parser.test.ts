@@ -26,7 +26,7 @@ import {
   type TimeOptions,
   type TimeParser,
 } from '../../src/datetime/index.js';
-import { NOT_STRINGS } from './values.js';
+import { NOT_A_TEXT, NOT_STRINGS } from './values.js';
 
 const date = parseDate;
 const time = parseTime;
@@ -340,7 +340,7 @@ describe('a text a parser with options reads', () => {
     ];
     for (const text of NOT_STRINGS) {
       for (const parser of parsers) {
-        expect(() => parser.parse(text as string)).toThrow(new TypeError('text must be a string'));
+        expect(() => parser.parse(text as string)).toThrow(new TypeError(NOT_A_TEXT));
         expect(parser.tryParse(text as string)).toBeUndefined();
         expect(parser.isValid(text as string)).toBe(false);
       }

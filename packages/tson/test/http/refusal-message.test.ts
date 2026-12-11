@@ -34,6 +34,15 @@ describe('the detail of a refusal', () => {
       `${'x'.repeat(128)}/html`,
       'has a type of 128 characters, and a type is 1 to 127 (RFC 6838 §4.2)',
     ],
+    // A length is stated in code points: 127 letters and a character of two units are 128.
+    [
+      `${'x'.repeat(127)}😀/html`,
+      'has a type of 128 characters, and a type is 1 to 127 (RFC 6838 §4.2)',
+    ],
+    [
+      `text/${'😀'.repeat(130)}`,
+      'has a subtype of 130 characters, and a subtype is 1 to 127 (RFC 6838 §4.2)',
+    ],
     [
       '-text/html',
       "has a type beginning with '-', and a type begins with a letter or digit (RFC 6838 §4.2)",
@@ -207,6 +216,18 @@ describe('the message of a refusal', () => {
     expect([made.reason, made.index, made.detail, made.message]).toEqual([
       thrown.reason,
       thrown.index,
+      thrown.detail,
+      thrown.message,
+    ]);
+  });
+
+  it('is made with no index for the reason that names none', () => {
+    const made = new MediaTypeSyntaxError('NO_SLASH', undefined, 'texthtml');
+    const thrown = refusal('texthtml');
+    expect('index' in made).toBe(false);
+    expect('index' in thrown).toBe(false);
+    expect([made.reason, made.detail, made.message]).toEqual([
+      thrown.reason,
       thrown.detail,
       thrown.message,
     ]);

@@ -129,7 +129,7 @@ describe('the options of a parser', () => {
     const one = bytesParser('BASE64', { length: 1 });
     expect(outcome(() => one.parse('TW$='))).toBe('CHARACTER 2');
     expect(outcome(() => one.parse('TQ==TWFu'))).toBe('TRAILING 4');
-    expect(outcome(() => one.parse('TWFuT'))).toBe('LENGTH -1');
+    expect(outcome(() => one.parse('TWFuT'))).toBe('LENGTH');
     expect(outcome(() => one.parse('TWFu===='))).toBe('PADDING 4');
     expect(outcome(() => bytesParser('BASE32', { length: 9 }).parse('MZXW6Y=='))).toBe('PADDING 6');
     expect(outcome(() => bytesParser('BASE32', { length: 9 }).parse('mzxw6ytb'))).toBe(

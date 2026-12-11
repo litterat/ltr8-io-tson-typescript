@@ -19,7 +19,7 @@ The spec is a _working revision_ that changes between revisions without compatib
 When in doubt, **re-fetch the current URL** and check the revision number at the top rather than
 trusting a cached copy.
 
-`scripts/fetch-references.sh` populates the gitignored `.references/` with the two repositories this
+`scripts/fetch-references.sh` populates the gitignored `.references/` with the repositories this
 port is written against:
 
 - `.references/ltr8-io-tson-java` — the reference implementation, **pinned** to a fixed commit so the
@@ -31,7 +31,14 @@ port is written against:
   `resolver`, `vocabulary` and `identity`) and Class 2 (1139: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
-Both are required before the conformance project will run. A SessionStart hook fetches them
+- `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under
+  `packages/tson/src/`, for its `conformance/cases/`: 19,882 stated cases that every port of a
+  library answers alike. **Pinned**, each to a commit of its `main`. The contract of a suite is
+  the section between the `common` markers of a hub's `conformance/cases/README.md`, and
+  `packages/tson/test/hub/suite.ts` is that contract's reader.
+
+The first two are required before the conformance project will run, and the hubs before the
+unit project's `test/hub/` runs rather than skips. A SessionStart hook fetches them
 automatically in cloud sessions; run the script yourself locally.
 
 `spec/` holds the same spec snapshots, the change log, and bundled schemas — Parts 1 through 3 plus
@@ -68,14 +75,14 @@ This exists so the grammar is written **once**. Do not add a second, async-only 
 code. Do not "simplify" a `Task`-returning signature to a plain return type — that breaks every
 caller above it, and the suspension cannot be reintroduced locally.
 
-Suspension stops at two boundaries. Below the token, `src/base/`, `src/atom/` and the six
+Suspension stops at two boundaries. Below the token, `src/base/`, `src/atom/` and the
 libraries they read through run on already-lexed text and are ordinary sync functions. Above `TypeReader`, the facades drive with `runSync`/`runAsync`.
 
 ## Layering
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Five zones, one import rule and the rule of the six libraries carry real design
+fires, the fix is the import, not the rule. Five zones, one import rule and the rule of the seven libraries carry real design
 weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
@@ -111,18 +118,20 @@ weight:
   profile in `core/identifier.ts`; §8.2's unit in `core/restrictionUnit.ts`; the unquoted-token
   profile, its NFC rule and the whitespace groups in the lexer (`lexer/tokenProfile.ts`,
   `lexer/tokenNfc.ts`, `lexer/whitespace.ts`).
-- `src/bytes`, `src/datetime`, `src/http`, `src/internet`, `src/number` and `src/uuid` are
-  libraries, the TypeScript counterparts of the reference's `ltr8-bytes`, `ltr8-datetime`,
-  `ltr8-http`, `ltr8-internet`, `ltr8-number` and `ltr8-uuid`, written here before each moves to
-  a repository and package of its own (`@ltr8/<name>`). Each imports nothing outside itself, no
-  other library included, but `internet`, which imports the identifier library; and nothing
-  outside one imports a file of it but its `index.ts`, the whole surface as an explicit list. A
-  zone and two `no-restricted-imports` rules hold that. Nothing in a library cites TSON or its
-  spec, and what is written in one keeps the rules of an extracted library's repository
+- `src/bytes`, `src/datetime`, `src/http`, `src/internet`, `src/jsonpointer`, `src/number` and
+  `src/uuid` are libraries, the TypeScript counterparts of the reference's `ltr8-bytes`,
+  `ltr8-datetime`, `ltr8-http`, `ltr8-internet`, `ltr8-jsonpointer`, `ltr8-number` and
+  `ltr8-uuid`, written here before each moves to a repository and package of its own
+  (`@ltr8/<name>`). Each imports nothing outside itself, no other library included, but
+  `internet`, which imports the identifier library; and nothing outside one imports a file of it
+  but its `index.ts`, the whole surface as an explicit list. A zone and two
+  `no-restricted-imports` rules hold that. Nothing in a library cites TSON or its spec, and what
+  is written in one keeps the rules of an extracted library's repository
   (`ltr8-uuid-typescript`'s `CLAUDE.md`): functions over plain data, errors the only classes, no
-  Node built-in and no DOM API.
+  Node built-in and no DOM API. No atom reads through `jsonpointer`, as nothing of the
+  reference's TSON uses its counterpart.
 
-  The six read as one family. A value is the host's type where the host has one that is exact
+  The seven read as one family. A value is the host's type where the host has one that is exact
   (`string`, `number`, `bigint`, `Uint8Array`), and otherwise the library's own: frozen plain
   data, or its canonical text under a branded type, never a class. `parse<X>` returns the value
   or throws; `tryParse<X>` and `isValid<X>` throw nothing, a non-string included; `<x>Text`
@@ -132,13 +141,28 @@ weight:
   `SyntaxError` with `reason` and `index`; a value the options refuse is an
   `<X>ConstraintError`, a `RangeError` with `constraint`.
 
+  **A library answers as its hub's stated cases do.** `packages/tson/test/hub/<name>.test.ts`
+  asks every case of the hub of every entry point the library gives the format, and holds the
+  value, or the refusal's reason and index, or the constraint. Three rules come from the cases'
+  contract. An `index` is what the host's strings take, UTF-16 units (octets, where a
+  `Uint8Array` was read), and the test restates it in code points. A length a format judges a
+  text by counts code points, in the library. A refusal that names no position has no `index`:
+  the field is `declare readonly index?: number`, absent and never `-1`. A case is never
+  changed. Where the library answers otherwise and should, the case's id is listed in the
+  `differences` argument of `describeHubSuite`, where it must differ, with the entry of
+  `questions/<name>.md` that argues it; none is listed today. `test/hub/planted.test.ts` plants
+  wrong answers and breaches of the contract in a copy of a suite and holds the reader to
+  reporting exactly those. Moving a hub's pin is a deliberate commit, as moving the corpus's is.
+
   What is TSON's stays above them, in the atom modules (`src/atom/`): the host values
   (`value/types.ts`), the facet-to-option translation, the atom errors and their wording, and
-  each answer TSON gives that the library does not, kept as a step of the atom's own. A library
-  index is restated in code points before a diagnostic states it. `src/internet` holds
-  IDNA2008's code-point rules and RFC 5893's Bidi rule with the tables they read.
-  `questions/<name>.md` records, for each library, its surface beside the reference's, what is
-  not done, and each question that waits on the owner or on the hub that will manage its ports.
+  each answer TSON gives that the library does not, kept as a step of the atom's own. A
+  library's answer may change with its hub's cases; TSON's changes only with the spec and the
+  corpus. A library index is restated in code points before a diagnostic states it.
+  `src/internet` holds IDNA2008's code-point rules and RFC 5893's Bidi rule with the tables
+  they read. `questions/<name>.md` records, for each library, its surface beside the
+  reference's, what is not done, and each question that waits on the owner or on the hub that
+  manages its ports; `questions/README.md` what the seven share.
 
 ## Conventions
 
@@ -282,7 +306,7 @@ npm run lint
 npm run format:check            # prettier --check; `npm run format` writes
 npm run check:lockfile          # every declared peer resolves within the lockfile
 npm run check:unicode           # each checked-in table against what it is generated from
-npm test                        # unit
+npm test                        # unit, the hubs' stated cases among them
 npm run test:conformance        # the shared vectors
 npm run build                   # tsup, ESM + CJS + dts
 npm run check:package           # publint + are-the-types-wrong over both packages
@@ -290,7 +314,10 @@ npm run smoke:cli               # packs, installs into a throwaway project, chec
 npm run demo:web                # the browser bundle still builds
 ```
 
-The conformance project skips with a message when `.references/` is absent, rather than failing.
+The conformance project skips with a message when `.references/` is absent, rather than failing,
+and so do the hubs' cases in the unit project. CI sets `LTR8_REQUIRE_HUB_VECTORS`, under which a
+hub that is not found fails; `LTR8_HUBS` or `LTR8_HUB_<NAME>` points the reader at another
+checkout of a hub.
 
 **Install with `npm ci`, and do not commit what `npm install` does to the lockfile.** This is not
 tidiness. `unrs-resolver` (through `eslint-import-resolver-typescript`) ships one native binding

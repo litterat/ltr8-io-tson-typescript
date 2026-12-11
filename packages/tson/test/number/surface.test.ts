@@ -11,8 +11,11 @@ describe('the surface of the library', () => {
         // The grammar.
         'JSON_NUMBER_GRAMMAR',
         'numberGrammar',
-        // A text read straight to its value, and the refusal of a text.
+        // A text read straight to its value and judged against bounds and a step.
         'numberParser',
+        'numberOptionViolations',
+        // Why a text, or the value it writes, was refused.
+        'NumberConstraintError',
         'NumberSyntaxError',
         // What a form's value is, and a number written back.
         'floatText',

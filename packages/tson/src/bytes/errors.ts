@@ -1,10 +1,10 @@
-import { LABEL, QUANTUM, type BytesEncoding } from './rfc4648.js';
+import { codePoints, LABEL, QUANTUM, type BytesEncoding } from './rfc4648.js';
 
 /**
  * What was wrong with a text refused as an encoding of octets, with the index each reports:
  *
- * - `LENGTH`: the text's length is not a whole number of its encoding's quanta: 4 characters in
- *   base64 and base64url, 8 in base32, 2 in base16. The index is -1.
+ * - `LENGTH`: the text's length, in code points, is not a whole number of its encoding's quanta:
+ *   4 characters in base64 and base64url, 8 in base32, 2 in base16. It names no index.
  * - `CHARACTER`: a character outside the encoding's alphabet where a character of it belongs: a
  *   space, a line break, a character beyond ASCII, the other base64 alphabet's `+`, `/`, `-` or
  *   `_`, a lower-case letter in base32, and a `=` in base32 before the run of padding that ends
@@ -48,16 +48,24 @@ export class BytesSyntaxError extends SyntaxError {
   readonly reason: BytesSyntaxReason;
 
   /**
-   * The index, from 0, of the character the {@link reason} names, or -1 where it is `LENGTH`.
-   * Every character before it is ASCII, so the index is the same counted in UTF-16 units, in code
-   * points or in UTF-8 octets.
+   * The index, from 0, of the character the {@link reason} names, absent where it is `LENGTH`,
+   * which names none. It is what `String.prototype.charAt` takes, an index into the text's
+   * UTF-16 units: the same number counted in code points unless a character beyond the Basic
+   * Multilingual Plane precedes it.
    */
-  readonly index: number;
+  declare readonly index?: number;
 
-  constructor(encoding: BytesEncoding, reason: BytesSyntaxReason, index: number, text: string) {
+  constructor(
+    encoding: BytesEncoding,
+    reason: BytesSyntaxReason,
+    index: number | undefined,
+    text: string,
+  ) {
     super(syntaxMessage(encoding, reason, index, text));
     this.reason = reason;
-    this.index = index;
+    if (index !== undefined) {
+      this.index = index;
+    }
   }
 }
 
@@ -89,14 +97,14 @@ export class BytesConstraintError extends RangeError {
 function syntaxMessage(
   encoding: BytesEncoding,
   reason: BytesSyntaxReason,
-  index: number,
+  index: number | undefined,
   text: string,
 ): string {
   const label = LABEL[encoding];
   const quoted = ` in "${quote(text)}"`;
   switch (reason) {
     case 'LENGTH':
-      return `expected ${label} in a multiple of ${String(QUANTUM[encoding])} characters, found ${String(text.length)}${quoted}`;
+      return `expected ${label} in a multiple of ${String(QUANTUM[encoding])} characters, found ${String(codePoints(text))}${quoted}`;
     case 'CHARACTER':
       return `expected a ${label} character at index ${String(index)}${quoted}`;
     case 'PADDING':

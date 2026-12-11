@@ -15,17 +15,26 @@ import { outcome } from './support.js';
  * Each reason each encoding gives, with the index it names: the first rule the text breaks in
  * the order its encoding judges, its length before any character.
  */
-const REFUSALS: readonly (readonly [BytesEncoding, string, BytesSyntaxReason, number])[] = [
-  ['BASE64', 'TWE', 'LENGTH', -1],
-  ['BASE64', 'TWFuT', 'LENGTH', -1],
+const REFUSALS: readonly (readonly [
+  BytesEncoding,
+  string,
+  BytesSyntaxReason,
+  number | undefined,
+])[] = [
+  // A length is counted in code points, and names no index.
+  ['BASE64', 'TW\u{1f600}', 'LENGTH', undefined],
+  ['BASE16', '\u{1f600}', 'LENGTH', undefined],
+  ['BASE16', 'a\u{1f600}', 'CHARACTER', 1],
+  ['BASE64', 'TWE', 'LENGTH', undefined],
+  ['BASE64', 'TWFuT', 'LENGTH', undefined],
   ['BASE64', 'TW$=', 'CHARACTER', 2],
-  ['BASE64', ' TWFu', 'LENGTH', -1],
+  ['BASE64', ' TWFu', 'LENGTH', undefined],
   ['BASE64', 'TWFu TWE', 'CHARACTER', 4],
   ['BASE64', 'TW\nF', 'CHARACTER', 2],
   ['BASE64', '-_==', 'CHARACTER', 0],
   // LATIN SMALL LETTER E WITH ACUTE, then GRINNING FACE, which is two UTF-16 units.
   ['BASE64', 'TW\u00e9=', 'CHARACTER', 2],
-  ['BASE64', 'TW\u{1f600}', 'CHARACTER', 2],
+  ['BASE64', 'TW\u{1f600}A', 'CHARACTER', 2],
   ['BASE64', 'TWE=$$$$', 'TRAILING', 4],
   ['BASE64', '====', 'PADDING', 0],
   ['BASE64', 'TWFu====', 'PADDING', 4],
@@ -36,12 +45,12 @@ const REFUSALS: readonly (readonly [BytesEncoding, string, BytesSyntaxReason, nu
   ['BASE64', 'TQ==TWFu', 'TRAILING', 4],
   ['BASE64', 'TWE=TWFu', 'TRAILING', 4],
   ['BASE64', 'TWE====A', 'TRAILING', 4],
-  ['BASE64URL', 'TWE', 'LENGTH', -1],
+  ['BASE64URL', 'TWE', 'LENGTH', undefined],
   ['BASE64URL', '+/==', 'CHARACTER', 0],
   ['BASE64URL', '-_+=', 'CHARACTER', 2],
   ['BASE64URL', 'T===', 'PADDING', 1],
   ['BASE64URL', '-_==-_-_', 'TRAILING', 4],
-  ['BASE32', 'MY=====', 'LENGTH', -1],
+  ['BASE32', 'MY=====', 'LENGTH', undefined],
   ['BASE32', 'MZXW6Y==', 'PADDING', 6],
   ['BASE32', 'M=======', 'PADDING', 1],
   ['BASE32', '========', 'PADDING', 0],
@@ -53,11 +62,11 @@ const REFUSALS: readonly (readonly [BytesEncoding, string, BytesSyntaxReason, nu
   ['BASE32', 'MZXW6YT1', 'CHARACTER', 7],
   // LATIN CAPITAL LETTER E WITH ACUTE.
   ['BASE32', 'MZXW6YT\u00c9', 'CHARACTER', 7],
-  ['BASE16', 'abc', 'LENGTH', -1],
+  ['BASE16', 'abc', 'LENGTH', undefined],
   ['BASE16', 'zz', 'CHARACTER', 0],
   ['BASE16', 'az', 'CHARACTER', 1],
   ['BASE16', 'ab==', 'CHARACTER', 2],
-  ['BASE16', 'ab cd', 'LENGTH', -1],
+  ['BASE16', 'ab cd', 'LENGTH', undefined],
   ['BASE16', 'ab c', 'CHARACTER', 2],
   // FULLWIDTH DIGIT ZERO and ONE.
   ['BASE16', '\uff10\uff11', 'CHARACTER', 0],
@@ -87,20 +96,21 @@ const REFUSALS: readonly (readonly [BytesEncoding, string, BytesSyntaxReason, nu
   ['BASE64', 'TWFu\r\nTQ', 'CHARACTER', 4],
   ['BASE64', 'TWFuTWE\n', 'CHARACTER', 7],
   // Padding left off, and padding alone.
-  ['BASE64', 'TQ', 'LENGTH', -1],
-  ['BASE64', '=', 'LENGTH', -1],
-  ['BASE64', '==', 'LENGTH', -1],
+  ['BASE64', 'TQ', 'LENGTH', undefined],
+  ['BASE64', '=', 'LENGTH', undefined],
+  ['BASE64', '==', 'LENGTH', undefined],
   ['BASE64URL', '====', 'PADDING', 0],
-  ['BASE32', 'MY', 'LENGTH', -1],
-  ['BASE32', 'MZXW6YTBOI', 'LENGTH', -1],
-  ['BASE16', '=', 'LENGTH', -1],
+  ['BASE32', 'MY', 'LENGTH', undefined],
+  ['BASE32', 'MZXW6YTBOI', 'LENGTH', undefined],
+  ['BASE16', '=', 'LENGTH', undefined],
   ['BASE16', '==', 'CHARACTER', 0],
 ];
 
 describe('a text that is not of its encoding', () => {
-  it.each(REFUSALS)('in %s, %j is refused for %s at index %i', (encoding, text, reason, index) => {
-    expect(outcome(() => parseBytes(text, encoding))).toBe(`${reason} ${String(index)}`);
-    expect(outcome(() => bytesParser(encoding).parse(text))).toBe(`${reason} ${String(index)}`);
+  it.each(REFUSALS)('in %s, %j is refused for %s at index %s', (encoding, text, reason, index) => {
+    const expected = index === undefined ? reason : `${reason} ${String(index)}`;
+    expect(outcome(() => parseBytes(text, encoding))).toBe(expected);
+    expect(outcome(() => bytesParser(encoding).parse(text))).toBe(expected);
   });
 
   it.each(REFUSALS)('in %s, %j is not valid and reads as nothing', (encoding, text) => {
@@ -133,7 +143,7 @@ describe('a text that is not of its encoding', () => {
         expect(
           outcome(() => parseBytes(text, encoding)),
           String(length),
-        ).toBe(whole ? `CHARACTER ${String(length - 3)}` : 'LENGTH -1');
+        ).toBe(whole ? `CHARACTER ${String(length - 3)}` : 'LENGTH');
         expect(isValidBytes(text, encoding)).toBe(false);
         expect(tryParseBytes(text, encoding)).toBeUndefined();
       }
@@ -207,4 +217,21 @@ describe('an argument of the wrong type', () => {
       }
     },
   );
+});
+
+describe('a refusal that names no position', () => {
+  it('has no index, where one that names a position has', () => {
+    const refusals = ['TWE', 'TW$='].map((text) => {
+      try {
+        parseBytes(text, 'BASE64');
+      } catch (e) {
+        return e;
+      }
+      return undefined;
+    });
+    expect(refusals.map((e) => (e instanceof Error ? 'index' in e : undefined))).toEqual([
+      false,
+      true,
+    ]);
+  });
 });

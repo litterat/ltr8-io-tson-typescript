@@ -95,12 +95,8 @@ export function scanDuration(text: string, refuse: boolean): Duration | undefine
       return;
     }
     i++;
-    // RFC 3339's `dur-time` and XML Schema's `duTimeFrag` both put a component after `T`. With
-    // none before it either, the text is refused below for holding no component at all.
-    if (i === to && any) {
-      refused(refuse, true, 'END', i, DIGIT, text);
-      return;
-    }
+    // A `T` may end the text: after a day it is the day alone, and with no component before it
+    // either the text is refused below for holding none at all.
     let passed = 0;
     while (i < to) {
       if (!isDigit(text.charCodeAt(i))) {

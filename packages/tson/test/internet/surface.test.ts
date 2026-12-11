@@ -53,6 +53,8 @@ describe('the surface of the library', () => {
         'parseEui64',
         'tryParseEui64',
         'isValidEui64',
+        'eui48Text',
+        'eui64Text',
         // Host names.
         'parseHostName',
         'tryParseHostName',
@@ -83,6 +85,7 @@ describe('the surface of the library', () => {
         'isValidMailbox',
         'mailboxLocalPart',
         'mailboxDomain',
+        'mailboxParser',
         // IDNA2008 over one label.
         'IDNA_UNICODE_VERSION',
         'idnaProperty',

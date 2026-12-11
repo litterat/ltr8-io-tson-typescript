@@ -250,21 +250,28 @@ function timeFields(text: string, at: number, offset: number): OffsetTime {
     millisecond: Math.trunc(nano / 1_000_000),
     microsecond: Math.trunc(nano / 1_000) % 1_000,
     nanosecond: nano % 1_000,
-    offsetMinutes: offsetMinutes(text, offset),
+    ...offsetFields(text, offset),
   };
 }
 
 /**
- * East of UTC is positive. `-00:00`, which RFC 3339 section 4.3 keeps for a time whose local
- * offset is unknown, is 0 as `Z` is, and not the negative zero its sign would make of it.
+ * East of UTC is positive, and the offset is as it is written, to `23:59` either way. `-00:00`,
+ * which RFC 3339 section 4.3 keeps for a time whose local offset is unknown, is 0 as `Z` is, not
+ * the negative zero its sign would make of it, and is told from `Z` by `unknownOffset`.
  */
-function offsetMinutes(text: string, offset: number): number {
+function offsetFields(
+  text: string,
+  offset: number,
+): { readonly offsetMinutes: number; readonly unknownOffset?: boolean } {
   const sign = text.charCodeAt(offset);
   if (sign === UPPER_Z || sign === LOWER_Z) {
-    return 0;
+    return { offsetMinutes: 0 };
   }
   const minutes = number(text, offset + 1, 2) * 60 + number(text, offset + 4, 2);
-  return sign === MINUS && minutes !== 0 ? -minutes : minutes;
+  if (minutes === 0) {
+    return sign === MINUS ? { offsetMinutes: 0, unknownOffset: true } : { offsetMinutes: 0 };
+  }
+  return { offsetMinutes: sign === MINUS ? -minutes : minutes };
 }
 
 function number(text: string, at: number, digits: number): number {

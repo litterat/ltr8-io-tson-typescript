@@ -1,4 +1,4 @@
-import { asciiLowerCase, isTchar, tokenEnd } from './chars.js';
+import { asciiLowerCase, codePointCount, isTchar, tokenEnd } from './chars.js';
 import {
   mediaTypeText,
   subtypeEnd,
@@ -34,13 +34,13 @@ export class MediaTypeSyntaxError extends SyntaxError {
   readonly reason: MediaTypeSyntaxReason;
 
   /**
-   * The index, from 0, that the {@link reason} names, or -1 where it is `NO_SLASH`. It counts
-   * UTF-16 units, as `String.prototype.charCodeAt` takes it. Every character before it is ASCII,
-   * so it is the same counted in code points or in UTF-8 octets, but where the reason is
-   * `MEDIA_RANGE` and the index is the subtype's `*`: the type before it is not judged yet, and
-   * may hold any character.
+   * The index, from 0, that the {@link reason} names, absent where it is `NO_SLASH`, which names
+   * none. It counts UTF-16 units, as `String.prototype.charCodeAt` takes it. Every character
+   * before it is ASCII, so it is the same counted in code points or in UTF-8 octets, but where
+   * the reason is `MEDIA_RANGE` and the index is the subtype's `*`: the type before it is not
+   * judged yet, and may hold any character.
    */
-  readonly index: number;
+  declare readonly index?: number;
 
   /**
    * What is wrong, as words that follow the text or a name for it: `is a media range, Accept's
@@ -51,11 +51,14 @@ export class MediaTypeSyntaxError extends SyntaxError {
    */
   readonly detail: string;
 
-  constructor(reason: MediaTypeSyntaxReason, index: number, text: string) {
-    const detail = detailOf(reason, index, text);
+  constructor(reason: MediaTypeSyntaxReason, index: number | undefined, text: string) {
+    // Only `NO_SLASH` names no index, and its sentence reads none.
+    const detail = detailOf(reason, index ?? 0, text);
     super(`"${quote(text)}" ${detail}`);
     this.reason = reason;
-    this.index = index;
+    if (index !== undefined) {
+      this.index = index;
+    }
     this.detail = detail;
   }
 }
@@ -100,11 +103,11 @@ function detailOf(reason: MediaTypeSyntaxReason, index: number, text: string): s
     case 'MEDIA_RANGE':
       return "is a media range, Accept's pattern over media types, and not a media type";
     case 'TYPE_LENGTH':
-      return length('type', slash(text));
+      return length('type', codePointCount(text, 0, slash(text)));
     case 'TYPE_CHARACTER':
       return character('type', text, index, index === 0);
     case 'SUBTYPE_LENGTH':
-      return length('subtype', subtypeEnd(text, index) - index);
+      return length('subtype', codePointCount(text, index, subtypeEnd(text, index)));
     case 'SUBTYPE_CHARACTER':
       return character('subtype', text, index, index === slash(text) + 1);
     case 'TRAILING_WHITESPACE':
@@ -126,8 +129,8 @@ function detailOf(reason: MediaTypeSyntaxReason, index: number, text: string): s
   }
 }
 
-function length(part: string, units: number): string {
-  return `has a ${part} of ${String(units)} characters, and a ${part} is 1 to 127 (RFC 6838 §4.2)`;
+function length(part: string, characters: number): string {
+  return `has a ${part} of ${String(characters)} characters, and a ${part} is 1 to 127 (RFC 6838 §4.2)`;
 }
 
 function character(part: string, text: string, index: number, first: boolean): string {

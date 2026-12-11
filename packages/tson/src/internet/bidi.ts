@@ -96,8 +96,6 @@ export function idnaBidiViolation(label: string): IdnaViolation | undefined {
   if (label.length === 0) {
     return {
       rule: 'BIDI_RULE_1',
-      index: -1,
-      codePoint: -1,
       message:
         'it is empty, and a label of a name holding right-to-left text must begin with a ' +
         'left-to-right or right-to-left character (RFC 5893 §2 rule 1)',
@@ -157,8 +155,6 @@ export function idnaBidiViolation(label: string): IdnaViolation | undefined {
     if (europeanNumber && arabicNumber) {
       return {
         rule: 'BIDI_RULE_4',
-        index: -1,
-        codePoint: -1,
         message:
           'a right-to-left label cannot mix European and Arabic-Indic digits (RFC 5893 §2 rule 4)',
       };

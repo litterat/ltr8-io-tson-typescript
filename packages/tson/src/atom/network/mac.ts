@@ -16,8 +16,8 @@
  * form core.tn's own `@doc` treats as primary ("The colon form must be quoted; the hyphen form
  * may be written unquoted", stating the colon form first). A value read from
  * `"AA-BB-CC-DD-EE-FF"` therefore writes back as `"aa:bb:cc:dd:ee:ff"` -- the same octets, a
- * different (but equally valid, per this atom's own grammar) spelling. The library writes no EUI
- * text, so the spelling is this atom's own.
+ * different (but equally valid, per this atom's own grammar) spelling. The spelling is this atom's
+ * own: the library writes RFC 9542's notation, upper case and hyphen-separated, which is not it.
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';

@@ -59,14 +59,19 @@ describe('the message of a refusal', () => {
     // RIGHT-TO-LEFT OVERRIDE, which would reorder the line it is written to.
     ['BASE16', '\u202eab\u202e', 'expected a base16 character at index 0 in "\\u202Eab\\u202E"'],
     ['BASE16', '"\\', 'expected a base16 character at index 0 in "\\u0022\\u005C"'],
-    // GRINNING FACE, two UTF-16 units, each written as the half it is.
-    ['BASE16', '\u{1f600}', 'expected a base16 character at index 0 in "\\uD83D\\uDE00"'],
+    // GRINNING FACE, two UTF-16 units, each written as the half it is, and one character.
+    [
+      'BASE16',
+      '\u{1f600}',
+      'expected base16 in a multiple of 2 characters, found 1 in "\\uD83D\\uDE00"',
+    ],
+    ['BASE16', '\u{1f600}a', 'expected a base16 character at index 0 in "\\uD83D\\uDE00a"'],
     ['BASE16', '\ud83dA', 'expected a base16 character at index 0 in "\\uD83DA"'],
     ['BASE16', '\u007fA', 'expected a base16 character at index 0 in "\\u007FA"'],
     // The 40th unit quoted is the first half of a pair.
     [
       'BASE16',
-      `${'a'.repeat(39)}\u{1f600}a`,
+      `${'a'.repeat(39)}\u{1f600}`,
       `expected a base16 character at index 39 in "${'a'.repeat(39)}\\uD83D..."`,
     ],
   ];

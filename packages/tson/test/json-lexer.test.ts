@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { TsonLexError } from '../src/core/errors.js';
-import { fromBytes, fromString, runSync } from '../src/io/bytes.js';
+import { chunkInput, fromBytes, fromString, runSync, type Task } from '../src/io/bytes.js';
 import {
   createJsonLexer,
   currentJsonToken,
@@ -32,6 +32,64 @@ function scanBytes(bytes: Uint8Array): JsonToken[] {
 
 function scan(text: string): JsonToken[] {
   return scanBytes(new TextEncoder().encode(text));
+}
+
+/**
+ * What a source lexes to, each token with its positions, or the tokens before a refusal and
+ * the refusal: one text per source, so that two ways of lexing it are compared whole.
+ */
+function told(tokens: () => Generator<JsonToken>): string {
+  const out: string[] = [];
+  const at = (p: { line: number; column: number; offset: number }): string =>
+    `${String(p.line)}:${String(p.column)}:${String(p.offset)}`;
+  try {
+    for (const token of tokens()) {
+      out.push(`${token.type} ${token.text} ${at(token.start)}-${at(token.end)}`);
+    }
+  } catch (e) {
+    if (!(e instanceof TsonLexError)) throw e;
+    out.push(`refused ${e.message} ${at(e.position)}`);
+  }
+  return out.join(' | ');
+}
+
+function whole(text: string): string {
+  return told(function* () {
+    const lexer = createJsonLexer(fromBytes(new TextEncoder().encode(text)));
+    for (;;) {
+      const type = runSync(lexer.nextToken());
+      yield currentJsonToken(lexer, type);
+      if (type === 'eof') return;
+    }
+  });
+}
+
+/** The same, the bytes arriving `size` at a time and only when the lexer has starved for them. */
+function chunked(text: string, size: number): string {
+  const bytes = new TextEncoder().encode(text);
+  const input = chunkInput();
+  let fed = 0;
+  const drive = <T>(task: Task<T>): T => {
+    let step = task.next();
+    while (!step.done) {
+      if (fed >= bytes.length) {
+        input.end();
+      } else {
+        input.push(bytes.subarray(fed, fed + size));
+        fed += size;
+      }
+      step = task.next();
+    }
+    return step.value;
+  };
+  return told(function* () {
+    const lexer = createJsonLexer(input);
+    for (;;) {
+      const type = drive(lexer.nextToken());
+      yield currentJsonToken(lexer, type);
+      if (type === 'eof') return;
+    }
+  });
 }
 
 function types(text: string): JsonTokenType[] {
@@ -140,6 +198,56 @@ describe('§3.1 numbers', () => {
     expect(refused('1e').message).toContain('exponent needs at least one digit');
     expect(refused('1e+').message).toContain('exponent needs at least one digit');
     expect(refused('-').message).toContain('at least one digit');
+  });
+
+  it('a number ends where its grammar says, and what follows it is lexed from there', () => {
+    // A number character that continues no number ends it: the rest is a token of its own.
+    expect(whole('1-2')).toBe('number 1 1:1:0-1:2:1 | number -2 1:2:1-1:4:3 | eof  1:4:3-1:4:3');
+    expect(whole('[1-2-3]')).toBe(
+      'begin-array [ 1:1:0-1:2:1 | number 1 1:2:1-1:3:2 | number -2 1:3:2-1:5:4 | ' +
+        'number -3 1:5:4-1:7:6 | end-array ] 1:7:6-1:8:7 | eof  1:8:7-1:8:7',
+    );
+    expect(whole('1.5e3-0.5,2')).toBe(
+      'number 1.5e3 1:1:0-1:6:5 | number -0.5 1:6:5-1:10:9 | ' +
+        'value-separator , 1:10:9-1:11:10 | number 2 1:11:10-1:12:11 | eof  1:12:11-1:12:11',
+    );
+    expect(refused('1.5.5').message).toContain("'.' is not the start of any JSON value");
+    expect(refused('1.5.5').position).toEqual({ line: 1, column: 4, offset: 3 });
+    expect(refused('1e5e5').position).toEqual({ line: 1, column: 4, offset: 3 });
+    expect(refused('\n 12+3').position).toEqual({ line: 2, column: 4, offset: 4 });
+    expect(refused('"\u{1F600}" 1E2E').position).toEqual({ line: 1, column: 8, offset: 10 });
+  });
+
+  it('a refusal inside a number reports where the digit is missing', () => {
+    expect(refused('[-]').position).toEqual({ line: 1, column: 3, offset: 2 });
+    expect(refused('[--1]').position).toEqual({ line: 1, column: 3, offset: 2 });
+    expect(refused('[--1]').message).toContain('at least one digit before');
+    expect(refused('[1.e5]').position).toEqual({ line: 1, column: 4, offset: 3 });
+    expect(refused('[1.e5]').message).toContain('fraction needs at least one digit');
+    expect(refused('[1e-]').position).toEqual({ line: 1, column: 5, offset: 4 });
+    expect(refused('[1e+-2]').position).toEqual({ line: 1, column: 5, offset: 4 });
+    expect(refused('[1e+-2]').message).toContain('exponent needs at least one digit');
+    expect(refused('[-01]').position).toEqual({ line: 1, column: 4, offset: 3 });
+    expect(refused('[00]').message).toContain("single '0' or starts with a nonzero digit");
+  });
+
+  it('a number cut anywhere by the arrival of its bytes lexes as it does whole', () => {
+    const sources = [
+      '[-12.50e+10,0,-0.0E-7 , 9007199254740993]',
+      '{"a":1.5e3-0.5}',
+      '1-2-3',
+      '[1.5.5]',
+      '[12e]',
+      '[-012]',
+      '[1e+-2]',
+      '"\u{1F600}" 1E2E',
+      `[${'1234567890'.repeat(40)}.${'0987654321'.repeat(40)}e-${'9'.repeat(30)}]`,
+    ];
+    for (const source of sources) {
+      for (const size of [1, 2, 3, 5, 7]) {
+        expect(chunked(source, size), `${source} by ${String(size)}`).toBe(whole(source));
+      }
+    }
   });
 
   it('the special values have no number spelling here', () => {

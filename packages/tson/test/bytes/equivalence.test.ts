@@ -140,11 +140,13 @@ function assertSameRead(encoding: BytesEncoding, text: string): void {
 /** Whether the text shows what the reason says of the index, and nothing refusable before it. */
 function bornOut(encoding: BytesEncoding, text: string, refused: BytesSyntaxError): boolean {
   const { reason, index } = refused;
-  const whole = text.length % QUANTUM[encoding] === 0;
+  // A length counts code points; before the index every character is ASCII, so the rest is
+  // read in the units the index counts.
+  const whole = characters(text).length % QUANTUM[encoding] === 0;
   if (reason === 'LENGTH') {
-    return !whole && index === -1;
+    return !whole && index === undefined;
   }
-  if (!whole || index < 0 || index >= text.length) {
+  if (!whole || index === undefined || index >= text.length) {
     return false;
   }
   const alphabet = ALPHABET[encoding];
