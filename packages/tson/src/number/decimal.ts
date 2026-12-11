@@ -1,3 +1,5 @@
+import { compareExact, exactOf } from './exact.js';
+
 /**
  * An exact decimal number: `unscaled` times ten to the power `exponent`. Any number written in
  * decimal digits is one exactly, whatever its length, which a `number` is not: a `number` holds
@@ -15,40 +17,13 @@ export interface Decimal {
   readonly exponent: number;
 }
 
-/** The count of decimal digits of `value`, its sign aside; 1 for zero. */
-function digitCount(value: bigint): number {
-  return (value < 0n ? -value : value).toString().length;
-}
-
 /**
  * Orders two decimals by the numbers they are: negative where `a` is less than `b`, positive
  * where it is greater, and 0 where they are the same number, however each is written, so that
  * `1.50` and `1.5` compare as 0.
  */
 export function compareDecimals(a: Decimal, b: Decimal): number {
-  const signA = a.unscaled < 0n ? -1 : a.unscaled > 0n ? 1 : 0;
-  const signB = b.unscaled < 0n ? -1 : b.unscaled > 0n ? 1 : 0;
-  if (signA !== signB) {
-    return signA < signB ? -1 : 1;
-  }
-  if (signA === 0) {
-    return 0;
-  }
-  // The position of the leading digit decides between numbers of one sign wherever it differs,
-  // so the two are brought to one exponent only where it is the same: the power of ten that
-  // takes is then no longer than the longer of the two, whatever the exponents are.
-  const leadA = digitCount(a.unscaled) + a.exponent;
-  const leadB = digitCount(b.unscaled) + b.exponent;
-  if (leadA !== leadB) {
-    // The smaller magnitude is the lesser of two positive numbers and the greater of two negative.
-    const smaller = leadA < leadB;
-    const positive = signA > 0;
-    return smaller === positive ? -1 : 1;
-  }
-  const exponent = Math.min(a.exponent, b.exponent);
-  const scaledA = a.unscaled * 10n ** BigInt(a.exponent - exponent);
-  const scaledB = b.unscaled * 10n ** BigInt(b.exponent - exponent);
-  return scaledA < scaledB ? -1 : scaledA > scaledB ? 1 : 0;
+  return compareExact(exactOf(a), exactOf(b));
 }
 
 /**

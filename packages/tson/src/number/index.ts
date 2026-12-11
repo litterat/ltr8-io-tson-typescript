@@ -9,7 +9,8 @@
  * is a {@link Decimal}, a rational is a pair of `bigint`s and a complex number a pair of
  * decimals, each exactly. A `number` is an IEEE 754 binary64, the nearest to the value, and only
  * the functions named `...ToNumber` and a parser's `parseNumber` answer one; `bigintToSafeInteger`
- * and a parser's `parseSafeInteger` answer a `number` that is exact or refuse.
+ * and a parser's `parseSafeInteger` answer a `number` that is exact or refuse. A parser's bounds
+ * and step judge the exact value a text writes, never the binary64 it rounds to.
  *
  * This is the whole surface, an explicit list.
  */
@@ -22,9 +23,22 @@ export {
   type NumberGrammarOptions,
 } from './grammar.js';
 
-// A text read straight to its value, and the refusal of a text.
+// A text read straight to its value and judged against bounds and a step.
 export { numberParser, type NumberParser, type NumberParserOptions } from './parser.js';
-export { NumberSyntaxError, type NumberSyntaxReason } from './errors.js';
+export {
+  numberOptionViolations,
+  type NumberConstraintOptions,
+  type NumberOptionRule,
+  type NumberOptionViolation,
+} from './constraints.js';
+
+// Why a text, or the value it writes, was refused.
+export {
+  NumberConstraintError,
+  NumberSyntaxError,
+  type NumberConstraint,
+  type NumberSyntaxReason,
+} from './errors.js';
 
 // The forms a grammar takes a text apart into.
 export type {

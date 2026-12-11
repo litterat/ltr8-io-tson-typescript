@@ -19,10 +19,12 @@ import type {
  *
  * Each rule commits on the character that opens an optional part (a point, an exponent's `e`, a
  * radix prefix, a separator, the middle sign of a complex number) and does not go back past it.
- * Every entry point reads the whole text, and none of those characters can follow a complete
- * rule, so a text that would need going back is refused either way; committing is what makes
- * the index of a refusal the first character no text of the rule continues with, so that every
- * character before it is as the grammar requires.
+ * An entry point that reads the whole text would refuse a text that needs going back either
+ * way, since none of those characters can follow a complete rule; committing is what makes the
+ * index of a refusal the first character no text of the rule continues with, so that every
+ * character before it is as the grammar requires. A grammar's `scan`, which reads a number out
+ * of a larger text, answers the commit as it stands: `1.x` is refused at its `x`, not read as
+ * `1`.
  *
  * A switch that is off removes its alternative and nothing else: its character is then one no
  * rule continues with, so a text two grammars both read is read to one form.

@@ -16,7 +16,8 @@
  * character — the pairing mechanism is JSON's own, and this profile accepts JSON's grammar; an
  * escape that would decode to a lone surrogate is refused, not repaired.
  * - **A number is kept as its exact source lexeme.** Nothing here converts it: §5.3 preserves an
- *   exact number's digits and scale, and §3.1 forbids rounding one silently.
+ *   exact number's digits and scale, and §3.1 forbids rounding one silently. Where it ends is the
+ *   number library's answer (`JSON_NUMBER_GRAMMAR`), so RFC 8259's number is written once.
  *
  * {@link JsonLexer.nextToken} returns only the {@link JsonTokenType}; the token's text and
  * position are read off the accessors beside it, valid until the next `nextToken` call — the same
@@ -37,6 +38,7 @@ import { START, position, type Position } from '../core/position.js';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { NEED_INPUT, type ByteInput, type Task } from '../io/bytes.js';
 import { decodeCodePoint } from '../io/utf8.js';
+import { JSON_NUMBER_GRAMMAR, NumberSyntaxError } from '../number/index.js';
 
 /**
  * The complete token vocabulary of RFC 8259 — six structural characters, three literal names, and
@@ -95,6 +97,7 @@ export function createJsonLexer(input: ByteInput): JsonLexer {
     sourceExhausted: false,
     bomChecked: false,
     lookahead: undefined,
+    givenBack: undefined,
     line: 1,
     col: 1,
     byteOffset: 0,
@@ -122,12 +125,28 @@ interface Lookahead {
   readonly byteLength: number;
 }
 
-/** One code point of lookahead is all RFC 8259's grammar ever needs. */
+/**
+ * The characters a number's scan read past the number's end, which the cursor reads again
+ * before the input: those of `run` from `at`, each one byte and none a line break, and then
+ * `then`, the code point that was buffered after them.
+ */
+interface GivenBack {
+  readonly run: string;
+  at: number;
+  readonly then: Lookahead | undefined;
+}
+
+/**
+ * One code point of lookahead is all RFC 8259's grammar needs but for a number, which ends at a
+ * character only its grammar can rule out: {@link scanNumber} reads the whole run of number
+ * characters and gives back what the number did not take.
+ */
 interface State {
   readonly input: ByteInput;
   sourceExhausted: boolean;
   bomChecked: boolean;
   lookahead: Lookahead | undefined;
+  givenBack: GivenBack | undefined;
   line: number;
   col: number;
   byteOffset: number;
@@ -156,7 +175,22 @@ function hex(codePoint: number, digits: number): string {
 // ── Cursor primitives ────────────────────────────────────────────────────────────────────────
 
 function* ensureBuffered(state: State): Task<void> {
-  if (state.lookahead !== undefined || state.sourceExhausted) return;
+  if (state.lookahead !== undefined) return;
+  const back = state.givenBack;
+  if (back !== undefined) {
+    if (back.at < back.run.length) {
+      // A number character, which is ASCII: its unit is its code point and its one byte.
+      state.lookahead = { codePoint: back.run.charCodeAt(back.at), byteLength: 1 };
+      back.at += 1;
+      return;
+    }
+    state.givenBack = undefined;
+    if (back.then !== undefined) {
+      state.lookahead = back.then;
+      return;
+    }
+  }
+  if (state.sourceExhausted) return;
   // Only ever one code point ahead of the cursor, so the bytes decoded so far are exactly
   // `byteOffset` — nothing is buffered yet for this call to have run at all.
   const decoded = yield* decodeCodePoint(
@@ -367,67 +401,82 @@ function* scanString(state: State): Task<string> {
 
 // ── Numbers (RFC 8259 §6) ────────────────────────────────────────────────────────────────────
 
-function isDigit(cp: number | undefined): cp is number {
-  return cp !== undefined && cp >= 0x30 && cp <= 0x39;
-}
-
-function* digits(state: State): Task<string> {
-  let out = '';
-  for (;;) {
-    const cp = yield* peekCp(state);
-    if (!isDigit(cp)) return out;
-    out += String.fromCodePoint(yield* advance(state));
+/** A character RFC 8259's number is written with, and so one a run of them is made of. */
+function isNumberCharacter(cp: number | undefined): cp is number {
+  switch (cp) {
+    case 0x2d /* - */:
+    case 0x2b /* + */:
+    case 0x2e /* . */:
+    case 0x65 /* e */:
+    case 0x45 /* E */:
+      return true;
+    default:
+      return cp !== undefined && cp >= 0x30 && cp <= 0x39;
   }
 }
 
 /**
+ * Moves the cursor back to `end` in `run`, the number characters it has just read from the
+ * token's start: the rest of the run is read again, then the code point buffered after it.
+ */
+function giveBack(state: State, run: string, end: number): void {
+  if (end === run.length) return;
+  state.givenBack = { run, at: end, then: state.lookahead };
+  state.lookahead = undefined;
+  state.col -= run.length - end;
+  state.byteOffset -= run.length - end;
+}
+
+/**
  * A number, kept as its exact source lexeme (§5.3, §3.1) — nothing here converts it. The grammar
- * is RFC 8259's exactly: an optional minus, an integer part with no leading zero, an optional
- * fraction of at least one digit, an optional exponent of at least one digit.
+ * is RFC 8259's exactly, and it is the number library's: an optional minus, an integer part with
+ * no leading zero, an optional fraction of at least one digit, an optional exponent of at least
+ * one digit.
+ *
+ * A number ends at a character only the grammar can rule out (`1-2` is two tokens), and the
+ * library reads a text it is given whole, so the run of characters a number can hold is read
+ * first, suspending wherever the input starves, and the cursor is put back to where the scan of
+ * it stopped. What is held is the token and, in a document some later token or the grammar above
+ * refuses, the rest of its run: a number never ends inside a run of a well-formed document.
  */
 function* scanNumber(state: State): Task<string> {
-  let text = '';
-  if ((yield* peekCp(state)) === 0x2d /* - */) {
-    text += String.fromCodePoint(yield* advance(state));
+  let run = '';
+  for (;;) {
+    const cp = yield* peekCp(state);
+    if (!isNumberCharacter(cp)) break;
+    run += String.fromCharCode(yield* advance(state));
   }
 
-  const first = yield* peekCp(state);
-  if (first === 0x30 /* 0 */) {
-    text += String.fromCodePoint(yield* advance(state));
-    const next = yield* peekCp(state);
-    if (isDigit(next)) {
-      throw errorHere(
-        state,
-        "a number's integer part is a single '0' or starts with a nonzero digit",
-      );
-    }
-  } else if (isDigit(first)) {
-    text += yield* digits(state);
-  } else {
-    throw errorHere(state, 'a number needs at least one digit before its fraction or exponent');
+  let end: number;
+  try {
+    end = JSON_NUMBER_GRAMMAR.scan(run);
+  } catch (error) {
+    if (!(error instanceof NumberSyntaxError)) throw error;
+    // Under JSON's grammar a refusal is a digit missing after one of three characters, and the
+    // character before it says which.
+    const at = error.index;
+    giveBack(state, run, at);
+    throw errorHere(
+      state,
+      at === 1 && run.startsWith('-')
+        ? 'a number needs at least one digit before its fraction or exponent'
+        : run.charAt(at - 1) === '.'
+          ? "a fraction needs at least one digit after its '.'"
+          : 'an exponent needs at least one digit',
+    );
   }
-
-  if ((yield* peekCp(state)) === 0x2e /* . */) {
-    text += String.fromCodePoint(yield* advance(state));
-    if (!isDigit(yield* peekCp(state))) {
-      throw errorHere(state, "a fraction needs at least one digit after its '.'");
-    }
-    text += yield* digits(state);
+  giveBack(state, run, end);
+  // Caught here rather than left to the grammar above, which would see two numbers and report
+  // the separator missing between them, for a document whose problem is a leading zero. Only an
+  // integer part that is a lone '0' ends at a digit.
+  const next = run.charCodeAt(end);
+  if (next >= 0x30 && next <= 0x39) {
+    throw errorHere(
+      state,
+      "a number's integer part is a single '0' or starts with a nonzero digit",
+    );
   }
-
-  const e = yield* peekCp(state);
-  if (e === 0x65 /* e */ || e === 0x45 /* E */) {
-    text += String.fromCodePoint(yield* advance(state));
-    const sign = yield* peekCp(state);
-    if (sign === 0x2b || sign === 0x2d) {
-      text += String.fromCodePoint(yield* advance(state));
-    }
-    if (!isDigit(yield* peekCp(state))) {
-      throw errorHere(state, 'an exponent needs at least one digit');
-    }
-    text += yield* digits(state);
-  }
-  return text;
+  return end === run.length ? run : run.slice(0, end);
 }
 
 // ── Literal names ────────────────────────────────────────────────────────────────────────────
