@@ -52,6 +52,16 @@ describe('a host name (RFC 1123 and IDNA2008)', () => {
     expect(isIdnHostName(ascii)).toBe(true);
   });
 
+  it('asks whether the tables assign each code point before asking the host for NFC', () => {
+    // Not in NFC, and holding U+0378, which no version to the tables' assigns: the unassigned
+    // code point is the refusal, whatever the host's own normalization makes of it.
+    const error = refusal(() => parseHostName('e\u0301\u0378.example'));
+    expect(error.reason).toBe('CHARACTER_NOT_PERMITTED');
+    expect(error.index).toBe(2);
+    expect(error.idnaViolation?.rule).toBe('UNASSIGNED_CHARACTER');
+    expect(refusal(() => parseHostName('e\u0301.example')).reason).toBe('NOT_NFC');
+  });
+
   it('an A-label folds ASCII case', () => {
     expect(parseHostName('XN--BCHER-KVA.Example')).toBe(BUCHER);
   });

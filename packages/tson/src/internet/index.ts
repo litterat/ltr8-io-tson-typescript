@@ -11,12 +11,16 @@
  * a string of a type of its own, the canonical text of what it names, so that two are the same
  * value exactly when they are `===`; an EUI is its octets. Text that is not of a format is
  * refused by a `...SyntaxError` carrying a `reason` and an `index`; a value a configured parser's
- * options refuse by a `...ConstraintError` naming the option. Beside each `parse...` a
+ * options refuse by a `...ConstraintError` naming the option, or the rule every network parser
+ * holds a network to. An option that is a list is the set it holds: an empty list that admits
+ * (`within`, `schemes`) makes no parser, and an empty `excluding` excludes nothing. Beside each `parse...` a
  * `...Refusal` function answers the same refusal as frozen data and raises nothing, or
  * `undefined` where the text is read, and a configured parser's `refusal` does so for its own.
  *
  * A host name is judged by IDNA2008 as it stands at one Unicode version,
- * {@link IDNA_UNICODE_VERSION}, whatever the runtime's own.
+ * {@link IDNA_UNICODE_VERSION}, whatever the runtime's own, for every property but NFC, which is
+ * the runtime's. A label beyond ASCII is not judged on a runtime whose Unicode data is older than
+ * that version: every read of one throws an `Error` saying so.
  *
  * This is the whole surface, an explicit list.
  */
@@ -128,6 +132,7 @@ export {
 // URI and IRI references, their components, and a reference narrowed by options.
 export {
   iriComponents,
+  iriOptionViolations,
   iriParser,
   iriRefusal,
   isRelativeIri,
@@ -138,6 +143,7 @@ export {
   parseUri,
   tryParseIri,
   tryParseUri,
+  uriOptionViolations,
   uriParser,
   uriRefusal,
   type Iri,
@@ -166,7 +172,8 @@ export {
   type ResolvedMailboxParserOptions,
 } from './mailbox.js';
 
-// IDNA2008 over one label of a domain name: the derived property, the Bidi rule and Punycode.
+// IDNA2008 over one label of a domain name: the derived property, the Bidi rule and Punycode,
+// which is read as a format of its own.
 export {
   idnaCharacterViolation,
   idnaPermitted,
@@ -177,7 +184,7 @@ export {
   type IdnaViolation,
 } from './idna.js';
 export { idnaBidiViolation, idnaHasRightToLeft } from './bidi.js';
-export { decodePunycode, encodePunycode } from './punycode.js';
+export { decodePunycode, encodePunycode, parsePunycode, punycodeRefusal } from './punycode.js';
 export { IDNA_UNICODE_VERSION } from './idna-tables.js';
 
 // Why and where a text was refused, and which option refused a value: thrown, and as data.
@@ -192,6 +199,7 @@ export {
   IriSyntaxError,
   MacAddressSyntaxError,
   MailboxSyntaxError,
+  PunycodeSyntaxError,
   type CidrConstraint,
   type CidrConstraintRefusal,
   type CidrRefusal,
@@ -217,4 +225,6 @@ export {
   type MacAddressSyntaxRefusal,
   type MailboxSyntaxReason,
   type MailboxSyntaxRefusal,
+  type PunycodeSyntaxReason,
+  type PunycodeSyntaxRefusal,
 } from './errors.js';

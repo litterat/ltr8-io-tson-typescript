@@ -2,7 +2,8 @@
  * The refusals of every format: a `...SyntaxError` for text that is not of the form, carrying a
  * `reason` and an `index` that are the same in every port of this library, and a
  * `...ConstraintError` for a value of the form that a configured parser's options refuse, carrying
- * the `constraint`. A message is for reading and may change. It quotes at most the first 40
+ * the `constraint`: the option's name in upper snake case (`ALLOW_IDN` for `allowIdn`), or the
+ * rule's where the parser holds every value to one no option sets. A message is for reading and may change. It quotes at most the first 40
  * UTF-16 units of the text and writes each one outside printable ASCII, and `"` and `\`, as
  * `\uXXXX`, so that no text can break, forge or reorder a line of a log.
  *
@@ -117,7 +118,7 @@ export class InternetAddressSyntaxError extends SyntaxError {
 /**
  * The option that refused an address:
  *
- * - `WITHIN`: the address lies inside none of the `within` networks, a list that is not empty.
+ * - `WITHIN`: the address lies inside none of the `within` networks, where that list is given.
  * - `EXCLUDING`: the address lies inside one of the `excluding` networks.
  */
 export type InternetAddressConstraint = 'WITHIN' | 'EXCLUDING';
@@ -248,18 +249,20 @@ export class CidrSyntaxError extends SyntaxError {
 /**
  * What refused a network, in the order a parser judges them:
  *
- * - `HOST_BITS`: a bit past the prefix is set, so the value is an address inside a network and
- *   not the network.
+ * - `ZERO_HOST_BITS`: a bit past the prefix is set, so the value is an address inside a network
+ *   and not the network. It is the rule every network parser holds a network to, which no
+ *   option sets.
  * - `MIN_PREFIX`: the prefix length is below `minPrefix`.
  * - `MAX_PREFIX`: the prefix length is above `maxPrefix`.
- * - `WITHIN`: the network is a subnet of none of the `within` networks, a list that is not empty.
+ * - `WITHIN`: the network is a subnet of none of the `within` networks, where that list is given.
  * - `EXCLUDING`: the network overlaps one of the `excluding` networks: lies inside it, or holds
  *   it.
  */
-export type CidrConstraint = 'HOST_BITS' | 'MIN_PREFIX' | 'MAX_PREFIX' | 'WITHIN' | 'EXCLUDING';
+export type CidrConstraint =
+  'ZERO_HOST_BITS' | 'MIN_PREFIX' | 'MAX_PREFIX' | 'WITHIN' | 'EXCLUDING';
 
 const CIDR_CONSTRAINT_MESSAGES: Readonly<Record<CidrConstraint, string>> = Object.freeze({
-  HOST_BITS: ' has a bit set past its prefix',
+  ZERO_HOST_BITS: ' has a bit set past its prefix',
   MIN_PREFIX: ' has a prefix length below the minimum',
   MAX_PREFIX: ' has a prefix length above the maximum',
   WITHIN: ' is a subnet of none of the networks it must lie within',
@@ -352,6 +355,58 @@ export class MacAddressSyntaxError extends SyntaxError {
       `not an EUI-${String(octets * 8)} address: ${expected} at index ${String(index)} in ` +
         quote(text),
     );
+    this.reason = reason;
+    this.index = index;
+  }
+}
+
+/**
+ * What was wrong with a text refused as Punycode (RFC 3492, with IDNA's parameters), read from
+ * the left: the basic code points before the last `-`, then each integer's digits.
+ *
+ * - `NOT_BASIC`: a character beyond ASCII before the last `-`. The index is that character.
+ * - `DIGIT`: after the last `-`, or anywhere in a text with none, a character that is no base-36
+ *   digit. A text whose only `-` is its first reads it as a digit. The index is that character.
+ * - `TRUNCATED`: the text ends inside an integer. The index is the text's length.
+ * - `OVERFLOW`: an integer, or the code point it gives, passes 2^31 - 1, the bound RFC 3492
+ *   section 6.4 leaves to an implementation, held here to a signed 32-bit integer's. The index is
+ *   the integer's first digit.
+ * - `CODE_POINT`: the code point an integer gives is past U+10FFFF or a surrogate, which no text
+ *   holds. The index is the integer's first digit.
+ */
+export type PunycodeSyntaxReason = 'NOT_BASIC' | 'DIGIT' | 'TRUNCATED' | 'OVERFLOW' | 'CODE_POINT';
+
+/**
+ * Why and where a text is not Punycode, as data: what `punycodeRefusal` answers and a
+ * {@link PunycodeSyntaxError} states.
+ */
+export interface PunycodeSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: PunycodeSyntaxReason;
+  /** The index, in UTF-16 units from 0, the {@link reason} names. */
+  readonly index: number;
+}
+
+const PUNYCODE_MESSAGES: Readonly<Record<PunycodeSyntaxReason, string>> = Object.freeze({
+  NOT_BASIC: 'a character beyond ASCII before the last hyphen',
+  DIGIT: 'a character that is no base-36 digit',
+  TRUNCATED: 'the text ends inside an integer',
+  OVERFLOW: 'an integer past 2^31 - 1',
+  CODE_POINT: 'a code point past U+10FFFF or a surrogate',
+});
+
+/** Thrown when text is not Punycode. */
+export class PunycodeSyntaxError extends SyntaxError {
+  override readonly name = 'PunycodeSyntaxError';
+
+  /** Why the text was refused. */
+  readonly reason: PunycodeSyntaxReason;
+
+  /** The index, in UTF-16 units from 0, the {@link reason} names. */
+  readonly index: number;
+
+  constructor(reason: PunycodeSyntaxReason, index: number, text: string) {
+    super(`not Punycode: ${PUNYCODE_MESSAGES[reason]}${at(index)} in ${quote(text)}`);
     this.reason = reason;
     this.index = index;
   }
@@ -518,9 +573,9 @@ export class HostSyntaxError extends SyntaxError {
 /**
  * The option that refused a host name:
  *
- * - `IDN`: the name holds an internationalized label, and `allowIdn` is false.
+ * - `ALLOW_IDN`: the name holds an internationalized label, and `allowIdn` is false.
  */
-export type HostNameConstraint = 'IDN';
+export type HostNameConstraint = 'ALLOW_IDN';
 
 /**
  * The option of a parser that refused the host name a text spells, as data: what a
@@ -669,12 +724,12 @@ export class IriSyntaxError extends SyntaxError {
 /**
  * The option that refused a reference, in the order a parser judges them:
  *
- * - `RELATIVE`: the reference is relative, and `allowRelative` is false.
- * - `SCHEME`: the reference has no scheme, or one outside `schemes`, a list that is not empty.
- * - `FRAGMENT`: the reference has a fragment, an empty one included, and `allowFragment` is
- *   false.
+ * - `ALLOW_RELATIVE`: the reference is relative, and `allowRelative` is false.
+ * - `SCHEMES`: the reference has no scheme, or one outside `schemes`, where that list is given.
+ * - `ALLOW_FRAGMENT`: the reference has a fragment, an empty one included, and `allowFragment`
+ *   is false.
  */
-export type IriConstraint = 'RELATIVE' | 'SCHEME' | 'FRAGMENT';
+export type IriConstraint = 'ALLOW_RELATIVE' | 'SCHEMES' | 'ALLOW_FRAGMENT';
 
 /**
  * The option of a parser that refused the reference a text is, as data: what an
@@ -706,9 +761,9 @@ export class IriConstraintError extends RangeError {
   constructor(constraint: IriConstraint, iri: Iri, relative: boolean) {
     super(
       quote(iri) +
-        (constraint === 'RELATIVE'
+        (constraint === 'ALLOW_RELATIVE'
           ? ' is a relative reference, and a scheme is required'
-          : constraint === 'SCHEME'
+          : constraint === 'SCHEMES'
             ? relative
               ? ' has no scheme, and one of a list is required'
               : ' has a scheme outside the list admitted'

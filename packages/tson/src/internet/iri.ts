@@ -32,6 +32,7 @@ import {
   type IriSyntaxReason,
   type IriSyntaxRefusal,
 } from './errors.js';
+import type { OptionViolation } from './addressParser.js';
 import { charCount } from './idna.js';
 import { codePointName, requireString } from './quote.js';
 
@@ -528,9 +529,12 @@ function schemeOf(iri: string): string | undefined {
   return end < 0 ? undefined : iri.slice(0, end);
 }
 
-/** The options of a reference parser, each at its default until given. */
+/**
+ * The options of a reference parser, each at its default until given. A list is the set it
+ * holds: an empty `schemes` admits no reference, so no parser is made with it.
+ */
 export interface IriParserOptions {
-  /** The schemes a reference must have one of; empty, the default, admits every reference. */
+  /** The schemes a reference must have one of; unset, every reference is admitted. */
   readonly schemes?: readonly string[];
   /** Whether a relative reference, one with no scheme, is admitted; true by default. */
   readonly allowRelative?: boolean;
@@ -538,7 +542,10 @@ export interface IriParserOptions {
   readonly allowFragment?: boolean;
 }
 
-/** A reference parser's options as resolved: every one stated, the schemes as given and frozen. */
+/**
+ * A reference parser's options as resolved: every one stated, the schemes as given and frozen,
+ * empty where they are unset, no parser holding an empty list.
+ */
 export interface ResolvedIriParserOptions {
   readonly schemes: readonly string[];
   readonly allowRelative: boolean;
@@ -548,7 +555,7 @@ export interface ResolvedIriParserOptions {
 /**
  * Reads a reference under one grammar and judges it against the options, in this order: it must
  * have a scheme where `allowRelative` is false; its scheme must be one of `schemes` where that
- * list is not empty, so a reference with no scheme is outside every list; and it must have no
+ * list is given, so a reference with no scheme is outside every list; and it must have no
  * fragment where `allowFragment` is false, an empty one included. A scheme is compared without
  * ASCII case, as RFC 3986 section 3.1 compares one. Frozen, and safe to share.
  */
@@ -600,26 +607,49 @@ function flag(value: unknown, option: string): boolean {
   return value;
 }
 
-function referenceParser(grammar: IriGrammar, options: IriParserOptions): IriParser<Iri> {
+/** The schemes given, `undefined` where they are unset, each a string. */
+function givenSchemes(options: IriParserOptions): readonly string[] | undefined {
   const given: unknown = options.schemes;
-  if (given !== undefined && !Array.isArray(given)) {
+  if (given === undefined) return undefined;
+  if (!Array.isArray(given)) {
     throw new TypeError('schemes must be an array of strings');
   }
-  const schemes = Object.freeze([...(options.schemes ?? [])]);
-  for (const scheme of schemes) {
+  for (const scheme of given as readonly unknown[]) {
     requireString(scheme, 'a scheme');
   }
-  const folded = schemes.map(asciiLowercase);
+  return given as readonly string[];
+}
+
+function optionViolations(options: IriParserOptions): OptionViolation<'schemes'>[] {
+  const schemes = givenSchemes(options);
+  flag(options.allowRelative, 'allowRelative');
+  flag(options.allowFragment, 'allowFragment');
+  return schemes?.length === 0
+    ? [{ option: 'schemes', message: 'schemes is empty, so the parser would admit nothing' }]
+    : [];
+}
+
+function referenceParser(grammar: IriGrammar, options: IriParserOptions): IriParser<Iri> {
+  const first = optionViolations(options)[0];
+  if (first !== undefined) {
+    throw new RangeError(first.message);
+  }
+  const given = givenSchemes(options);
+  const schemes = Object.freeze([...(given ?? [])]);
+  const folded = given === undefined ? undefined : schemes.map(asciiLowercase);
   const allowRelative = flag(options.allowRelative, 'allowRelative');
   const allowFragment = flag(options.allowFragment, 'allowFragment');
 
   function judge(iri: string): IriConstraint | undefined {
     const scheme = schemeOf(iri);
-    if (!allowRelative && scheme === undefined) return 'RELATIVE';
-    if (folded.length > 0 && (scheme === undefined || !folded.includes(asciiLowercase(scheme)))) {
-      return 'SCHEME';
+    if (!allowRelative && scheme === undefined) return 'ALLOW_RELATIVE';
+    if (
+      folded !== undefined &&
+      (scheme === undefined || !folded.includes(asciiLowercase(scheme)))
+    ) {
+      return 'SCHEMES';
     }
-    return !allowFragment && iri.includes('#') ? 'FRAGMENT' : undefined;
+    return !allowFragment && iri.includes('#') ? 'ALLOW_FRAGMENT' : undefined;
   }
 
   return Object.freeze({
@@ -657,10 +687,34 @@ function referenceParser(grammar: IriGrammar, options: IriParserOptions): IriPar
 }
 
 /**
- * A parser of IRI references (RFC 3987) that may refuse a relative one, a scheme or a fragment.
- * With no option set it reads every IRI reference, as {@link parseIri} does. No combination of
- * options is incoherent.
+ * Every reason `options` makes no reference parser: an empty `schemes`. Empty where a parser can
+ * be made. The options are the same under either grammar.
  *
+ * @throws TypeError if an option is of the wrong type
+ */
+export function iriOptionViolations(
+  options: IriParserOptions = {},
+): readonly OptionViolation<'schemes'>[] {
+  return Object.freeze(optionViolations(options));
+}
+
+/**
+ * Every reason `options` makes no URI reference parser, as {@link iriOptionViolations} answers
+ * for an IRI reference parser.
+ *
+ * @throws TypeError if an option is of the wrong type
+ */
+export function uriOptionViolations(
+  options: IriParserOptions = {},
+): readonly OptionViolation<'schemes'>[] {
+  return Object.freeze(optionViolations(options));
+}
+
+/**
+ * A parser of IRI references (RFC 3987) that may refuse a relative one, a scheme or a fragment.
+ * With no option set it reads every IRI reference, as {@link parseIri} does.
+ *
+ * @throws RangeError at the first of {@link iriOptionViolations}
  * @throws TypeError if an option is of the wrong type
  */
 export function iriParser(options: IriParserOptions = {}): IriParser<Iri> {
@@ -669,9 +723,9 @@ export function iriParser(options: IriParserOptions = {}): IriParser<Iri> {
 
 /**
  * A parser of URI references (RFC 3986) that may refuse a relative one, a scheme or a fragment.
- * With no option set it reads every URI reference, as {@link parseUri} does. No combination of
- * options is incoherent.
+ * With no option set it reads every URI reference, as {@link parseUri} does.
  *
+ * @throws RangeError at the first of {@link uriOptionViolations}
  * @throws TypeError if an option is of the wrong type
  */
 export function uriParser(options: IriParserOptions = {}): IriParser<Uri> {

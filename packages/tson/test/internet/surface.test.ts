@@ -88,7 +88,9 @@ describe('the surface of the library', () => {
         'isRelativeIri',
         'isUcschar',
         'iriParser',
+        'iriOptionViolations',
         'uriParser',
+        'uriOptionViolations',
         // Mailboxes.
         'parseMailbox',
         'tryParseMailbox',
@@ -104,8 +106,11 @@ describe('the surface of the library', () => {
         'idnaCharacterViolation',
         'idnaHasRightToLeft',
         'idnaBidiViolation',
-        'encodePunycode',
+        // Punycode.
+        'parsePunycode',
         'decodePunycode',
+        'punycodeRefusal',
+        'encodePunycode',
         // Refusals.
         'InternetAddressSyntaxError',
         'InternetAddressConstraintError',
@@ -117,6 +122,7 @@ describe('the surface of the library', () => {
         'IriSyntaxError',
         'IriConstraintError',
         'MailboxSyntaxError',
+        'PunycodeSyntaxError',
       ].sort(),
     );
   });

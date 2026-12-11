@@ -15,6 +15,12 @@
  * percent-encoding (URI syntax, not a name), and a last label beginning with a digit, which keeps
  * a dotted-quad from ever being a host name. Labels are at most 63 octets and the name at most
  * 253, counted in the A-label form.
+ *
+ * **One Unicode version judges.** Every property a verdict reads but NFC is of
+ * `IDNA_UNICODE_VERSION`, the tables', and a code point a U-label holds is asked first whether
+ * that version assigns it. NFC is the runtime's, so a label beyond ASCII is not judged on a
+ * runtime whose Unicode data is older than the tables: every read of one, `tryParse...` and
+ * `isValid...` among them, throws an `Error` saying so.
  */
 
 import { nfc } from '@ltr8/unicode-identifier';
@@ -32,6 +38,9 @@ import {
   isCombiningMark,
   isDecimalDigit,
   isUppercase,
+  requireHostUnicode,
+  unassignedViolation,
+  type IdnaCharacterViolation,
   type IdnaViolation,
 } from './idna.js';
 import { IDNA_UNICODE_VERSION } from './idna-tables.js';
@@ -197,8 +206,19 @@ function ldhProblem(label: string): Problem | undefined {
   return undefined;
 }
 
-/** RFC 5891 section 5.4's U-label checks over an ASCII-folded label: why it is not one. */
+/**
+ * RFC 5891 section 5.4's U-label checks over an ASCII-folded label: why it is not one. A code
+ * point unassigned in the tables' version is asked of first, before NFC, the one property the
+ * host answers, so that a host of a later version judges the label as every host does.
+ *
+ * @throws Error if the host's Unicode data is older than the tables'
+ */
 function uLabelProblem(label: string): Problem | undefined {
+  requireHostUnicode();
+  const unassigned = unassignedViolation(label);
+  if (unassigned !== undefined) {
+    return characterProblem(unassigned);
+  }
   if (nfc(label) !== label) {
     return { reason: 'NOT_NFC', offset: 0, predicate: 'is not in Normalization Form C' };
   }
@@ -224,7 +244,11 @@ function uLabelProblem(label: string): Problem | undefined {
     };
   }
   const violation = idnaCharacterViolation(label);
-  if (violation === undefined) return undefined;
+  return violation === undefined ? undefined : characterProblem(violation);
+}
+
+/** A code point a U-label may not hold where it stands, as a label's problem. */
+function characterProblem(violation: IdnaCharacterViolation): Problem {
   const name = codePointName(violation.codePoint);
   let predicate: string;
   if (violation.rule === 'CHARACTER_OUT_OF_CONTEXT') {
@@ -431,6 +455,8 @@ export function judgeHostName(text: string): JudgedName | HostFault {
  *   U-label, whatever spelling was read
  * @throws HostSyntaxError if the text is not a host name, with the first rule it breaks
  * @throws TypeError if `text` is not a string
+ * @throws Error if a label is beyond ASCII and the runtime's Unicode data is older than
+ *   `IDNA_UNICODE_VERSION`
  */
 export function parseHostName(text: string): HostName {
   requireString(text);
@@ -545,7 +571,7 @@ export function hostNameParser(options: HostNameParserOptions = {}): HostNamePar
   const allowIdn = options.allowIdn ?? true;
 
   function judge(idn: boolean): HostNameConstraint | undefined {
-    return !allowIdn && idn ? 'IDN' : undefined;
+    return !allowIdn && idn ? 'ALLOW_IDN' : undefined;
   }
 
   return Object.freeze({
