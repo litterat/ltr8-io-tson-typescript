@@ -93,7 +93,7 @@ fails the case where it could be read as no index.
 - **Here:** `MediaType` is `Object.freeze({ type, subtype, parameters })` under an interface
   carrying a type-only `unique symbol` member, so an object literal is not assignable to it and
   only the scanner's one cast makes one. There is no function from parts.
-- **Why:** the brief rules out a class. Without the brand, `mediaTypeText` would have to judge
+- **Why:** the port's rules rule out a class. Without the brand, `mediaTypeText` would have to judge
   every field again or write whatever it was handed into a header; with it, the type says the
   names and values are the grammar's. The brand is compile-time only: a caller that casts can
   forge one, as a caller with reflection can in Java.
@@ -353,7 +353,7 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
   `U+XXXX` by its code point (`U+1F600`). The message is `"<text>" <detail>` with at most the
   first 80 UTF-16 units of the text, each outside printable ASCII, and `"` and `\`, as `\uXXXX`.
   The error has no `text` member.
-- **Why:** the brief requires a message safe to log whatever the text. A line feed, U+2028, a
+- **Why:** the port's rules require a message safe to log whatever the text. A line feed, U+2028, a
   bidirectional override or a lone surrogate quoted raw breaks, forges or reorders a log line,
   and a lone surrogate is not text any encoder will write. A caller holds the text it passed, so
   the error need not carry a second, unbounded copy.
@@ -366,7 +366,7 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
 - **Here:** `tryParseMediaType`, `isValidMediaType` and a parser's two throw nothing and answer
   `undefined` and `false`. `parseMediaType` and a parser's `parse` throw
   `TypeError('text must be a string')`.
-- **Why:** it is the rule the six libraries share: the two forms that exist so that a caller
+- **Why:** it is the rule the seven libraries share: the two forms that exist so that a caller
   need not catch are total. The cost is that a wrong type, which is the caller's defect, reads
   as text that is not a media type.
 - **Needs:** the owner's word that the family's rule stands, against the Java's exception.
@@ -380,7 +380,7 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
   frozen `{ option: 'types' | 'suffixes', index, name, reason: 'NOT_A_NAME' | 'SUFFIX_HOLDS_PLUS',
 message }`, and `mediaTypeParser` throws `RangeError(first.message)`. The message is the
   Java's sentence with the entry quoted in `"` and escaped as an error's text is.
-- **Why:** the brief asks for the violations as plain data in the order the Java's `validate`
+- **Why:** the port's rules ask for the violations as plain data in the order the Java's `validate`
   reports them, and the Java has none to take the shape and the codes from. The two reason names
   are this port's.
 - **Needs:** the shape and the two codes confirmed, or the Java given a `validate` to copy.

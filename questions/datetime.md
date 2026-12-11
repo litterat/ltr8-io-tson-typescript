@@ -148,7 +148,7 @@ A value read is frozen. A value a caller makes is any object of the fields, froz
   Java; so `P400000DT` is `MAGNITUDE` at index 1, where it was `END`. `PT` and `-PT` are
   `EMPTY`, and `P1WT` is `TRAILING`, as before.
 - **Why:** the hub's cases state it (four accepted cases, in `choice-duration-forms` and
-  `duration-grammar`), and its README names it a choice of the library's. The brief's rule is to
+  `duration-grammar`), and its README names it a choice of the library's. The port's rule is to
   align with a case and record it. Both standards refuse the text: RFC 3339 Appendix A has
   `dur-time = "T" (dur-hour / dur-minute / dur-second)`, and XML Schema 1.1 Part 2 production
   [13] has `duTimeFrag ::= 'T' ((duHourFrag duMinuteFrag? duSecondFrag?) | (duMinuteFrag
@@ -292,17 +292,6 @@ duSecondFrag?) | duSecondFrag)`.
   port reads `-PT1.5S` as `seconds` -2 and `nano` 500000000 only by knowing it is a floor
   division, which the README says in one clause; a truncating host gets -1 and -500000000.
 
-## The Java's `main` is not the commit the brief names, and this checkout's hub pin is behind
-
-- **Java:** `main` of the Java repository is `066f55e8`. Its `HubVectorsTest` reads the cases
-  as merged.
-- **Here:** the hub was read at `ad847f7`, where `.references/hubs/ltr8-datetime` stands.
-  `scripts/fetch-references.sh` on this branch pins the hub at an earlier commit, `1502ba0`, of
-  3,311 cases and other formats; the script is not this area's to edit.
-- **Why:** the cases moved while the work ran.
-- **Needs:** the pin moved to `ad847f7` where the branches meet, or the test fails on a fresh
-  fetch.
-
 ## When the oldest runtime has `Temporal`, do the values become `Temporal`'s?
 
 - **Java:** the values are `java.time`'s: `LocalDate`, `OffsetTime`, `OffsetDateTime`,
@@ -348,7 +337,7 @@ duSecondFrag?) | duSecondFrag)`.
 - **Why:** the family's rule. The names `OUT_OF_RANGE` and `CONFLICT` are this port's: the Java
   has no constant to take them from, and a hub case states only that the options are refused
   (`{"options": true}`, 46 cases), so no case holds them.
-- **Needs:** the two names confirmed or replaced, for the six libraries together.
+- **Needs:** the two names confirmed or replaced, for the seven libraries together.
 
 ## The wording of a refusal is not the Java's where the Java names the JDK
 
@@ -413,7 +402,7 @@ duSecondFrag?) | duSecondFrag)`.
   refuses a token for `MONTHS_RANGE` alone, which it does only once the form is whole,
   `host.ts` sums the digits; it writes a count past the library's itself; and `period.ts` judges
   `min`, `max` and `multiple_of` in `bigint` rather than by a library parser.
-- **Why:** the brief allows TSON to refuse as a limit only if the corpus and the unit tests
+- **Why:** the port's rules allow TSON to refuse as a limit only if the corpus and the unit tests
   agree, and they do not: the corpus holds no vector of a period past 32 bits, the tests of
   `atom-temporal-library.test.ts` ("a period past 32 bits") require the read, and this processor
   has no limit diagnostic to refuse with (no `LIMIT_EXCEEDED` in `packages/tson/src`). The Java
@@ -512,7 +501,7 @@ duSecondFrag?) | duSecondFrag)`.
     with no `offset` was a `TypeError`.
   - `test/conformance/vocabulary.ts`: the runner imported `fractionDigits` from the deleted
     `rfc3339.ts` to state a duration's seconds; it trims the zeros itself. Behaviour: none.
-- **Why:** the brief asks that the code the library replaces be deleted, with no second copy.
+- **Why:** the port's rules ask that the code the library replaces be deleted, with no second copy.
 - **Needs:** review of the four.
 
 ## Integration: date arithmetic remains in two files outside the area

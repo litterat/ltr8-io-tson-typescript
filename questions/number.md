@@ -90,7 +90,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 ## What is not done
 
 - **Ranges, the caller's refusal function, the readers bound once, and the allocation and speed
-  tables** of the Java are not ported, by the brief. `scan` alone reads from a place in a larger
+  tables** of the Java are not ported, by the port's rules. `scan` alone reads from a place in a larger
   text. See the entries on `NumberRefusal` and on `scan`.
 - **No text of a binary32 at its own shortest length**, the Java's `floatToken(Float)`, and no
   text of a complex number: the Java library has none, and TSON's `writeComplex` stays TSON's.
@@ -147,7 +147,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   bound was the safe integers, and the texts between were read. `numberFormToDecimal` keeps the
   wider bound, an exponent that is a safe integer, and so does a `Decimal` given as an option or
   to `violation`.
-- **Why:** aligned with the case, by the default of the brief. The bound is the JVM's: nothing
+- **Why:** aligned with the case, by the default of the port's rules. The bound is the JVM's: nothing
   in a decimal's text, RFC 8259 or this host limits a scale to 32 bits, and a port pays for it
   with a check its own value does not need. It is kept because two ports that read the same text
   should refuse the same text, and the narrower bound is the only one both can hold.
@@ -220,8 +220,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   `undefined`. `from` that is no integer is a `TypeError`, and one outside the text a
   `RangeError`. There is no `to`.
 - **Why:** a tokenizer has the number inside a larger text, and a copy of the rest of it for
-  each number is the cost a scan exists to save. It is the one ranged read here, where the brief
-  leaves ranges out: the hub's contract asks a reader to use one "where the port has one".
+  each number is the cost a scan exists to save. It is the one ranged read here, where the port's rules leave ranges out: the hub's contract asks a reader to use one "where the port has one".
 - **Needs:** whether `from` stays, and whether an end of the range is wanted beside it.
 
 ## Does narrowing stay in the library?
@@ -274,7 +273,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
 - **Here:** each `tryParse...` and `tryScan` answers `undefined`. The reason and index are had
   only from the `NumberSyntaxError` a `parse...` throws, and the constraint from the
   `NumberConstraintError`, or from `violation` of the value.
-- **Why:** the brief sets `parse`/`tryParse`/`is` as the reading convention and leaves the
+- **Why:** the port's rules set `parse`/`tryParse`/`is` as the reading convention and leave the
   refusal function out.
 - **Needs:** whether a port should offer a read that answers the reason and index as a value.
   The hub's `CLAUDE.md` says "nothing returns null" and admits a boolean check beside a parser;
@@ -315,7 +314,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   `rational(n, d)` throws `RangeError` for a denominator not positive and `TypeError` for a part
   that is not a `bigint`. There is no `hashCode`, and no equality of `Complex`: its parts are
   compared with `compareDecimals`, by value.
-- **Why:** the brief has functions over plain data; a hash is the host's concern.
+- **Why:** the port's rules have functions over plain data; a hash is the host's concern.
 - **Needs:** whether an equality of `Complex` is wanted, and if so by value or by digits. The
   hub's `rational` and `complex` formats state the forms alone, and no value of either.
 
@@ -495,7 +494,7 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   `json/schema/atoms.ts`. `readTree` and `validate` of the document `1e9007199254740993` were
   run and both throw it; the other two places were read and not run. None of the three was
   changed.
-- **Why:** the brief asks for the diagnostic the Java gives, and it gives none, so there is none
+- **Why:** the port's rules ask for the diagnostic the Java gives, and it gives none, so there is none
   to match, and choosing one (its code, its category, whether it is a verdict or a limit) is a
   decision about TSON that the spec does not make. The two ports fault on different texts: the
   Java from an `int` scale, this one from 2^53.

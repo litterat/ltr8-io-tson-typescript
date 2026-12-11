@@ -837,24 +837,36 @@ record for 'base', found an array`) names the terminal regardless of how many al
       levels, over the host's character data and the tables no host answers, for Unicode 16.0,
       17.0 and 18.0. This repository asks the host one property itself, `Nd`, for the
       unquoted-token profile
-- [x] Six libraries in `src/`, each with one door and no import outside itself, and every atom of
-      its area read and written through it: `uuid` (RFC 9562), `bytes` (RFC 4648), `datetime`
+- [x] Seven libraries in `src/`, each with one door and no import outside itself, and every atom
+      of its area read and written through it: `uuid` (RFC 9562), `bytes` (RFC 4648), `datetime`
       (RFC 3339), `http` (the media type), `internet` (addresses, networks, EUIs, host names,
-      URIs and IRIs, mailboxes, IDNA2008) and `number` (the grammar as options, the forms, the
-      exact values). `questions/<name>.md` holds each one's open questions
-- [ ] The six move to `@ltr8/<name>` packages, which changes the constraint that allows two
+      URIs and IRIs, mailboxes, IDNA2008), `number` (the grammar as options, the forms, the
+      exact values, bounds and a step) and `jsonpointer` (RFC 6901, which no atom reads through).
+      `questions/<name>.md` holds each one's open questions
+- [x] Each library answers its hub's stated cases, 19,882 in all, through every entry point:
+      `test/hub/suite.ts` reads a suite to the hubs' shared contract, `test/hub/<name>.test.ts`
+      judges it, and none is listed as a difference. The hubs are pinned in
+      `scripts/fetch-references.sh` and CI requires them
+- [x] The JSON lexer reads a number through the number library's JSON grammar, suspending
+      inside the `Task` as before
+- [ ] The seven move to `@ltr8/<name>` packages, which changes the constraint that allows two
       runtime dependencies
 - [ ] `bytes_type.length` is declared by `meta.tn` and not bound: `schema/bindings.ts` and the
       coherence and narrowing of `compiler/atomChecks.ts` do not carry it, so an exact length
       cannot be stated in a schema (`questions/bytes.md`)
-- [ ] The JSON lexer's streaming number scan is its own, not the number library's JSON grammar
-      (`questions/number.md`)
 - [ ] An exact number whose exponent is past the safe integers throws a `RangeError` from three
       readers outside an atom (`reader/schemaless/tree.ts`, `schema/bindings.ts`,
-      `json/schema/atoms.ts`), where a diagnostic belongs (`questions/number.md`)
+      `json/schema/atoms.ts`), where a diagnostic belongs; the reference throws there too, so
+      which diagnostic is a ruling (`questions/number.md`)
 - [ ] The network atoms' `within` and `excluding` run on TSON's own block algebra
       (`atom/network/cidrParsing.ts`), which the internet library's networks can replace
       (`questions/internet.md`)
+- [ ] TSON's answers that differ from the reference's TSON, each held by a step of the atom's
+      own until ruled: `P1DT` is refused, a period past 32 bits of months is read, `!ipv6` is
+      written in eight groups (`questions/datetime.md`, `questions/internet.md`)
+- [ ] TSON's JSON Pointers are written and read by its own code at six sites, which
+      `src/jsonpointer` can replace, with a step of TSON's own for the tokens the library
+      refuses (`questions/jsonpointer.md`)
 - [x] IDNA2008 and Bidi tables — RFC 5892's derived property and `Bidi_Class`, generated into
       `src/internet/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
       one recorded Unicode version by `check:unicode`

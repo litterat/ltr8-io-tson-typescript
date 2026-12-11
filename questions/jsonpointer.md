@@ -163,7 +163,7 @@ this port's, in the form the other six libraries use.
   neither a string nor a `Uint8Array`, and `isJsonPointerArrayIndex`, `jsonPointerArrayIndex`
   and `isJsonPointerAfterLast` answer `false`, `undefined` and `false` for one that is no
   string. Only the two `parse` throw a `TypeError`.
-- **Why:** the family's rule (`README.md`, "Questions the six share").
+- **Why:** the family's rule (`README.md`, "Questions the seven share").
 - **Needs:** the owner's word on the family's rule, which is one question for every library.
 
 ## Are the octets of a pointer written?
@@ -260,15 +260,6 @@ stated choice. Three things lean in how the suite is told:
 
 The bound of 2^53 - 1 leans the other way: it is this host's, and the Java caps a `long` to it.
 
-## The zone in `eslint.config.js` says "evaluated"
-
-- **Java:** "Nothing here evaluates a pointer against a document."
-- **Here:** nothing does. The message of the zone for `src/jsonpointer/` reads "RFC 6901: a JSON
-  Pointer read, written and evaluated".
-- **Why:** the message was written before the library was.
-- **Needs:** Integration: the word struck from `eslint.config.js`, which is not this library's
-  to edit.
-
 ## TSON: nothing reads or writes a pointer through the library
 
 - **Java:** no module of `ltr8-io-tson-java` requires `ltr8-jsonpointer`: its `CLAUDE.md` says
@@ -283,7 +274,7 @@ The bound of 2^53 - 1 leans the other way: it is this host's, and the Java caps 
     `link/valuesByName.ts` and `compiler/heldValues.ts` (in line);
   - reading: `tree/accessors.ts`, where `at` splits a pointer at each `/`, unescapes each token
     (`unescapeToken`) and steps into the tree.
-- **Why:** the brief's rule: route TSON through the library only if the Java does.
+- **Why:** the port's rule: route TSON through the library only if the Java does.
 - **What could move:** the six writers are `jsonPointerChild` or `jsonPointerFromTokens`, and
   `at`'s split and unescape are `jsonPointerTokens`. Three answers of TSON's would have to be
   kept by a step of TSON's own, since the library's differ:
@@ -302,24 +293,6 @@ The bound of 2^53 - 1 leans the other way: it is this host's, and the Java caps 
     The JSON encoding's reader was not checked.
 - **Needs:** the owner's word on whether TSON's pointers are the library's once the Java's are.
   Until then the two are apart, and a `Diagnostic.path` is not typed `JsonPointer`.
-
-## Integration: the documents do not name the library
-
-- **Here:** `src/jsonpointer/` is a seventh library with the zone and the one door of the other
-  six (`eslint.config.js`, from `claude/hub-vectors`), and three documents still count six.
-- **Needs**, none of them this library's to edit:
-  - `CLAUDE.md`, Layering, last bullet: `src/jsonpointer` among the libraries, the counterpart
-    of the reference's `ltr8-jsonpointer`, to be `@ltr8/jsonpointer`; "the seven libraries"
-    where it says six; and that it is the one library no atom reads through, since no bundled
-    schema has an atom for a JSON Pointer and the reference's TSON does not use its own. Under
-    "The six read as one family": a text is a `string` or, here alone, a `Uint8Array`; and the
-    library has no options, so no `<x>Parser`, no `<x>OptionViolations` and no
-    `<X>ConstraintError`.
-  - `STATUS.md`: the library as done (read from text and from a fragment, as a string and as
-    octets; written; tokens, parent and child; the array index; 2,941 hub cases held, 238 tests
-    of its own), with what is not done as this file lists it.
-  - `questions/README.md`: seven files, `jsonpointer.md` among them, and under "Questions the
-    six share" that the index of a refusal of octets counts octets.
 
 ## Integration: the library is not published
 

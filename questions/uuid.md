@@ -164,7 +164,7 @@ port and tson-java's copy now differ on what a refusal states.
   One name for both, and not a `parseUuidOctets` beside it, because the question is the same and
   a `typeof` tells them apart; the Java overloads `parse` the same way.
 - **Needs:** the owner's word on the union against a second set of names, since it is the first
-  library of the six to read octets as text. The family's rule that `tryParse` and `isValid`
+  library of the family to read octets as text, as `datetime` and `jsonpointer` now do. The family's rule that `tryParse` and `isValid`
   throw nothing "a non-string included" reads here as "what is neither a string nor a
   `Uint8Array`".
 
@@ -224,7 +224,7 @@ port and tson-java's copy now differ on what a refusal states.
 - **Here:** `tryParseUuid` and `parser.tryParse` answer `undefined`, and `isValidUuid` and
   `parser.isValid` answer `false`, for `undefined`, `null`, a number, an object and an array, and
   throw nothing. `parseUuid` and `parser.parse` throw a `TypeError`.
-- **Why:** it is the rule the six libraries share: the two forms that exist so that a caller
+- **Why:** it is the rule the seven libraries share: the two forms that exist so that a caller
   need not catch are total. A caller without types that asks whether a field of a request is a
   UUID has a value of any type in hand. The other reading is that the wrong type is a
   programming error at every entry.
@@ -263,10 +263,10 @@ port and tson-java's copy now differ on what a refusal states.
   TSON's atom uses, so a UUID the `version` facet refuses makes one error. For text that is no
   UUID the atom catches the library's error and throws TSON's: two errors, each with a stack
   trace.
-- **Why:** the brief sets the caller's functions aside as answers to JVM allocation. What they
+- **Why:** the port's rules set the caller's functions aside as answers to JVM allocation. What they
   carry that a JavaScript caller may want is the reason and index without a throw.
 - **Needs:** whether the family wants that as a function, such as one answering
-  `{ reason, index }` or `undefined` for a text. Not designed here, so that the six libraries get
+  `{ reason, index }` or `undefined` for a text. Not designed here, so that the seven libraries get
   one shape.
 
 ## Hub: what its contract leaves to a second reader

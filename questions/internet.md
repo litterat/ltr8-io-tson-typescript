@@ -105,7 +105,7 @@ the reason names no place.
 - No conversion to or from the host's `URL` (see below). `JavaUriConversionException` and
   `IriConversionException` have no counterpart.
 - No `(text, from, to)` reading of a range, no read through a caller's value and refusal
-  functions, no bound reader, and no writer into a caller's buffer, by the brief. Of the Java's
+  functions, no bound reader, and no writer into a caller's buffer, by the port's rules. Of the Java's
   writers only the EUI's had no counterpart here, a value being its text, and it has one now.
 - The network atoms' `within` and `excluding` checks, and the check that a constraint admits some
   value, still run on TSON's own `bigint` `NetworkBlock` in `atom/network/cidrParsing.ts`, not on
@@ -124,7 +124,7 @@ the reason names no place.
   5952's form, a network as `prefix/length` with its host bits as written, a host name in lower
   case with U-labels kept, a reference and a mailbox as written. An EUI is a fresh `Uint8Array`.
   Components are computed on request (`iriComponents`, `networkPrefix`, `mailboxDomain`).
-- **Why:** the brief asks for host built-ins or frozen plain data, never a class, and JavaScript
+- **Why:** the port's rules ask for host built-ins or frozen plain data, never a class, and JavaScript
   has no address or URI type that keeps the text. Text gives `===` equality, `Map` keys and JSON
   for free; the cost is that a component is read by parsing the value again. A network's text
   keeps the host bits, as the Java record does, so `10.1.2.3/8` and `10.0.0.0/8` are two values.
@@ -284,7 +284,7 @@ where the suite's confidence rests on it.
 - **Here:** none.
 - **Why:** `URL` is the WHATWG parser: it accepts only absolute references, lower-cases and
   IDNA-maps the host (UTS #46, not IDNA2008), resolves dot segments and rewrites the path, so the
-  round trip is not the identity and a relative reference has no `URL` at all. The brief says not
+  round trip is not the identity and a relative reference has no `URL` at all. The port's rules say not
   to port JDK conversions.
 - **Needs:** none: recorded as a difference. A `toUrl(iri)` could be added for absolute
   references if a caller wants one.
@@ -301,7 +301,7 @@ where the suite's confidence rests on it.
   script, joining type and virama that RFC 5892 Appendix A's contextual rules read, through
   `@ltr8/unicode-identifier`; and the General_Category that `LAST_LABEL_DIGIT` and
   `LEADING_COMBINING_MARK` read.
-- **Why:** the repository's arrangement, which the brief keeps: ECMAScript has no property escape
+- **Why:** the repository's arrangement, which the port's rules keep: ECMAScript has no property escape
   for `Bidi_Class`, and RFC 5892's property needs data no host answers directly. The two ports
   therefore agree only where their Unicode versions do. A host name with a character assigned
   after 16.0 is refused here and accepted by a newer JVM.
@@ -362,7 +362,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 - **Here:** a read takes a string and a value is its text. A parser with no options is
   `ipv4AddressParser()`, `ipv4NetworkParser()`, `hostNameParser()`, `uriParser()`,
   `iriParser()`, `mailboxParser()`.
-- **Why:** the brief. A JavaScript caller slices.
+- **Why:** the port's rules. A JavaScript caller slices.
 - **Needs:** none: recorded as a difference.
 
 ## Option violations are listed as well as thrown
@@ -372,7 +372,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
   `ipv4NetworkOptionViolations` and `ipv6NetworkOptionViolations` return every violation, in the
   order the Java checks them, and the factory throws a `RangeError` with the first. The host-name
   and reference parsers have no option that can be wrong in value, only in type (`TypeError`).
-- **Why:** the brief's idiom for a configured parser.
+- **Why:** the port's idiom for a configured parser.
 - **Needs:** confirm the Java gains the same list, or that it stays a TypeScript addition.
 
 ## A refusal's message quotes the text safely, and the Java's wording is a field
@@ -382,7 +382,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 - **Here:** every message is `not <a thing>: <words> at index N in "<text>"`, the text cut to 40
   UTF-16 units with every character outside printable ASCII written `\uXXXX`. `HostSyntaxError`
   and `IriSyntaxError` also carry `detail`, the Java's sentence unescaped, and `text`.
-- **Why:** the brief requires a message safe to log. TSON's diagnostics are built from `detail`,
+- **Why:** the port's rules require a message safe to log. TSON's diagnostics are built from `detail`,
   which is why TSON's messages did not change.
 - **Needs:** decide whether `detail` and `text` are part of the contract for both ports. They are
   the only fields here the Java's exceptions do not have.
@@ -448,7 +448,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
   authored; `!uri`/`!iri` check relative, then length, then schemes, then fragment, with TSON's
   own messages; an empty `schemes` list on the atom refuses every reference, where the library's
   empty `schemes` admits every scheme, as the Java builder's does.
-- **Why:** the brief: TSON's observable behaviour does not change. Each is a step in the atom
+- **Why:** the port's rules: TSON's observable behaviour does not change. Each is a step in the atom
   after the library has read the text.
 - **The cases:** the library's own written form is settled, RFC 5952 section 4's with a dotted
   quad under `::ffff:0:0/96` alone (`ipv6`, `ipv6-written`, `choice-ipv6-mixed`), and this
@@ -466,7 +466,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
   `admitsSomeValue` and `whyNoValue` on `bigint`.
 - **Why:** an atom's constraints may be incoherent and are reported by the compiler, where a
   factory would throw; and `compiler/atomChecks.ts` and `atom-network-coverage.test.ts` use those
-  exported signatures, which the brief says not to change. `parseNetworkBlock` itself now reads
+  exported signatures, which the port's rules say not to change. `parseNetworkBlock` itself now reads
   through the library.
 - **Needs:** permission to change those signatures, after which the algebra can move onto
   `networkContains`, `networkOverlaps` and `networkHalves` and the `bigint` code be deleted.
@@ -479,7 +479,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
   `isUcscharCode` and `UriShape`). Added: `readNetworkText` and `NetworkRead` (`cidrParsing.ts`),
   `hostnameValue` (`hostName.ts`). No signature that remains changed, and nothing outside
   `atom/network` imported what was removed.
-- **Why:** the brief asks that replaced code be deleted.
+- **Why:** the port's rules ask that replaced code be deleted.
 - **Needs:** none unless `atom/network/index.ts` should re-export differently.
 
 ## The IDNA 12.0 comparison needs the pinned reference

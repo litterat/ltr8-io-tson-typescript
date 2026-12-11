@@ -192,7 +192,7 @@ encoding)`, `bytesParser(encoding, options)`. The encoding is a string, last in 
 message }`, in the order `build()` judges; `bytesParser` throws `RangeError` with the first's
   message, which is the Java's message. `BytesOptionRule` is `NEGATIVE`,
   `MIN_LENGTH_ABOVE_MAX_LENGTH`, `LENGTH_BELOW_MIN_LENGTH`, `LENGTH_ABOVE_MAX_LENGTH`.
-- **Why:** the brief asks it of every library. The rule names are this port's own, there being no
+- **Why:** the port's rules ask it of every library. The rule names are this port's own, there being no
   Java name to take.
 - **Needs:** a ruling on the four rule names, if the Java is to gain the same list.
 
@@ -202,7 +202,7 @@ message }`, in the order `build()` judges; `bytesParser` throws `RangeError` wit
   `CharSequence`; `BytesParser.BASE64` and three more constants; `BytesParseAllocationTest`,
   `CharSequenceInputTest`, `JdkPathTest`.
 - **Here:** none of them. A caller slices; `bytesParser(encoding)` is the constant.
-- **Why:** the brief rules out ranges and allocation tables. A string is the only text here, and
+- **Why:** the port's rules rule out ranges and allocation tables. A string is the only text here, and
   there is no JDK path to test.
 - **Needs:** none: recorded as a difference.
 
@@ -219,7 +219,7 @@ message }`, in the order `build()` judges; `bytesParser` throws `RangeError` wit
   texts, each with and without length facets) against the outcomes of the code it replaces, taken
   before the change: no difference. That comparison is not kept as a test; the messages are pinned
   in `test/atom-binary.test.ts` by 16 cases.
-- **Why:** the brief holds TSON's observable behaviour. The Java's words are the JDK's and no
+- **Why:** the port's rules hold TSON's observable behaviour. The Java's words are the JDK's and no
   vector states them.
 - **Needs:** a ruling on whether the two TSONs should word these alike. Today they agree on the
   category and the code, and differ in the message.
