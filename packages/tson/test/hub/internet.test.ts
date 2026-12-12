@@ -88,12 +88,35 @@ import {
   uriRefusal,
   decodePunycode,
   encodePunycode,
+  expandUriTemplate,
+  hostPortHost,
+  HostPortConstraintError,
+  hostPortOptionViolations,
+  hostPortParser,
+  hostPortPort,
+  hostPortRefusal,
+  HostPortSyntaxError,
+  isValidHostPort,
+  isValidUriTemplate,
+  parseHostPort,
+  parseUriTemplate,
+  tryParseHostPort,
+  tryParseUriTemplate,
+  UriTemplateConstraintError,
+  UriTemplateExpansionError,
+  uriTemplateOptionViolations,
+  uriTemplateParser,
+  uriTemplateRefusal,
+  UriTemplateSyntaxError,
   type CidrNetwork,
   type CidrNetworkParserOptions,
   type CidrRefusal,
   type Host,
   type HostName,
   type HostNameRefusal,
+  type HostPort,
+  type HostPortParserOptions,
+  type HostPortRefusal,
   type InternetAddress,
   type InternetAddressParserOptions,
   type InternetAddressRefusal,
@@ -108,6 +131,9 @@ import {
   type Mailbox,
   type MailboxSyntaxRefusal,
   type PunycodeSyntaxRefusal,
+  type UriTemplate,
+  type UriTemplateRefusal,
+  type UriTemplateValue,
 } from '../../src/internet/index.js';
 import {
   base16,
@@ -188,6 +214,8 @@ const REFERENCE_REASONS = reasons([
   'COLON_IN_FIRST_SEGMENT',
 ]);
 
+const HOST_PORT_OPTIONS = ['allow_idn', 'allow_no_port', 'min_port', 'max_port'];
+
 const ADDRESS_OPTIONS = ['within', 'excluding'];
 const NETWORK_OPTIONS = ['min_prefix', 'max_prefix', 'within', 'excluding'];
 const REFERENCE_OPTIONS = ['allow_relative', 'schemes', 'allow_fragment'];
@@ -265,6 +293,44 @@ const FORMATS: Readonly<Record<string, Format>> = {
     constraints: [],
     writes: true,
     writerReasons: ['OVERFLOW'],
+  },
+  'uri-template': {
+    options: ['max_level'],
+    reasons: reasons([
+      'LITERAL',
+      'NOT_UCSCHAR',
+      'PERCENT_ENCODING',
+      'UNCLOSED_EXPRESSION',
+      'RESERVED_OPERATOR',
+      'VARIABLE_NAME',
+      'MODIFIER',
+    ]),
+    constraints: ['max_level'],
+    writes: false,
+  },
+  'uri-template-expansion': {
+    options: [],
+    reasons: {},
+    constraints: [],
+    writes: true,
+    writerReasons: ['PREFIX_OF_COMPOSITE', 'NOT_UNICODE'],
+  },
+  'host-port': {
+    options: HOST_PORT_OPTIONS,
+    reasons: reasons(
+      [
+        'UNCLOSED_IP_LITERAL',
+        'AFTER_IP_LITERAL',
+        'UNBRACKETED_IPV6',
+        'HOST',
+        'HOST_TOO_LONG',
+        'PORT',
+        'PORT_RANGE',
+      ],
+      ['HOST_TOO_LONG'],
+    ),
+    constraints: HOST_PORT_OPTIONS,
+    writes: true,
   },
 };
 
@@ -385,7 +451,9 @@ function syntaxOf(text: string): (thrown: unknown) => SyntaxRefusal | undefined 
       thrown instanceof HostSyntaxError ||
       thrown instanceof MailboxSyntaxError ||
       thrown instanceof IriSyntaxError ||
-      thrown instanceof PunycodeSyntaxError
+      thrown instanceof PunycodeSyntaxError ||
+      thrown instanceof HostPortSyntaxError ||
+      thrown instanceof UriTemplateSyntaxError
     ) {
       const index: number | undefined = thrown.index;
       // An index outside the text is never read as a refusal that names no place.
@@ -408,7 +476,9 @@ function constraintOf(c: HubCase): (thrown: unknown) => string | undefined {
       thrown instanceof InternetAddressConstraintError ||
       thrown instanceof CidrConstraintError ||
       thrown instanceof HostNameConstraintError ||
-      thrown instanceof IriConstraintError
+      thrown instanceof IriConstraintError ||
+      thrown instanceof HostPortConstraintError ||
+      thrown instanceof UriTemplateConstraintError
     ) {
       return stated(c.format, thrown.constraint) ?? `unlisted ${thrown.constraint}`;
     }
@@ -424,7 +494,9 @@ type Answered =
   | HostNameRefusal
   | IriRefusal
   | MailboxSyntaxRefusal
-  | PunycodeSyntaxRefusal;
+  | PunycodeSyntaxRefusal
+  | HostPortRefusal
+  | UriTemplateRefusal;
 
 /**
  * A refusal answered as data, as a case states one: the constraint by the suite's name of it,
@@ -467,6 +539,8 @@ function refusedValue(thrown: unknown): unknown {
   if (thrown instanceof CidrConstraintError) return thrown.network;
   if (thrown instanceof HostNameConstraintError) return thrown.hostName;
   if (thrown instanceof IriConstraintError) return thrown.iri;
+  if (thrown instanceof HostPortConstraintError) return thrown.hostPort;
+  if (thrown instanceof UriTemplateConstraintError) return thrown.template;
   return undefined;
 }
 
@@ -979,6 +1053,166 @@ function judgeReference(c: HubCase, uri: boolean): string[] {
   ).concat(out);
 }
 
+function hostPortOptions(c: HubCase): HostPortParserOptions {
+  const allowIdn = option(c, 'allow_idn', 'boolean');
+  const allowNoPort = option(c, 'allow_no_port', 'boolean');
+  const minPort = option(c, 'min_port', 'number');
+  const maxPort = option(c, 'max_port', 'number');
+  return {
+    ...(allowIdn === undefined ? {} : { allowIdn }),
+    ...(allowNoPort === undefined ? {} : { allowNoPort }),
+    ...(minPort === undefined ? {} : { minPort }),
+    ...(maxPort === undefined ? {} : { maxPort }),
+  };
+}
+
+function judgeHostPort(c: HubCase): string[] {
+  const options = outcomeOf(() => hostPortOptions(c));
+  if ('thrown' in options) return [`the options threw ${describeThrown(options.thrown)}`];
+  if (c.refused?.options === true) {
+    return judgeOptions(
+      () => hostPortOptionViolations(options.value),
+      () => hostPortParser(options.value),
+    );
+  }
+  const text = c.input;
+  if (text === undefined) return ['the case holds no input'];
+  const out = noViolations(hostPortOptionViolations(options.value));
+  return [
+    ...out,
+    ...judgeText<HostPort>(
+      c,
+      text,
+      {
+        parse: 'parseHostPort',
+        tryParse: 'tryParseHostPort',
+        isValid: 'isValidHostPort',
+        refusal: 'hostPortRefusal',
+      },
+      {
+        parse: parseHostPort,
+        tryParse: tryParseHostPort,
+        isValid: isValidHostPort,
+        refusal: hostPortRefusal,
+      },
+      hostPortParser(options.value),
+      (value, accepted) => {
+        const port = hostPortPort(value);
+        return jsonDiffers(
+          { host: hostValue(hostPortHost(value)), ...(port === undefined ? {} : { port }) },
+          accepted,
+        );
+      },
+      (value) => value,
+    ),
+  ];
+}
+
+function judgeUriTemplate(c: HubCase): string[] {
+  const maxLevel = outcomeOf(() => option(c, 'max_level', 'number'));
+  if ('thrown' in maxLevel) return [`the options threw ${describeThrown(maxLevel.thrown)}`];
+  const options = maxLevel.value === undefined ? {} : { maxLevel: maxLevel.value };
+  if (c.refused?.options === true) {
+    return judgeOptions(
+      () => uriTemplateOptionViolations(options),
+      () => uriTemplateParser(options),
+    );
+  }
+  const text = c.input;
+  if (text === undefined) return ['the case holds no input'];
+  const out = noViolations(uriTemplateOptionViolations(options));
+  return [
+    ...out,
+    ...judgeText<UriTemplate>(
+      c,
+      text,
+      {
+        parse: 'parseUriTemplate',
+        tryParse: 'tryParseUriTemplate',
+        isValid: 'isValidUriTemplate',
+        refusal: 'uriTemplateRefusal',
+      },
+      {
+        parse: parseUriTemplate,
+        tryParse: tryParseUriTemplate,
+        isValid: isValidUriTemplate,
+        refusal: uriTemplateRefusal,
+      },
+      uriTemplateParser(options),
+      (value, accepted) =>
+        jsonDiffers({ level: value.level, variables: [...value.variables] }, accepted) ??
+        // A template is its text as written.
+        (value.text === text ? undefined : `${value.text}, and a template is its text as written`),
+    ),
+  ];
+}
+
+/**
+ * A variable's value as the README writes one: a text, an array of texts for a list, or an
+ * array of pairs of texts for a map, in the order it expands in. `[]` is undefined either way,
+ * and is given as an empty list.
+ */
+function variableValue(raw: Json): UriTemplateValue | string {
+  if (typeof raw === 'string') return raw;
+  if (!Array.isArray(raw)) return 'is neither a text nor an array';
+  const members = raw as readonly Json[];
+  if (members.every((member) => typeof member === 'string')) return members;
+  const pairs: [string, string][] = [];
+  for (const member of members) {
+    if (
+      !Array.isArray(member) ||
+      member.length !== 2 ||
+      typeof member[0] !== 'string' ||
+      typeof member[1] !== 'string'
+    ) {
+      return 'is neither a list of texts nor a map of pairs of texts';
+    }
+    pairs.push([member[0], member[1]]);
+  }
+  return new Map(pairs);
+}
+
+function judgeExpansion(c: HubCase): string[] {
+  const value = c.value;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return ['the value is no object'];
+  }
+  const { template, variables } = value as Readonly<Record<string, Json>>;
+  if (typeof template !== 'string') return ['the value holds no template'];
+  if (typeof variables !== 'object' || Array.isArray(variables)) {
+    return ['the value holds no object of variables'];
+  }
+  const read = new Map<string, UriTemplateValue>();
+  for (const [name, raw] of Object.entries(variables)) {
+    const given = variableValue(raw);
+    if (typeof given === 'string' && typeof raw !== 'string') {
+      return [`the variable ${name} ${given}`];
+    }
+    read.set(name, given);
+  }
+  const parsed = outcomeOf(() => parseUriTemplate(template));
+  if ('thrown' in parsed) {
+    return [`the template threw ${describeThrown(parsed.thrown)}, and the case reads it`];
+  }
+  const out = judgeWrite(
+    c,
+    () => expandUriTemplate(parsed.value, read),
+    (thrown) => thrown instanceof UriTemplateExpansionError,
+  );
+  // The README lets a reader hold a refusal's reason too, which this port carries.
+  const reason = c.refused?.reason;
+  if (reason !== undefined && out.length === 0) {
+    const thrown = outcomeOf(() => expandUriTemplate(parsed.value, read));
+    if ('thrown' in thrown && (thrown.thrown as UriTemplateExpansionError).reason !== reason) {
+      out.push(
+        `the expansion was refused as ${(thrown.thrown as UriTemplateExpansionError).reason}, ` +
+          `expected ${reason}`,
+      );
+    }
+  }
+  return out;
+}
+
 function judge(c: HubCase): string[] {
   switch (c.format) {
     case 'ipv4':
@@ -1007,6 +1241,12 @@ function judge(c: HubCase): string[] {
       return judgeReference(c, false);
     case 'punycode':
       return judgePunycode(c);
+    case 'host-port':
+      return judgeHostPort(c);
+    case 'uri-template':
+      return judgeUriTemplate(c);
+    case 'uri-template-expansion':
+      return judgeExpansion(c);
     default:
       return [`no format of the library is ${c.format}`];
   }

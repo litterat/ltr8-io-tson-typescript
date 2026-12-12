@@ -6,8 +6,8 @@ The library is `packages/tson/src/internet/`, the TypeScript counterpart of `io.
 the checkout in `/Users/david/github/ltr8-io-tson-java`.
 
 The library is held to the hub's stated cases, `ltr8-internet`'s `conformance/cases/` at the
-commit `scripts/fetch-references.sh` pins, by `packages/tson/test/hub/internet.test.ts`: 29
-files, 3,721 cases, each asked of every way the library reads and writes, none listed as a
+commit `scripts/fetch-references.sh` pins, by `packages/tson/test/hub/internet.test.ts`: 37
+files, 5,378 cases, each asked of every way the library reads and writes, none listed as a
 difference and no capability declared. "The hub" and "the cases" below are those, and "the
 README" is that directory's.
 
@@ -153,8 +153,7 @@ so its column is the proposal's names.
   alone but under `?` and `&`; a prefix counts code points, and a `%` it cuts from its digits is
   encoded; a lone surrogate is refused only where the expansion holds it. `'` in a literal is
   refused (section 2.1 leaves out `%x27`), which uritemplate-test's `'{var}'` and `'{count}'`
-  expect read. The draft's 1,651 cases pass here, read by a scratch reader; this port's hub test
-  asks them once the hub's pin moves to their merge.
+  expect read. The hub's cases of the three formats, merged as 8b520a5, all pass here.
 - **No writer into a caller's buffer and no caller's functions** for either, as for every format
   here (below).
 
@@ -403,7 +402,7 @@ where the suite's confidence rests on it.
 - **The cases:** the README states a floor of 6.0 and a ceiling of 15.1 between which every answer
   is the same, and that unassigned is asked only of U+0378 and U+2FFFD
   (`host-name-idna.u0378.1` to `.3`, `host-name-idna.u2fffd.1` to `.3`,
-  `module-tables.host-name.20`). All 3,721 pass on the 16.0 tables and a Unicode 16.0 host. Not
+  `module-tables.host-name.20`). All 5,378 pass on the 16.0 tables and a Unicode 16.0 host. Not
   run: a host of a later version.
 - **Needs:** whether the joining type and the virama class should also be columns of the 16.0
   table; the ruling named the scripts, `Nd` and the marks, and this port's `Nd` and marks were
