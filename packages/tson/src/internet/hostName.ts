@@ -16,9 +16,9 @@
  * a dotted-quad from ever being a host name. Labels are at most 63 octets and the name at most
  * 253, counted in the A-label form.
  *
- * **One Unicode version judges.** Every property a verdict reads but NFC is of
- * `IDNA_UNICODE_VERSION`, the tables', and a code point a U-label holds is asked first whether
- * that version assigns it. NFC is the runtime's, so a runtime whose Unicode data is older than the
+ * **One Unicode version judges.** Every answer is that of `IDNA_UNICODE_VERSION`, the tables', its
+ * reason and index too. NFC is the runtime's, and is asked only of code points that version
+ * assigns, which every later one normalizes alike. So a runtime whose Unicode data is older than the
  * tables is not supported, the supported being Node 24, Chrome or Edge 143, Firefox 134, and
  * Safari on macOS 15.4 or iOS 18.4. There a label beyond ASCII is not judged, and every read of
  * one, `tryParse...` and `isValid...` among them, throws an `Error` saying so.
@@ -38,9 +38,9 @@ import {
   idnaCharacterViolation,
   isCombiningMark,
   isDecimalDigit,
+  isLabelNfc,
   isUppercase,
   requireHostUnicode,
-  unassignedViolation,
   type IdnaCharacterViolation,
   type IdnaViolation,
 } from './idna.js';
@@ -221,19 +221,14 @@ function ldhProblem(label: string): Problem | undefined {
 }
 
 /**
- * RFC 5891 section 5.4's U-label checks over an ASCII-folded label: why it is not one. A code
- * point unassigned in the tables' version is asked of first, before NFC, the one property the
- * host answers, so that a host of a later version judges the label as every host does.
+ * RFC 5891 section 5.4's U-label checks over an ASCII-folded label, in the order
+ * `HostSyntaxReason` states: why it is not one.
  *
  * @throws Error if the host's Unicode data is older than the tables'
  */
 function uLabelProblem(label: string): Problem | undefined {
   requireHostUnicode();
-  const unassigned = unassignedViolation(label);
-  if (unassigned !== undefined) {
-    return characterProblem(unassigned);
-  }
-  if (nfc(label) !== label) {
+  if (!isLabelNfc(label)) {
     return { reason: 'NOT_NFC', offset: 0, predicate: 'is not in Normalization Form C' };
   }
   const reserved = reservedHyphensOffset(label);

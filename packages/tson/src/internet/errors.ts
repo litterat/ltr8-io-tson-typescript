@@ -425,11 +425,11 @@ export class PunycodeSyntaxError extends SyntaxError {
  * `xn--` (any case) is an A-label: `NOT_AN_A_LABEL` where it does not decode to a label beyond
  * ASCII, its U-label's checks, then `NOT_AN_A_LABEL` where the U-label does not encode back to
  * it. Another ASCII label is an LDH label: `LABEL_CHARACTER`, `LABEL_HYPHEN`, `RESERVED_HYPHENS`.
- * A label beyond ASCII is a U-label, as is an A-label's decoded form: `CHARACTER_NOT_PERMITTED`
- * where it holds a code point that is not assigned, so that no answer turns on what the runtime
- * makes of one; then `NOT_NFC`, `RESERVED_HYPHENS`, `LABEL_HYPHEN`, `LEADING_COMBINING_MARK`, and
- * `CHARACTER_NOT_PERMITTED` for any other code point. A host is judged `ZONE_IDENTIFIER`,
- * `NOT_IPV6` and `NOT_IPV4` before any of these.
+ * A label beyond ASCII is a U-label, as is an A-label's decoded form: `NOT_NFC`,
+ * `RESERVED_HYPHENS`, `LABEL_HYPHEN`, `LEADING_COMBINING_MARK`, `CHARACTER_NOT_PERMITTED`, the last
+ * for the first such code point from the left. Each is the answer of the tables' Unicode version on
+ * every runtime, `NOT_NFC` too, a code point that version does not assign composing with nothing.
+ * A host is judged `ZONE_IDENTIFIER`, `NOT_IPV6` and `NOT_IPV4` before any of these.
  *
  * - `EMPTY`: the text is empty, and a host name has at least one label; the index is 0.
  * - `PERCENT_ENCODED`: the text holds a `%`, which is URI syntax and no character of a name; the
