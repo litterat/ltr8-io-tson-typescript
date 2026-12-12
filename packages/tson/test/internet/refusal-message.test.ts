@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
+  expandUriTemplate,
   hostNameParser,
+  hostPortParser,
   ipv4AddressParser,
   ipv4NetworkParser,
   parseEui48,
   parseEui64,
   parseHost,
   parseHostName,
+  parseHostPort,
   parseIpv4Address,
   parseIpv4Network,
   parseIpv6Address,
   parseIpv6Network,
   parseIri,
   parseMailbox,
+  parsePunycode,
   parseUri,
+  parseUriTemplate,
   uriParser,
+  uriTemplateParser,
 } from '../../src/internet/index.js';
 
 /**
@@ -91,6 +97,39 @@ describe('the message of a refusal', () => {
       "not a mailbox: expected an atext character, '.' or '@' at index 1 in \"a\\u007F@b\"",
     ],
     [
+      'a host and port',
+      () => parseHostPort('a\n[INFO]:80'),
+      'not a host and port: expected a host at index 1 in "a\\u000A[INFO]:80"',
+    ],
+    [
+      'Punycode',
+      () => parsePunycode('a\u2028b'),
+      'not Punycode: a character that is no base-36 digit at index 1 in "a\\u2028b"',
+    ],
+    [
+      'a URI Template',
+      () => parseUriTemplate('/a\n{b}'),
+      'not a URI Template: literal at index 2 in "/a\\u000A{b}"',
+    ],
+    [
+      'a variable of a URI Template, which is ASCII and may be long',
+      () =>
+        expandUriTemplate(parseUriTemplate(`{${'v'.repeat(41)}:1}`), {
+          ['v'.repeat(41)]: ['a'],
+        }),
+      `cannot expand the variable "${'v'.repeat(40)}..." at index 1: a prefix applies to a string, and the value is a list or an associative array`,
+    ],
+    [
+      'a host and port an option refuses, which may be long',
+      () => hostPortParser({ maxPort: 79 }).parse(`${'a'.repeat(41)}:80`),
+      `"${'a'.repeat(40)}..." has a port above the maximum`,
+    ],
+    [
+      'a URI Template an option refuses',
+      () => uriTemplateParser({ maxLevel: 1 }).parse(`/${'a'.repeat(40)}{+b}`),
+      `"/${'a'.repeat(39)}..." is a level 2 template, above the maximum, level 1`,
+    ],
+    [
       'an address an option refuses',
       () => ipv4AddressParser({ within: [parseIpv4Network('10.0.0.0/8')] }).parse('192.0.2.1'),
       '"192.0.2.1" lies inside none of the networks it must lie within',
@@ -152,6 +191,9 @@ describe('the message of a refusal', () => {
     ['parseUri', parseUri],
     ['parseIri', parseIri],
     ['parseMailbox', parseMailbox],
+    ['parseHostPort', parseHostPort],
+    ['parsePunycode', parsePunycode],
+    ['parseUriTemplate', parseUriTemplate],
     ['a host name parser', hostNameParser({ allowIdn: false }).parse],
     ['a reference parser', uriParser({ schemes: ['https'], allowFragment: false }).parse],
   ];

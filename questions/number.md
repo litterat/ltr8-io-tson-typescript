@@ -187,9 +187,12 @@ A bound or a step judges the exact value a text writes, whichever of these the r
   states the count, and that a bound the value breaks is named before it.
 - **Here:** `parseBigInt` judges the bounds and the step first, on the digits and the exponent,
   and then refuses `RANGE` where the exponent adds more than 2^31 - 1 zeros, and also where the
-  host throws its own `RangeError` for a `bigint` too long, which ECMAScript leaves to the host
-  (understood to be 2^30 bits on V8, far below 2^31 - 1 decimal zeros; not measured). Below that it writes out every
-  digit, at the cost the Java's README warns of.
+  host holds no `bigint` so long, which ECMAScript leaves to the host and reports by an error of
+  the host's choosing. V8 holds some 323 million decimal digits and JavaScriptCore some 315,000.
+  `parseDecimal` refuses an unscaled value past the host likewise, and an integer with a radix is
+  made before it is judged. `parseSafeInteger`, `parseInt64` and `parseNumber` refuse by the count
+  of significant digits and make no such integer, so they answer alike on every host
+  (`test/number/long.test.ts`).
 - **Why:** there is no portable statement of the largest `bigint`, and the hub's count is the
   JVM's `int`. A text between the two limits is `RANGE` in both ports, for different reasons.
 - **Needs:** none. The hub's `choice-constraints.integer.past-zeros` cases state it.

@@ -17,18 +17,21 @@ import {
   type NumberSyntaxReason,
   type NumberSyntaxRefusal,
 } from './errors.js';
-import { exactOf, type Exact } from './exact.js';
-import type { ExponentPart, FloatForm, NumberForm } from './forms.js';
+import { exactOf, writtenOf, type Written } from './exact.js';
+import type { BasedIntegerForm, FloatForm, IntegerForm, NumberForm } from './forms.js';
 import { switchesOf, type NumberGrammar } from './grammar.js';
 import { decimalFromNumber } from './narrowing.js';
 import { MATCH, number, numberForm, refusal, type Switches } from './scanner.js';
 import {
-  floatFormExact,
+  floatDigits,
+  integerMagnitude,
   MAX_DECIMAL_EXPONENT,
   MIN_DECIMAL_EXPONENT,
   numberFormToBigInt,
   numberFormToNumber,
-  plainDigits,
+  unscaledOf,
+  writtenForm,
+  type Reach,
 } from './values.js';
 
 /**
@@ -57,8 +60,8 @@ export interface NumberParserOptions extends NumberConstraintOptions {
  * | `parseSafeInteger` | the integer, a radix's included, as a `number` that is it exactly | `RANGE` outside -(2^53 - 1) to 2^53 - 1; `SPECIAL_VALUE`; `DECIMAL` for any decimal, or, with `allowIntegralDecimals`, one whose value is not an integer |
  * | `parseInt64` | the integer, a radix's included, as a `bigint` | `RANGE` outside -2^63 to 2^63 - 1; `SPECIAL_VALUE`; `DECIMAL` as `parseSafeInteger` |
  * | `parseNumber` | the binary64 nearest the value; a special value as what it says; `-0` and `-0.0` as `-0` | `RANGE` where the value rounds to an infinity |
- * | `parseBigInt` | the integer, a radix's included, exactly | `SPECIAL_VALUE`; `DECIMAL` as `parseSafeInteger`; `RANGE` past what a `bigint` is made to hold here |
- * | `parseDecimal` | the value exactly, with its digits as written (`1.50` is 150 and -2, `1e3` is 1 and 3); an integer, of any radix, with exponent 0 | `SPECIAL_VALUE`; `RANGE` where the exponent is outside -(2^31 - 1) to 2^31, a zero's included |
+ * | `parseBigInt` | the integer, a radix's included, exactly | `SPECIAL_VALUE`; `DECIMAL` as `parseSafeInteger`; `RANGE` where it is longer than the host holds as a `bigint` |
+ * | `parseDecimal` | the value exactly, with its digits as written (`1.50` is 150 and -2, `1e3` is 1 and 3); an integer, of any radix, with exponent 0 | `SPECIAL_VALUE`; `RANGE` where the exponent is outside -(2^31 - 1) to 2^31, a zero's included, or the digits are an integer longer than the host holds |
  *
  * Rounding to the nearest binary64 is accepted, to zero included: `1e-400` reads as `0` and
  * `-1e-400` as `-0`. With `allowIntegralDecimals`, `1.0`, `1e3` and `100e-2` read as integers;
@@ -81,9 +84,12 @@ export interface NumberParserOptions extends NumberConstraintOptions {
  * `DECIMAL` whatever the bounds.
  *
  * **A reader of text it does not trust.** No read multiplies out an exponent it has not judged.
- * `parseSafeInteger` and `parseInt64` build no more than 16 and 19 digits. `parseNumber` and
- * `parseDecimal` never write an exponent out, and their constraints are judged on the place of
- * the leading digit before any digit is, so `1e100000000` costs what `1e1` does. `parseBigInt`
+ * `parseSafeInteger`, `parseInt64` and `parseNumber` make no integer longer than their target's,
+ * of any radix, so what they answer is the same on every host. A bound and a step are judged on
+ * the text's digits, and no read writes an exponent out to judge one, so `1e100000000` costs what
+ * `1e1` does. A host holds no `bigint` past a length of its own, some 315,000 decimal digits in
+ * JavaScriptCore and 323 million in V8, and past it `parseBigInt` and `parseDecimal` refuse the
+ * text as `RANGE`, the bounds being judged first but of an integer with a radix. `parseBigInt`
  * with `allowIntegralDecimals` writes out every digit of the integer, so its cost grows with the
  * exponent, and it is protected by a bound on the side of the value, judged before the integer
  * is built: an upper bound refuses `1e100000000` and a lower bound `-1e100000000`. A
@@ -190,20 +196,17 @@ function isRefused(read: unknown): read is Refused {
 const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
-/** The digits of the largest safe integer, 9007199254740991. */
-const SAFE_DIGITS = 16;
+/** The reach of the safe integers: 9007199254740991 is of 16 digits. */
+const SAFE: Reach = { digits: 16, bits: 53 };
 
 const MIN_INT64 = -(2n ** 63n);
 const MAX_INT64 = 2n ** 63n - 1n;
 
-/** The digits of the largest integer of 64 bits, 9223372036854775807. */
-const INT64_DIGITS = 19;
+/** The reach of the integers of 64 bits, -2^63 among them: 9223372036854775807 is of 19 digits. */
+const INT64: Reach = { digits: 19, bits: 64 };
 
 /** The most zeros an integral decimal's exponent may add to its digits. */
-const MOST_ZEROS = 2147483647;
-
-/** Past this an exponent is no longer accumulated: it is already past every bound it is held to. */
-const EXPONENT_HELD = 1_000_000_000_000;
+const MOST_ZEROS = 2147483647n;
 
 /** The form of `text`, or the refusal of the grammar's `number`. */
 function scanned(text: string, switches: Switches): NumberForm | Refused {
@@ -225,71 +228,47 @@ function marker(text: string): number {
   return text.length;
 }
 
-/** The exponent a part states, or 0 where there is none: held within {@link EXPONENT_HELD}. */
-function heldExponent(part: ExponentPart | undefined): number {
-  if (part === undefined) {
-    return 0;
-  }
-  let value = 0;
-  for (const digit of plainDigits(part.digits, 10)) {
-    if (value < EXPONENT_HELD) {
-      value = value * 10 + Number(digit);
-    }
-  }
-  return part.sign === 'MINUS' ? -value : value;
-}
-
 /**
  * The integer a decimal names, signed, or what it is refused for: `DECIMAL` where its value has
- * a fraction, `RANGE` where it has more than `mostDigits` digits or more zeros to write than a
- * `bigint` is made to hold. It is judged on the digits with the point moved by the exponent, so
- * that a zero, or a fraction, is told apart whatever the exponent.
+ * a fraction, `RANGE` where it has more digits than `reach` gives, or more zeros to write or more
+ * digits than a `bigint` is made to hold. It is judged on the digits with the point moved by the
+ * exponent, so that a zero, or a fraction, is told apart whatever the exponent.
  *
- * Where `constraints` are given, the value is judged by them before its zeros are written, so
- * that a bound refuses a hostile exponent in place of multiplying it out.
+ * Where `constraints` are given, the value is judged by them before it is made, so that a bound
+ * refuses a hostile exponent in place of multiplying it out.
  */
 function integral(
   form: FloatForm,
-  mostDigits: number,
+  reach: Reach | undefined,
   constraints: Constraints | undefined,
 ): bigint | 'DECIMAL' | 'RANGE' | NumberConstraintRefusal {
-  const whole = form.integerPart === undefined ? '' : plainDigits(form.integerPart, 10);
-  const fraction = form.fractionDigits === undefined ? '' : plainDigits(form.fractionDigits, 10);
-  const digits = whole + fraction;
-  const point = whole.length + heldExponent(form.exponent);
-  let first = 0;
-  while (first < digits.length && digits.charCodeAt(first) === 0x30) {
-    first += 1;
-  }
-  if (first === digits.length) {
-    const broken = judge(constraints, { unscaled: 0n, exponent: 0n });
-    return broken === undefined ? 0n : breaks(broken);
-  }
-  let last = digits.length - 1;
-  while (digits.charCodeAt(last) === 0x30) {
-    last -= 1;
-  }
-  if (last >= point) {
+  const value = writtenForm(form);
+  const { digits, exponent } = value;
+  if (exponent < 0n) {
     return 'DECIMAL';
   }
-  if (point - first > mostDigits) {
+  if (reach !== undefined && BigInt(digits.length) + exponent > BigInt(reach.digits)) {
     return 'RANGE';
   }
-  const magnitude = BigInt(digits.slice(first, last + 1));
-  const significant = form.sign === 'MINUS' ? -magnitude : magnitude;
-  const zeros = point - last - 1;
-  const broken = judge(constraints, { unscaled: significant, exponent: BigInt(zeros) });
+  const broken = judge(constraints, value);
   if (broken !== undefined) {
     return breaks(broken);
   }
-  if (zeros === 0) {
-    return significant;
+  if (digits === '') {
+    return 0n;
   }
-  if (zeros > MOST_ZEROS) {
+  if (exponent > MOST_ZEROS) {
     return 'RANGE';
   }
+  const significant = unscaledOf(form, digits);
+  if (significant === undefined) {
+    return 'RANGE';
+  }
+  if (exponent === 0n) {
+    return significant;
+  }
   try {
-    return significant * 10n ** BigInt(zeros);
+    return significant * 10n ** exponent;
   } catch (error) {
     // The host's own refusal of a `bigint` longer than it holds.
     if (!(error instanceof RangeError)) {
@@ -301,7 +280,10 @@ function integral(
 
 /** An integer judged by the constraints: itself, or the one it breaks. */
 function judged(value: bigint, by: Reading): bigint | Refused {
-  const broken = judge(by.constraints, { unscaled: value, exponent: 0n });
+  if (by.constraints === undefined) {
+    return value;
+  }
+  const broken = judge(by.constraints, writtenOf({ unscaled: value, exponent: 0n }));
   return broken === undefined ? value : breaks(broken);
 }
 
@@ -311,13 +293,13 @@ function integralRefusal(reason: 'DECIMAL' | 'RANGE', text: string): NumberSynta
 }
 
 /**
- * An integer of `least` to `greatest`, which has at most `mostDigits` decimal digits. No more
- * digits than that are built, whatever the text's length.
+ * An integer of `least` to `greatest`, which `reach` covers. One past the reach is refused by the
+ * count of its digits, so no integer longer than the target's is made, whatever the text's length.
  */
 function readBounded(
   text: string,
   by: Reading,
-  mostDigits: number,
+  reach: Reach,
   least: bigint,
   greatest: bigint,
 ): bigint | Refused {
@@ -330,17 +312,16 @@ function readBounded(
     case 'SPECIAL_VALUE':
       return refuse('SPECIAL_VALUE', 0);
     case 'INTEGER':
-      // A decimal integer has no leading zero, so its length is its magnitude's.
-      if (form.digits.length > mostDigits && plainDigits(form.digits, 10).length > mostDigits) {
+    case 'BASED_INTEGER': {
+      const magnitude = integerMagnitude(form, reach);
+      if (magnitude === undefined) {
         return refuse('RANGE', 0);
       }
-      value = numberFormToBigInt(form);
+      value = form.sign === 'MINUS' ? -magnitude : magnitude;
       break;
-    case 'BASED_INTEGER':
-      value = numberFormToBigInt(form);
-      break;
+    }
     case 'FLOAT': {
-      const read = by.integralDecimals ? integral(form, mostDigits, undefined) : 'DECIMAL';
+      const read = by.integralDecimals ? integral(form, reach, undefined) : 'DECIMAL';
       if (typeof read !== 'bigint') {
         return typeof read === 'string' ? integralRefusal(read, text) : read;
       }
@@ -351,12 +332,31 @@ function readBounded(
 }
 
 function readSafeInteger(text: string, by: Reading): number | Refused {
-  const value = readBounded(text, by, SAFE_DIGITS, MIN_SAFE, MAX_SAFE);
+  const value = readBounded(text, by, SAFE, MIN_SAFE, MAX_SAFE);
   return typeof value === 'bigint' ? Number(value) : value;
 }
 
 function readInt64(text: string, by: Reading): bigint | Refused {
-  return readBounded(text, by, INT64_DIGITS, MIN_INT64, MAX_INT64);
+  return readBounded(text, by, INT64, MIN_INT64, MAX_INT64);
+}
+
+/**
+ * An integer of any length, or `RANGE` where it is longer than this host holds. A decimal one is
+ * judged by its digits before it is made, so that a bound refuses it at their cost, on any host.
+ */
+function heldInteger(form: IntegerForm | BasedIntegerForm, by: Reading): bigint | Refused {
+  if (form.kind === 'INTEGER' && by.constraints !== undefined) {
+    const broken = judge(by.constraints, writtenForm(form));
+    if (broken !== undefined) {
+      return breaks(broken);
+    }
+  }
+  const magnitude = integerMagnitude(form);
+  if (magnitude === undefined) {
+    return refuse('RANGE', 0);
+  }
+  const value = form.sign === 'MINUS' ? -magnitude : magnitude;
+  return form.kind === 'INTEGER' ? value : judged(value, by);
 }
 
 function readBigInt(text: string, by: Reading): bigint | Refused {
@@ -369,21 +369,17 @@ function readBigInt(text: string, by: Reading): bigint | Refused {
       return refuse('SPECIAL_VALUE', 0);
     case 'INTEGER':
     case 'BASED_INTEGER':
-      return judged(numberFormToBigInt(form), by);
+      return heldInteger(form, by);
     case 'FLOAT': {
-      const read = by.integralDecimals
-        ? integral(form, Number.POSITIVE_INFINITY, by.constraints)
-        : 'DECIMAL';
+      const read = by.integralDecimals ? integral(form, undefined, by.constraints) : 'DECIMAL';
       return typeof read === 'string' ? integralRefusal(read, text) : read;
     }
   }
 }
 
-/** The exact value an integer form or a float form writes. */
-function exactValue(form: Exclude<NumberForm, { readonly kind: 'SPECIAL_VALUE' }>): Exact {
-  return form.kind === 'FLOAT'
-    ? floatFormExact(form)
-    : { unscaled: numberFormToBigInt(form), exponent: 0n };
+/** The exact value a based integer is, where a binary64 reaches it. */
+function basedValue(form: BasedIntegerForm): Written {
+  return writtenOf({ unscaled: numberFormToBigInt(form), exponent: 0n });
 }
 
 function readNumber(text: string, by: Reading): number | Refused {
@@ -401,7 +397,13 @@ function readNumber(text: string, by: Reading): number | Refused {
       return refuse('RANGE', 0);
     }
     // The text's value is judged, never the binary64 it rounds to.
-    broken = by.constraints === undefined ? undefined : judge(by.constraints, exactValue(form));
+    broken =
+      by.constraints === undefined
+        ? undefined
+        : judge(
+            by.constraints,
+            form.kind === 'BASED_INTEGER' ? basedValue(form) : writtenForm(form),
+          );
   }
   return broken === undefined ? value : breaks(broken);
 }
@@ -414,14 +416,23 @@ function readDecimal(text: string, by: Reading): Decimal | Refused {
   if (form.kind === 'SPECIAL_VALUE') {
     return refuse('SPECIAL_VALUE', 0);
   }
-  const exact = exactValue(form);
-  if (exact.exponent < MIN_DECIMAL_EXPONENT || exact.exponent > MAX_DECIMAL_EXPONENT) {
+  if (form.kind !== 'FLOAT') {
+    const unscaled = heldInteger(form, by);
+    return isRefused(unscaled) ? unscaled : Object.freeze({ unscaled, exponent: 0 });
+  }
+  const { digits, exponent } = floatDigits(form);
+  if (exponent < MIN_DECIMAL_EXPONENT || exponent > MAX_DECIMAL_EXPONENT) {
     return refuse('RANGE', 0);
   }
-  const broken = judge(by.constraints, exact);
-  return broken === undefined
-    ? Object.freeze({ unscaled: exact.unscaled, exponent: Number(exact.exponent) })
-    : breaks(broken);
+  const broken =
+    by.constraints === undefined ? undefined : judge(by.constraints, writtenForm(form));
+  if (broken !== undefined) {
+    return breaks(broken);
+  }
+  const unscaled = unscaledOf(form, digits);
+  return unscaled === undefined
+    ? refuse('RANGE', 0)
+    : Object.freeze({ unscaled, exponent: Number(exponent) });
 }
 
 /** The first constraint a value already held breaks. */
@@ -431,11 +442,11 @@ function violationOf(
 ): NumberConstraint | undefined {
   const given: unknown = value;
   if (typeof given === 'bigint') {
-    return judge(constraints, { unscaled: given, exponent: 0n });
+    return judge(constraints, writtenOf({ unscaled: given, exponent: 0n }));
   }
   if (typeof given === 'number') {
     return Number.isFinite(given)
-      ? judge(constraints, exactOf(decimalFromNumber(given)))
+      ? judge(constraints, writtenOf(exactOf(decimalFromNumber(given))))
       : judgeSpecial(constraints, given);
   }
   if (typeof given === 'object' && given !== null) {
@@ -444,7 +455,7 @@ function violationOf(
       if (!Number.isSafeInteger(exponent)) {
         throw new TypeError('the exponent of a decimal must be a safe integer');
       }
-      return judge(constraints, { unscaled, exponent: BigInt(exponent) });
+      return judge(constraints, writtenOf({ unscaled, exponent: BigInt(exponent) }));
     }
   }
   throw new TypeError('value must be a number, a bigint or a decimal');

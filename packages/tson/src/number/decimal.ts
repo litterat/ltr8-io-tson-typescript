@@ -34,6 +34,9 @@ export function compareDecimals(a: Decimal, b: Decimal): number {
  *
  * The text is as long as the number is large or small: an exponent of a million writes a
  * million zeros.
+ *
+ * @throws RangeError if the text is longer than the host holds as a string, as that of an
+ *   exponent of 2^31 is
  */
 export function decimalText(value: Decimal): string {
   const { unscaled, exponent } = value;

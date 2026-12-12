@@ -235,6 +235,10 @@ function bits32Of(value: number): string {
   if (Number.isNaN(value)) {
     return '7fc00000';
   }
+  // Writing the bits rounds, so a value that is no binary32 is told as one before it is written.
+  if (!Object.is(value, Math.fround(value))) {
+    return `no binary32, ${String(value)}`;
+  }
   const view = new DataView(new ArrayBuffer(4));
   view.setFloat32(0, value);
   return view.getUint32(0).toString(16).padStart(8, '0');

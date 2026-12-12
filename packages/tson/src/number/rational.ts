@@ -1,5 +1,5 @@
 import type { RationalForm } from './forms.js';
-import { plainDigits } from './values.js';
+import { numberFormToBigInt } from './values.js';
 
 /**
  * An exact fraction: a numerator of either sign over a denominator that is strictly positive,
@@ -37,6 +37,8 @@ export function rational(numerator: bigint, denominator: bigint): Rational {
  * where it is greater, and 0 where they are the same number, so that 2/4 and 1/2 compare as 0,
  * and so do 0/3 and 0/7. Neither is reduced: with both denominators positive, the order of two
  * fractions is the order of their cross products.
+ *
+ * @throws RangeError if a cross product is an integer longer than the host holds
  */
 export function compareRationals(a: Rational, b: Rational): number {
   const left = a.numerator * b.denominator;
@@ -53,13 +55,17 @@ export function rationalText(value: Rational): string {
  * The rational a rational form is: its numerator with the form's sign, over its denominator,
  * neither reduced. `-2/4` is -2n over 4n, and `-0/5` is 0n over 5n.
  *
- * @throws RangeError if a part is not decimal digits or the denominator is zero, which no form
- *   the grammar gives is
+ * @throws RangeError if a part is an integer longer than the host holds, as `numberFormToBigInt`
+ *   says. Also if a part is not decimal digits or the denominator is zero, which no form the
+ *   grammar gives is.
  */
 export function rationalFormToRational(form: RationalForm): Rational {
-  const numerator = BigInt(plainDigits(form.numerator, 10));
   return rational(
-    form.sign === 'MINUS' ? -numerator : numerator,
-    BigInt(plainDigits(form.denominator, 10)),
+    numberFormToBigInt({
+      kind: 'INTEGER',
+      digits: form.numerator,
+      ...(form.sign === undefined ? {} : { sign: form.sign }),
+    }),
+    numberFormToBigInt({ kind: 'INTEGER', digits: form.denominator }),
   );
 }

@@ -125,6 +125,20 @@ describe('a text given as its octets', () => {
     expect(parseDuration(long)).toEqual(parseDuration('PT1S'));
   });
 
+  it('is read with no octet lost or moved, wherever it stands in a long array', () => {
+    // The octets are made a string some thousands at a time, so the index asked for is on each side
+    // of every power of two up to the array's length.
+    for (let edge = 1024; edge <= 65_536; edge *= 2) {
+      for (const index of [edge - 1, edge, edge + 1, edge + 3]) {
+        const long = new Uint8Array(100_000).fill(0x30);
+        long.set(octets('PT'), 0);
+        long[index] = 0x78;
+        expect(refusal(() => parseDuration(long))).toMatchObject({ reason: 'DESIGNATOR', index });
+        expect(isValidDuration(long)).toBe(false);
+      }
+    }
+  });
+
   it('is no text where the array is of another type', () => {
     expect(() => parseDate(new Uint16Array([0x32]) as unknown as Uint8Array)).toThrow(TypeError);
     expect(tryParseDate(new Uint16Array([0x32]) as unknown as Uint8Array)).toBeUndefined();
