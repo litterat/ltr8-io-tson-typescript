@@ -24,7 +24,7 @@ either.
 | `datetime`    |    22 | 3,297 | all  |                     0 |
 | `http`        |    13 | 2,665 | all  |                     0 |
 | `jsonpointer` |    17 | 2,957 | all  |                     0 |
-| `internet`    |    29 | 3,721 | all  |                     0 |
+| `internet`    |    37 | 5,378 | all  |                     0 |
 
 No difference is listed, and that is not the same as no disagreement. Where a case and this
 port disagreed the library was aligned, and each file says where: what changed, the standard

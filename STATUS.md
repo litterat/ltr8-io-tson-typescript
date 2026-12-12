@@ -843,7 +843,7 @@ record for 'base', found an array`) names the terminal regardless of how many al
       URIs and IRIs, mailboxes, IDNA2008), `number` (the grammar as options, the forms, the
       exact values, bounds and a step) and `jsonpointer` (RFC 6901, which no atom reads through).
       `questions/<name>.md` holds each one's open questions
-- [x] Each library answers its hub's stated cases, 19,874 in all, through every entry point:
+- [x] Each library answers its hub's stated cases, 21,848 in all, through every entry point:
       `test/hub/suite.ts` reads a suite to the hubs' shared contract, `test/hub/<name>.test.ts`
       judges it, and none is listed as a difference. The hubs are pinned in
       `scripts/fetch-references.sh` and CI requires them. A port declares each capability it

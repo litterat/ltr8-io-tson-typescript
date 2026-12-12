@@ -51,6 +51,7 @@ interface ReadHostPort {
 interface HostPortFault {
   readonly reason: HostPortSyntaxReason;
   readonly index?: number;
+  /** The host's own refusal, for `HOST` and `HOST_TOO_LONG`. */
   readonly host?: { readonly fault: HostFault; readonly text: string };
 }
 
@@ -73,18 +74,23 @@ function readPort(text: string, start: number): number | undefined | HostPortFau
   return value > MAX_PORT ? { reason: 'PORT_RANGE', index: start } : value;
 }
 
-/** The host `hostText` names, standing at `start` in the text, or its refusal as `HOST`. */
+/**
+ * The host `hostText` names, standing at `start` in the text, or its refusal: `HOST` at the
+ * host's index, or `HOST_TOO_LONG` where the host's refusal names no place.
+ */
 function readHost(hostText: string, start: number): Host | HostPortFault {
   const judged = judgeHost(hostText);
   if (!isRefusal(judged)) return judged;
-  return {
-    reason: 'HOST',
-    ...(judged.index === undefined ? {} : { index: start + judged.index }),
-    host: { fault: judged, text: hostText },
-  };
+  const host = { fault: judged, text: hostText };
+  return judged.index === undefined
+    ? { reason: 'HOST_TOO_LONG', host }
+    : { reason: 'HOST', index: start + judged.index, host };
 }
 
-/** The host and port `text` names, or the refusal of it, judged from the left. */
+/**
+ * The host and port `text` names, or the refusal of it: the delimiters first, then the host, then
+ * the port's characters, then its value.
+ */
 function judgeHostPort(text: string): ReadHostPort | HostPortFault {
   let host: Host | HostPortFault;
   let portStart: number;
@@ -93,16 +99,17 @@ function judgeHostPort(text: string): ReadHostPort | HostPortFault {
     if (close < 0) {
       return { reason: 'UNCLOSED_IP_LITERAL', index: 0 };
     }
-    host = readHost(text.slice(0, close + 1), 0);
-    if (isFault(host)) return host;
     if (close + 1 < text.length && text.charCodeAt(close + 1) !== 0x3a) {
       return { reason: 'AFTER_IP_LITERAL', index: close + 1 };
     }
+    host = readHost(text.slice(0, close + 1), 0);
+    if (isFault(host)) return host;
     portStart = close + 2;
   } else {
     const colon = text.indexOf(':');
-    if (colon >= 0 && text.includes(':', colon + 1)) {
-      return { reason: 'IPV6_UNBRACKETED', index: 0 };
+    const second = colon < 0 ? -1 : text.indexOf(':', colon + 1);
+    if (second >= 0) {
+      return { reason: 'UNBRACKETED_IPV6', index: second };
     }
     host = readHost(colon < 0 ? text : text.slice(0, colon), 0);
     if (isFault(host)) return host;

@@ -42,6 +42,13 @@ const VARIABLES = new Map<string, UriTemplateValue>([
   ['y', '768'],
   ['empty', ''],
   ['empty_keys', new Map()],
+  [
+    'e',
+    new Map([
+      ['a', '1'],
+      ['b', ''],
+    ]),
+  ],
 ]);
 
 function expand(text: string, variables = VARIABLES): string {
@@ -100,7 +107,9 @@ describe('a URI Template (RFC 6570) read', () => {
     ['{a,}', 'VARIABLE_NAME', 3],
     ['{with space}', 'VARIABLE_NAME', 5],
     ['{..a}', 'VARIABLE_NAME', 2],
-    ['{x.}', 'VARIABLE_NAME', 3],
+    ['{x.}', 'VARIABLE_NAME', 2],
+    ['{a.b.}', 'VARIABLE_NAME', 4],
+    ['{a.:3}', 'VARIABLE_NAME', 2],
     ['{x..y}', 'VARIABLE_NAME', 3],
     ['{a{b}', 'VARIABLE_NAME', 2],
     ['{var:0}', 'MODIFIER', 5],
@@ -171,6 +180,15 @@ describe('a URI Template expanded (RFC 6570 section 3.2)', () => {
     ['{?keys*}', '?semi=%3B&dot=.&comma=%2C'],
     ['{&list*}', '&list=red&list=green&list=blue'],
     ['{?empty_keys}', ''],
+    // Section 3.2.1: an exploded pair whose value is empty is its name alone but under ? and &.
+    ['{e*}', 'a=1,b'],
+    ['{+e*}', 'a=1,b'],
+    ['{#e*}', '#a=1,b'],
+    ['{.e*}', '.a=1.b'],
+    ['{/e*}', '/a=1/b'],
+    ['{;e*}', ';a=1;b'],
+    ['{?e*}', '?a=1&b='],
+    ['{&e*}', '&a=1&b='],
   ])('expands %j to %j', (text, expected) => {
     expect(expand(text)).toBe(expected);
   });
@@ -216,6 +234,14 @@ describe('a URI Template expanded (RFC 6570 section 3.2)', () => {
         });
       }
     }
+  });
+
+  it('refuses a surrogate standing alone only where the expansion holds it', () => {
+    const lone = { v: 'a\uD800' };
+    expect(expandUriTemplate(parseUriTemplate('{v:1}'), lone)).toBe('a');
+    expect(() => expandUriTemplate(parseUriTemplate('{v:2}'), lone)).toThrow(
+      UriTemplateExpansionError,
+    );
   });
 
   it('refuses a value holding a surrogate standing alone', () => {
