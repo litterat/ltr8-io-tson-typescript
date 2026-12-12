@@ -142,21 +142,19 @@ so its column is the proposal's names.
   an associative array must be a `Map`, an object reordering integer-like keys. A list's member,
   a name or a value that is not a string is a `TypeError`, as the Java's `Value.of` refuses a null
   member; a `Map`'s `undefined` value is an undefined pair.
-- **Reason names the proposal does not give**, each to be settled against the Java's when it is
-  written: a host and port's `HOST` with the host's refusal as `cause`, and `UNCLOSED_IP_LITERAL`,
-  `AFTER_IP_LITERAL`, `PORT` and `PORT_RANGE` as proposed; a bare IPv6 address, any text not
-  beginning `[` with two or more colons, is `IPV6_UNBRACKETED` at index 0, where the `[` belongs.
-  `HOST`'s index is absent where the host's names none (`NAME_TOO_LONG`).
-- **Where a template's reasons point.** A `{` is `UNCLOSED_EXPRESSION` when no `}` follows it
-  anywhere, before what is between is judged, so `{a b` is that and `{a b}` is `VARIABLE_NAME` at
-  the space. A name's dots: `VARIABLE_NAME` at a `.` that begins it, and otherwise at the first
-  character after a `.` that is not `varchar` (`{x.}` at the `}`, `{x..y}` at the second `.`).
-  `MODIFIER` is at the first character out of place: the digit or end after `:`, the fifth digit,
-  or what follows a complete modifier.
-- **The corpus reads `'` as a literal, and RFC 6570 does not.** Section 2.1's ABNF leaves out
-  `%x27` and its prose lists `"'"` among the characters no literal is, and the proposal refuses it
-  as `LITERAL`; two of uritemplate-test's 270 cases (`'{var}'`, `'{count}'`) expect it read. Every
-  other case passes here, the 36 negative ones refused (`{keys:1}` and `{+keys:1}` at expansion).
+- **Settled at the hub** (ltr8-internet#9, the owner's rulings on its open questions): a host and
+  port is judged delimiters first, then the host, then the port's characters and value; a second
+  `:` outside brackets is `UNBRACKETED_IPV6` at that `:`; a refused host is `HOST` at its index,
+  or `HOST_TOO_LONG` with no index where it is a name over 253 octets, the host's refusal the
+  `cause` of both. In a template, `UNCLOSED_EXPRESSION` is a `{` with no `}` after it, found
+  before what is between is judged; `VARIABLE_NAME` at a `.` is at that dot, the second of two,
+  or one ending a name; `MODIFIER` is at the first character out of place. An expansion is
+  section 3.2.1's where Appendix A differs, so an exploded pair whose value is empty is its name
+  alone but under `?` and `&`; a prefix counts code points, and a `%` it cuts from its digits is
+  encoded; a lone surrogate is refused only where the expansion holds it. `'` in a literal is
+  refused (section 2.1 leaves out `%x27`), which uritemplate-test's `'{var}'` and `'{count}'`
+  expect read. The draft's 1,651 cases pass here, read by a scratch reader; this port's hub test
+  asks them once the hub's pin moves to their merge.
 - **No writer into a caller's buffer and no caller's functions** for either, as for every format
   here (below).
 

@@ -891,29 +891,39 @@ export class MailboxSyntaxError extends SyntaxError {
 }
 
 /**
- * What was wrong with a text refused as a host and port, judged from the left: the host, then
- * the port.
+ * What was wrong with a text refused as a host and port, judged in this order: the delimiters,
+ * the host, the port's characters, the port's value. A text beginning `[` has its host to the
+ * first `]`; any other has it to the first `:`.
  *
  * - `UNCLOSED_IP_LITERAL`: the text begins `[` and holds no `]`; the index is the `[`.
- * - `AFTER_IP_LITERAL`: a character other than `:` follows the `]` that closes an IPv6 address;
- *   the index is that character.
- * - `IPV6_UNBRACKETED`: the text does not begin `[` and holds more than one `:`, as an IPv6
- *   address does: one is written in brackets before a port (RFC 3986 section 3.2.2), where the
- *   colons would otherwise be ambiguous. The index is 0, where the `[` belongs.
- * - `HOST`: the host, the text before the `:` or the whole of it, is not one as `parseHost`
- *   reads a host, an empty one included. The index is where that refuses it, counted from the
- *   text's start, absent where it names none, and the `cause` is its `HostSyntaxError`.
+ * - `AFTER_IP_LITERAL`: a character other than `:` follows the first `]`; the index is that
+ *   character.
+ * - `UNBRACKETED_IPV6`: the text does not begin `[` and holds a second `:`, as an IPv6 address
+ *   does: one is written in brackets before a port (RFC 3986 section 3.2.2), where the colons
+ *   would otherwise be ambiguous. The index is the second `:`.
+ * - `HOST`: the host is not one as `parseHost` reads a host, an empty one included. The index is
+ *   where that refuses it, counted from the text's start, and the `cause` is its
+ *   `HostSyntaxError`.
+ * - `HOST_TOO_LONG`: the host is a host name of more than 253 octets in its A-label form; it
+ *   names no place, and the refusal has no index. The `cause` is the host's `NAME_TOO_LONG`.
  * - `PORT`: the port holds a character other than an ASCII digit; the index is that character.
  * - `PORT_RANGE`: the port is digits alone and above 65535; the index is its first digit.
  */
 export type HostPortSyntaxReason =
-  'UNCLOSED_IP_LITERAL' | 'AFTER_IP_LITERAL' | 'IPV6_UNBRACKETED' | 'HOST' | 'PORT' | 'PORT_RANGE';
+  | 'UNCLOSED_IP_LITERAL'
+  | 'AFTER_IP_LITERAL'
+  | 'UNBRACKETED_IPV6'
+  | 'HOST'
+  | 'HOST_TOO_LONG'
+  | 'PORT'
+  | 'PORT_RANGE';
 
 const HOST_PORT_MESSAGES: Readonly<Record<HostPortSyntaxReason, string>> = Object.freeze({
   UNCLOSED_IP_LITERAL: "expected ']' to close the IPv6 address",
   AFTER_IP_LITERAL: "expected ':' or the end after the IPv6 address",
-  IPV6_UNBRACKETED: 'expected an IPv6 address in brackets',
+  UNBRACKETED_IPV6: 'expected an IPv6 address in brackets',
   HOST: 'expected a host',
+  HOST_TOO_LONG: 'expected a host name of at most 253 octets',
   PORT: 'expected a port of digits',
   PORT_RANGE: 'expected a port of at most 65535',
 });
@@ -927,13 +937,13 @@ export interface HostPortSyntaxRefusal {
   readonly reason: HostPortSyntaxReason;
   /**
    * The index, from 0, the {@link reason} names, in the text's UTF-16 units; absent where the
-   * reason is `HOST` and the host's refusal names no place.
+   * reason is `HOST_TOO_LONG`, which names none.
    */
   readonly index?: number;
   /**
-   * The host's own refusal where the {@link reason} is `HOST`, as data and frozen, its text the
-   * host and its index counted from the host's start, and otherwise absent: what the error's
-   * `cause` states.
+   * The host's own refusal where the {@link reason} is `HOST` or `HOST_TOO_LONG`, as data and
+   * frozen, its text the host and its index counted from the host's start, and otherwise absent:
+   * what the error's `cause` states.
    */
   readonly cause?: HostSyntaxRefusal;
 }
@@ -952,7 +962,10 @@ export class HostPortSyntaxError extends SyntaxError {
    */
   declare readonly index?: number;
 
-  /** The host's own refusal where the {@link reason} is `HOST`, and otherwise absent. */
+  /**
+   * The host's own refusal where the {@link reason} is `HOST` or `HOST_TOO_LONG`, and otherwise
+   * absent.
+   */
   declare readonly cause?: HostSyntaxError;
 
   constructor(
@@ -1039,9 +1052,8 @@ export class HostPortConstraintError extends RangeError {
  * - `RESERVED_OPERATOR`: an expression begins with an operator section 2.2 reserves, `=`, `,`,
  *   `!`, `@` or `|`; the index is the operator.
  * - `VARIABLE_NAME`: a variable name is empty, holds a character that is not `varchar`, or begins
- *   or ends with a `.` or holds two together (section 2.3); the index is the first character
- *   that cannot stand where it does: the `.` a name begins with, the character after a `.` that
- *   is not `varchar`, or the character that is neither.
+ *   or ends with a `.` or holds two together (section 2.3); the index is that `.`, the second of
+ *   two, the character ending an empty name, or the character that is not `varchar`.
  * - `MODIFIER`: a prefix's `max-length` is not 1 to 9999 written without a leading zero (section
  *   2.4.1), or a modifier is followed by anything but `,` or `}`, a second modifier included;
  *   the index is the first character out of place.

@@ -64,15 +64,29 @@ describe('a host and port (RFC 3986 sections 3.2.2 and 3.2.3)', () => {
     expect(() => hostPort(parseHost('example.com'), 1.5)).toThrow(RangeError);
   });
 
-  it('refuses an IPv6 address not in brackets, naming where the bracket belongs', () => {
-    expect(refused('::1')).toEqual({ reason: 'IPV6_UNBRACKETED', index: 0 });
-    expect(refused('2001:db8::1:443')).toEqual({ reason: 'IPV6_UNBRACKETED', index: 0 });
+  it('refuses a second colon outside brackets as an IPv6 address unbracketed, at that colon', () => {
+    expect(refused('::1')).toEqual({ reason: 'UNBRACKETED_IPV6', index: 1 });
+    expect(refused('2001:db8::1:443')).toEqual({ reason: 'UNBRACKETED_IPV6', index: 8 });
+    expect(refused('example.com:80:90')).toEqual({ reason: 'UNBRACKETED_IPV6', index: 14 });
   });
 
   it('refuses a bracket left open, and anything but a port after one closed', () => {
     expect(refused('[::1')).toEqual({ reason: 'UNCLOSED_IP_LITERAL', index: 0 });
     expect(refused('[::1]x')).toEqual({ reason: 'AFTER_IP_LITERAL', index: 5 });
     expect(refused('[::1]]')).toEqual({ reason: 'AFTER_IP_LITERAL', index: 5 });
+  });
+
+  it('judges the delimiters before the host', () => {
+    expect(refused('[[::1]]:80')).toEqual({ reason: 'AFTER_IP_LITERAL', index: 6 });
+    expect(refused('-bad::80')).toEqual({ reason: 'UNBRACKETED_IPV6', index: 5 });
+  });
+
+  it('refuses a host name over 253 octets with no index, its NAME_TOO_LONG the cause', () => {
+    const long = `${'a'.repeat(63)}.`.repeat(4).slice(0, 254);
+    const refusal = hostPortRefusal(`${long}:80`);
+    expect(refusal).toMatchObject({ reason: 'HOST_TOO_LONG', cause: { reason: 'NAME_TOO_LONG' } });
+    expect(refusal !== undefined && 'index' in refusal).toBe(false);
+    expect(refused(`${long}:80`)).toEqual({ reason: 'HOST_TOO_LONG' });
   });
 
   it('refuses a host as a host is refused, at its index, the host refusal its cause', () => {
@@ -158,8 +172,8 @@ describe('a host and port parser', () => {
 
   it('answers a syntax refusal before a constraint', () => {
     expect(hostPortParser({ allowNoPort: false }).refusal('::1')).toEqual({
-      reason: 'IPV6_UNBRACKETED',
-      index: 0,
+      reason: 'UNBRACKETED_IPV6',
+      index: 1,
     });
   });
 

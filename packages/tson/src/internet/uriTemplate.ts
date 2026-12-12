@@ -5,9 +5,9 @@
  * **Read by section 2's grammar at Level 4**, as section 2 recommends even of a processor of a
  * lesser level, and the template's level is the lowest of section 1.2's that holds it.
  *
- * **Expansion is section 3's**, with section 2.3's values: a string, a list of strings, or an
- * associative array of names and strings, whose order is the caller's, so it is a `Map`. A value
- * is never normalized (section 1.6 leaves NFC to the caller) and never judged: an expansion is
+ * **Expansion is section 3.2.1's**, normative where Appendix A's hints differ, with section 2.3's
+ * values: a string, a list of strings, or an associative array of names and strings, whose order
+ * is the caller's, so it is a `Map`. A value is never normalized (section 1.6 leaves NFC to the caller) and never judged: an expansion is
  * always US-ASCII, and is not promised to be a URI reference (a literal may be `[`, and `{+x}`
  * passes reserved characters), unless a reference parser is given to judge it. Matching, the
  * reverse of expansion, is not done: section 1.4 says regular expressions suit it better.
@@ -189,8 +189,17 @@ function readExpression(
       }
       const next = text.charCodeAt(i);
       if (i < close && next === 0x2e) {
-        i++; // a dot is followed by a varchar, which the loop asks of the next unit
-        continue;
+        // A dot is followed by a varchar. Where it is not, the fault is the second of two dots,
+        // or else this dot, which ends the name.
+        const following = text.charCodeAt(i + 1);
+        if (i + 1 < close && isVarcharStart(following)) {
+          i++;
+          continue;
+        }
+        return {
+          reason: 'VARIABLE_NAME',
+          index: i + 1 < close && following === 0x2e ? i + 1 : i,
+        };
       }
       if (i < close && isVarcharStart(next)) continue;
       break;
@@ -518,12 +527,10 @@ function expandVarspec(varspec: Varspec, value: Defined, b: Behaviour): string {
       ? list.map((member) => name + (member === '' ? b.ifemp : '=') + enc(member)).join(b.sep)
       : list.map(enc).join(b.sep);
   }
+  // Section 3.2.1, normative where Appendix A differs: a pair whose value is empty is its name
+  // alone, and under `?` and `&` its name and `=`, which is `ifemp` for every operator.
   return (pairs ?? [])
-    .map(([key, member]) =>
-      b.named
-        ? enc(key) + (member === '' ? b.ifemp : '=') + enc(member)
-        : `${enc(key)}=${enc(member)}`,
-    )
+    .map(([key, member]) => enc(key) + (member === '' ? b.ifemp : `=${enc(member)}`))
     .join(b.sep);
 }
 
