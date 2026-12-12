@@ -50,9 +50,10 @@ without network access. They are copies: do not edit them, and move the pin and 
 
 ## Hard constraints
 
-- **Two runtime dependencies** in `@ltr8/tson`, which have none of their own: `@ltr8/iregex`, the
-  I-Regexp library, and `@ltr8/unicode-identifier`, the Unicode identifier library. Dev
-  dependencies are fine; a third runtime one is not.
+- **The runtime dependencies of `@ltr8/tson` are `@ltr8/*` libraries and nothing else.** Any of
+  them may be one, without limit of number: `@ltr8/iregex` and `@ltr8/unicode-identifier` are, and
+  each library under `src/` becomes one once its package is published. No other runtime dependency
+  is added. Dev dependencies are fine.
 - **Node 24+ and modern browsers.** No `DOM` lib in the type configuration, no Node built-ins in code
   that must run in a browser. Platform-specific pieces go behind conditional exports.
 - **Streaming is non-negotiable.** Memory is proportional to nesting depth. Nothing materialises a
@@ -123,15 +124,15 @@ weight:
 - `src/bytes`, `src/datetime`, `src/http`, `src/internet`, `src/jsonpointer`, `src/number` and
   `src/uuid` are libraries, the TypeScript counterparts of the reference's `ltr8-bytes`,
   `ltr8-datetime`, `ltr8-http`, `ltr8-internet`, `ltr8-jsonpointer`, `ltr8-number` and
-  `ltr8-uuid`, written here before each moves to a repository and package of its own
-  (`@ltr8/<name>`). Each imports nothing outside itself, no other library included, but
-  `internet`, which imports the identifier library; and nothing outside one imports a file of it
-  but its `index.ts`, the whole surface as an explicit list. A zone and two
+  `ltr8-uuid`, held here until each is published as a package of its own (`@ltr8/<name>`), which
+  `@ltr8/tson` then depends on in place of the copy here. Each imports nothing outside itself, no
+  other library included, but `internet`, which imports the identifier library; and nothing outside
+  one imports a file of it but its `index.ts`, the whole surface as an explicit list. A zone and two
   `no-restricted-imports` rules hold that. Nothing in a library cites TSON or its spec, and what
   is written in one keeps the rules of an extracted library's repository
   (`ltr8-uuid-typescript`'s `CLAUDE.md`): functions over plain data, errors the only classes, no
-  Node built-in and no DOM API. No atom reads through `jsonpointer`, as nothing of the
-  reference's TSON uses its counterpart.
+  Node built-in and no DOM API. Nothing of TSON reads through `jsonpointer` here; the
+  reference's `TsonValue.at` reads its pointer through the counterpart.
 
   The seven read as one family. A value is the host's type where the host has one that is exact
   (`string`, `number`, `bigint`, `Uint8Array`), and otherwise the library's own: frozen plain
