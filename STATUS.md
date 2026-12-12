@@ -854,8 +854,7 @@ record for 'base', found an array`) names the terminal regardless of how many al
       error
 - [x] The JSON lexer reads a number through the number library's JSON grammar, suspending
       inside the `Task` as before
-- [ ] The seven move to `@ltr8/<name>` packages, which changes the constraint that allows two
-      runtime dependencies
+- [ ] The seven move to `@ltr8/<name>` packages, each replacing its copy here once published
 - [x] A bytes type states an exact `length`, bound beside `min_length` and `max_length`,
       coherent with them and settable once in a refinement (`questions/bytes.md`)
 - [x] The temporal atoms take the datetime library's answers as it gives them: an offset to
