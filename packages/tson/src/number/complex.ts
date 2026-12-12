@@ -61,7 +61,7 @@ function part(sign: NumberSign | undefined, magnitude: string): Decimal {
  * and -2.5.
  *
  * @throws RangeError if the scale of a part, as `numberFormToDecimal` reads it, is outside -2^31
- *   to 2^31 - 1, or if a magnitude is not an unsigned integer or float, which no form the grammar
+ *   to 2^31 - 1, if its digits are an integer longer than the host holds, or if a magnitude is not an unsigned integer or float, which no form the grammar
  *   gives has
  */
 export function complexFormToComplex(form: ComplexForm): Complex {

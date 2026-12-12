@@ -159,8 +159,19 @@ function asciiLowercase(text: string): string {
 
 const HYPHEN = 0x2d;
 
-function hasReservedHyphens(label: string): boolean {
-  return label.length >= 4 && label.charCodeAt(2) === HYPHEN && label.charCodeAt(3) === HYPHEN;
+/**
+ * The offset of a label's third character where it and the fourth are hyphens, and otherwise
+ * `undefined`. RFC 5891 section 4.2.3.1 counts characters, and one beyond U+FFFF is two UTF-16
+ * units, so the third need not be at 2.
+ */
+function reservedHyphensOffset(label: string): number | undefined {
+  let third = 0;
+  for (let n = 0; n < 2; n++) {
+    third += (label.codePointAt(third) ?? 0) > 0xffff ? 2 : 1;
+  }
+  return label.charCodeAt(third) === HYPHEN && label.charCodeAt(third + 1) === HYPHEN
+    ? third
+    : undefined;
 }
 
 function hasEdgeHyphen(label: string): boolean {
@@ -196,10 +207,11 @@ function ldhProblem(label: string): Problem | undefined {
       predicate: 'begins or ends with a hyphen',
     };
   }
-  if (hasReservedHyphens(label)) {
+  const reserved = reservedHyphensOffset(label);
+  if (reserved !== undefined) {
     return {
       reason: 'RESERVED_HYPHENS',
-      offset: 2,
+      offset: reserved,
       predicate:
         'has hyphens in its third and fourth places, which are reserved for A-labels (RFC 5890 ' +
         '§2.3.1)',
@@ -224,10 +236,11 @@ function uLabelProblem(label: string): Problem | undefined {
   if (nfc(label) !== label) {
     return { reason: 'NOT_NFC', offset: 0, predicate: 'is not in Normalization Form C' };
   }
-  if (hasReservedHyphens(label)) {
+  const reserved = reservedHyphensOffset(label);
+  if (reserved !== undefined) {
     return {
       reason: 'RESERVED_HYPHENS',
-      offset: 2,
+      offset: reserved,
       predicate: 'has hyphens in its third and fourth places (RFC 5891 §4.2.3.1)',
     };
   }

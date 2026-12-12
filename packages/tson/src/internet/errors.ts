@@ -6,7 +6,7 @@
  * rule's where the parser holds every value to one no option sets. A message is for reading and
  * may change. It quotes the text, and any label or character of it, as every `ltr8-*` library
  * does: its first 40 code points, escaping each control, format and separator character, a lone
- * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log.
+ * surrogate, `"` and `\`, so that no text can break or forge a line of a log.
  *
  * Beside each error is the same refusal as data, a `...SyntaxRefusal` or a
  * `...ConstraintRefusal`: what a `...Refusal` function and a parser's `refusal` answer, frozen,
@@ -425,9 +425,11 @@ export class PunycodeSyntaxError extends SyntaxError {
  * `xn--` (any case) is an A-label: `NOT_AN_A_LABEL` where it does not decode to a label beyond
  * ASCII, its U-label's checks, then `NOT_AN_A_LABEL` where the U-label does not encode back to
  * it. Another ASCII label is an LDH label: `LABEL_CHARACTER`, `LABEL_HYPHEN`, `RESERVED_HYPHENS`.
- * A label beyond ASCII is a U-label, as is an A-label's decoded form: `NOT_NFC`,
- * `RESERVED_HYPHENS`, `LABEL_HYPHEN`, `LEADING_COMBINING_MARK`, `CHARACTER_NOT_PERMITTED`. A host
- * is judged `ZONE_IDENTIFIER`, `NOT_IPV6` and `NOT_IPV4` before any of these.
+ * A label beyond ASCII is a U-label, as is an A-label's decoded form: `CHARACTER_NOT_PERMITTED`
+ * where it holds a code point that is not assigned, so that no answer turns on what the runtime
+ * makes of one; then `NOT_NFC`, `RESERVED_HYPHENS`, `LABEL_HYPHEN`, `LEADING_COMBINING_MARK`, and
+ * `CHARACTER_NOT_PERMITTED` for any other code point. A host is judged `ZONE_IDENTIFIER`,
+ * `NOT_IPV6` and `NOT_IPV4` before any of these.
  *
  * - `EMPTY`: the text is empty, and a host name has at least one label; the index is 0.
  * - `PERCENT_ENCODED`: the text holds a `%`, which is URI syntax and no character of a name; the
@@ -442,8 +444,8 @@ export class PunycodeSyntaxError extends SyntaxError {
  *   (RFC 1123 section 2.1); the index is that character.
  * - `LABEL_HYPHEN`: a label begins or ends with a hyphen; the index is the hyphen, the first
  *   where both, or the label's first character where the label is written as an A-label.
- * - `RESERVED_HYPHENS`: a label that is not an A-label has hyphens in its third and fourth places
- *   (RFC 5890 section 2.3.1, RFC 5891 section 4.2.3.1); the index is the first of them, or the
+ * - `RESERVED_HYPHENS`: a label that is not an A-label has hyphens for its third and fourth
+ *   characters (RFC 5890 section 2.3.1, RFC 5891 section 4.2.3.1); the index is the first of them, or the
  *   label's first character where it is written as an A-label.
  * - `NOT_NFC`: a U-label is not in Normalization Form C (RFC 5891 section 5.4); the index is the
  *   label's first character.

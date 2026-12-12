@@ -7,6 +7,7 @@ import {
   HostNameConstraintError,
   hostNameParser,
   hostNameRefusal,
+  hostPortRefusal,
   hostRefusal,
   HostSyntaxError,
   InternetAddressConstraintError,
@@ -42,6 +43,7 @@ import {
   parseEui64,
   parseHost,
   parseHostName,
+  parseHostPort,
   parseIpv4Address,
   parseIpv4Network,
   parseIpv6Address,
@@ -680,6 +682,27 @@ describe('what a refusal holds', () => {
     expect(domain?.reason).toBe('DOMAIN_TOO_LONG');
     expect(domain !== undefined && 'index' in domain).toBe(false);
     expect(domain?.cause).toStrictEqual(tooLong);
+
+    const beside = hostPortRefusal(`${LONG_NAME}:80`);
+    expect(beside).toStrictEqual({ reason: 'HOST_TOO_LONG', cause: tooLong });
+    expect(beside !== undefined && 'index' in beside).toBe(false);
+
+    // The errors have no such property either, of a name, of one beside a port and in a mailbox.
+    for (const parse of [
+      () => parseHostName(LONG_NAME),
+      () => parseHost(LONG_NAME),
+      () => parseHostPort(`${LONG_NAME}:80`),
+      () => parseMailbox(`a@${LONG_NAME}`),
+    ]) {
+      let thrown: unknown;
+      try {
+        parse();
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(SyntaxError);
+      expect('index' in (thrown as SyntaxError)).toBe(false);
+    }
 
     expect(hostNameRefusal('a..b')).toMatchObject({ reason: 'EMPTY_LABEL', index: 2 });
     expect(mailboxRefusal('a..b@c.d')).toStrictEqual({ reason: 'EMPTY_ATOM', index: 2 });

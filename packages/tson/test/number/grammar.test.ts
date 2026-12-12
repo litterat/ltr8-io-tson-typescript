@@ -292,6 +292,8 @@ describe('a hex float', () => {
 
 describe('a binary32', () => {
   const bits = (value: number): string => {
+    // Writing the bits rounds, so that the value is a binary32 already is asked first.
+    expect(value).toBe(Math.fround(value));
     const view = new DataView(new ArrayBuffer(4));
     view.setFloat32(0, value);
     return view.getUint32(0).toString(16).padStart(8, '0');

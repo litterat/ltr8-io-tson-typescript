@@ -68,7 +68,7 @@ export type NumberRefusal = NumberSyntaxRefusal | NumberConstraintRefusal;
  * was wrong and where, and are the same in every port of this library. The message is for
  * reading and may change: it quotes the text as every `ltr8-*` library does,
  * its first 40 code points, escaping each control, format and separator character, a lone
- * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log.
+ * surrogate, `"` and `\`, so that no text can break or forge a line of a log.
  */
 export class NumberSyntaxError extends SyntaxError {
   override readonly name = 'NumberSyntaxError';
@@ -78,8 +78,10 @@ export class NumberSyntaxError extends SyntaxError {
 
   /**
    * The index, from 0, the {@link reason} names: what `String.prototype.charAt` takes, an index
-   * into the UTF-16 units of the text read. Every character before it is ASCII, so it is the same
-   * number counted in code points or in UTF-8 octets. Every reason names one.
+   * into the UTF-16 units of the text read. Every reason names one. Where the text was read from
+   * its start every character before the index is ASCII, so it is the same number counted in code
+   * points or in UTF-8 octets; a `scan` from a place in a larger text counts what stands before it
+   * too, which may be anything.
    */
   readonly index: number;
 

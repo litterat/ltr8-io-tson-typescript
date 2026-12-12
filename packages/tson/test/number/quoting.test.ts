@@ -7,9 +7,9 @@ import { quote, QUOTE_BOUND } from '../../src/number/quoting.js';
  * and Cs (a lone high and a lone low surrogate) -- then the Hangul fillers, which are Lo, and
  * U+00E9.
  */
-const MIXED = '\u0007\u0085​\u{E0001}  \uD800ᅟㅤﾠ\uDC00é';
+const MIXED = '\u0007\u0085\u200b\u{E0001}\u2028\u2029\uD800\u115f\u3164\uffa0\uDC00é';
 
-const QUOTED = '"\\u0007\\u0085\\u200B\\u{E0001}\\u2028\\u2029\\uD800ᅟㅤﾠ\\uDC00é"';
+const QUOTED = '"\\u0007\\u0085\\u200B\\u{E0001}\\u2028\\u2029\\uD800\u115f\u3164\uffa0\\uDC00é"';
 
 const ESCAPED_CATEGORY = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u;
 

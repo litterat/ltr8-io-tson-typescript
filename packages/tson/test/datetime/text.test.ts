@@ -304,7 +304,7 @@ describe('a value that is none of its type', () => {
     [time(10, 0, 0, 0, 1440), 'time.offsetMinutes is 1440, not an integer from -1439 to 1439'],
     [time(10, 0, 0, 0, 1439.5), 'time.offsetMinutes is 1439.5, not an integer from -1439 to 1439'],
     [time(10, 0, 0, 0, Number.NaN), 'time.offsetMinutes is NaN, not an integer from -1439 to 1439'],
-    // An offset with seconds is the form's refusal only of a value that is otherwise a time.
+    // The fields are judged in order, so the hour is named and not the offset.
     [time(24, 0, 0, 0, 0.5), 'time.hour is 24, not an integer from 0 to 23'],
     [
       { ...time(10, 0, 0, 0, 60), unknownOffset: true },

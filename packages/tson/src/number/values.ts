@@ -1,5 +1,5 @@
 import type { Decimal } from './decimal.js';
-import type { Exact } from './exact.js';
+import { written, type Written } from './exact.js';
 import type {
   BasedIntegerForm,
   ExponentPart,
@@ -61,43 +61,104 @@ export function plainDigits(run: string, radix: 2 | 8 | 10 | 16): string {
   return plain;
 }
 
-/** The exponent a part states, with its sign. */
+/**
+ * The integer plain digits write, or `undefined` where it is longer than this host holds. The
+ * digits are judged before they are given, so the host's error, whose class is its own choice, is
+ * of their length alone.
+ */
+function integerOf(digits: string): bigint | undefined {
+  try {
+    return BigInt(digits);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A run of plain digits without the zeros that open it; `0` where it holds nothing else. */
+function significant(digits: string): string {
+  let first = 0;
+  while (first < digits.length - 1 && digits.charCodeAt(first) === 0x30) {
+    first += 1;
+  }
+  return digits.slice(first);
+}
+
+/** The exponents of more digits than this are all held as one. */
+const EXPONENT_DIGITS = 18;
+const EXPONENT_HELD = 10n ** BigInt(EXPONENT_DIGITS);
+
+/**
+ * The exponent a part states, with its sign. One past 10^18 is held there: no text has the digits
+ * to bring its value back within any range or bound, the exponent of a bound being a safe integer.
+ */
 function exponentValue(part: ExponentPart): bigint {
-  const magnitude = BigInt(plainDigits(part.digits, 10));
+  const digits = significant(plainDigits(part.digits, 10));
+  const magnitude = digits.length > EXPONENT_DIGITS ? EXPONENT_HELD : BigInt(digits);
   return part.sign === 'MINUS' ? -magnitude : magnitude;
 }
 
-/** The integer the digits of an integer form or a based integer form are, its sign aside. */
-function integerMagnitude(form: IntegerForm | BasedIntegerForm): bigint {
+/** How far a target reaches: integers of at most `digits` decimal digits, all below two to `bits`. */
+export interface Reach {
+  readonly digits: number;
+  readonly bits: number;
+}
+
+/** The reach of a binary64: past it an integer rounds to an infinity. */
+const BINARY64: Reach = { digits: 309, bits: 1024 };
+
+/**
+ * The integer the digits of an integer form or a based integer form are, its sign aside, or
+ * `undefined` where it is past `reach`, or, with none given, past what this host holds. It is
+ * told to be past a reach by the count of its digits, its leading zeros aside, so that no integer
+ * much longer than the reach is made.
+ */
+export function integerMagnitude(
+  form: IntegerForm | BasedIntegerForm,
+  reach?: Reach,
+): bigint | undefined {
   // A form may come from code that is not typed, so the kinds the type excludes are refused.
   const kind: string = form.kind;
   if (form.kind === 'INTEGER') {
-    return BigInt(plainDigits(form.digits, 10));
+    const digits = significant(plainDigits(form.digits, 10));
+    return reach !== undefined && digits.length > reach.digits ? undefined : integerOf(digits);
   }
   if (kind !== 'BASED_INTEGER') {
     throw new TypeError('not an integer form or a based integer form');
   }
+  const based = (radix: 2 | 8 | 16, bits: number, prefix: string): bigint | undefined => {
+    const digits = significant(plainDigits(form.digits, radix));
+    return reach !== undefined && (digits.length - 1) * bits >= reach.bits
+      ? undefined
+      : integerOf(prefix + digits);
+  };
   switch (form.radix) {
     case 'HEX':
-      return BigInt(`0x${plainDigits(form.digits, 16)}`);
+      return based(16, 4, '0x');
     case 'OCTAL':
-      return BigInt(`0o${plainDigits(form.digits, 8)}`);
+      return based(8, 3, '0o');
     case 'BINARY':
-      return BigInt(`0b${plainDigits(form.digits, 2)}`);
+      return based(2, 1, '0b');
     default:
       throw new TypeError('a based integer form of no radix');
   }
 }
 
+const TOO_LONG = 'the integer is longer than this host holds';
+
 /**
- * The integer an integer form or a based integer form is, exactly, whatever its length: `255`
- * and `0xFF` are both 255n, and `-0` is 0n.
+ * The integer an integer form or a based integer form is, exactly: `255` and `0xFF` are both
+ * 255n, and `-0` is 0n.
  *
  * @throws TypeError if `form` is neither kind
- * @throws RangeError if its digits are not digits of its radix, which no form the grammar gives is
+ * @throws RangeError if the integer is longer than the host holds as a `bigint`, which is some
+ *   315,000 decimal digits in JavaScriptCore and 323 million in V8. Also if its digits are not
+ *   digits of its radix, which no form the grammar gives is.
  */
 export function numberFormToBigInt(form: IntegerForm | BasedIntegerForm): bigint {
   const magnitude = integerMagnitude(form);
+  if (magnitude === undefined) {
+    throw new RangeError(TOO_LONG);
+  }
   return form.sign === 'MINUS' ? -magnitude : magnitude;
 }
 
@@ -117,47 +178,56 @@ export const MAX_DECIMAL_EXPONENT = 2147483648n;
  * @throws TypeError if `form` is not a float form
  * @throws RangeError if the scale of the result, the count of its fraction digits less its
  *   exponent, is outside -2^31 to 2^31 - 1, as in `1e2147483649` and `1e-2147483648`, a zero's
- *   included: the value is not rounded to one that is. Also if its digits are not decimal
- *   digits, which no form the grammar gives is.
+ *   included: the value is not rounded to one that is. Also if its digits are an integer longer
+ *   than the host holds, as {@link numberFormToBigInt} says, or are not decimal digits, which no
+ *   form the grammar gives is.
  */
 export function numberFormToDecimal(form: FloatForm): Decimal {
   const kind: string = form.kind;
   if (kind !== 'FLOAT') {
     throw new TypeError('not a float form');
   }
-  const decimal = floatFormDecimal(form);
-  if (decimal === undefined) {
+  const { digits, exponent } = floatDigits(form);
+  if (exponent < MIN_DECIMAL_EXPONENT || exponent > MAX_DECIMAL_EXPONENT) {
     throw new RangeError('the scale of the decimal is outside -2^31 to 2^31 - 1');
   }
-  return decimal;
+  const unscaled = unscaledOf(form, digits);
+  if (unscaled === undefined) {
+    throw new RangeError(TOO_LONG);
+  }
+  return Object.freeze({ unscaled, exponent: Number(exponent) });
 }
 
 /**
- * The exact value a float form is, with the digits it is written with and its exponent of any
- * size: the digits of the exponent are read and never multiplied out.
+ * Every digit of a float form, as it is written, and the power of ten they are multiplied by. The
+ * digits of the exponent are read and never multiplied out.
  */
-export function floatFormExact(form: FloatForm): Exact {
+export function floatDigits(form: FloatForm): {
+  readonly digits: string;
+  readonly exponent: bigint;
+} {
   const integerDigits = form.integerPart === undefined ? '' : plainDigits(form.integerPart, 10);
   const fractionDigits =
     form.fractionDigits === undefined ? '' : plainDigits(form.fractionDigits, 10);
-  const magnitude = BigInt(plainDigits(integerDigits + fractionDigits, 10));
-  let exponent = -BigInt(fractionDigits.length);
-  if (form.exponent !== undefined) {
-    exponent += exponentValue(form.exponent);
-  }
-  return { unscaled: form.sign === 'MINUS' ? -magnitude : magnitude, exponent };
+  const digits = plainDigits(integerDigits + fractionDigits, 10);
+  const stated = form.exponent === undefined ? 0n : exponentValue(form.exponent);
+  return { digits, exponent: stated - BigInt(fractionDigits.length) };
 }
 
-/**
- * The decimal a float form is, or `undefined` where its exponent is outside
- * {@link MIN_DECIMAL_EXPONENT} to {@link MAX_DECIMAL_EXPONENT}.
- */
-export function floatFormDecimal(form: FloatForm): Decimal | undefined {
-  const { unscaled, exponent } = floatFormExact(form);
-  if (exponent < MIN_DECIMAL_EXPONENT || exponent > MAX_DECIMAL_EXPONENT) {
-    return undefined;
+/** The integer the digits of a form are, with its sign, or `undefined` past what this host holds. */
+export function unscaledOf(form: NumberForm, digits: string): bigint | undefined {
+  const magnitude = integerOf(digits);
+  return magnitude === undefined || form.sign !== 'MINUS' ? magnitude : -magnitude;
+}
+
+/** The exact value an integer form or a float form writes, as its digits. */
+export function writtenForm(form: IntegerForm | FloatForm): Written {
+  const negative = form.sign === 'MINUS';
+  if (form.kind === 'INTEGER') {
+    return written(negative, plainDigits(form.digits, 10), 0n);
   }
-  return Object.freeze({ unscaled, exponent: Number(exponent) });
+  const { digits, exponent } = floatDigits(form);
+  return written(negative, digits, exponent);
 }
 
 /**
@@ -165,7 +235,8 @@ export function floatFormDecimal(form: FloatForm): Decimal | undefined {
  * value is one a binary64 holds:
  *
  * - `.nan` is `NaN`, and an infinity is `Infinity` or `-Infinity` by its sign.
- * - An integer or a based integer past 2^53 is rounded to the nearest, ties to the even one.
+ * - An integer or a based integer past 2^53 is rounded to the nearest, ties to the even one, and
+ *   to an infinity where it is past what a binary64 holds.
  * - A float is read as the host reads decimal text, to the nearest, and to an infinity or to
  *   zero where it is past what a binary64 holds.
  * - A minus sign before a zero gives `-0`: `-0`, `-0.0` and `-0x0`.
@@ -182,7 +253,7 @@ export function numberFormToNumber(form: NumberForm): number {
     case 'INTEGER':
     case 'BASED_INTEGER':
       // Through the integer, whose rounding to a `number` the language fixes.
-      magnitude = Number(integerMagnitude(form));
+      magnitude = Number(integerMagnitude(form, BINARY64) ?? Number.POSITIVE_INFINITY);
       break;
     case 'FLOAT': {
       const integerDigits =
@@ -217,12 +288,27 @@ export function hexFloatFormToNumber(form: HexFloatForm): number {
   const integerDigits = form.integerDigits === undefined ? '' : plainDigits(form.integerDigits, 16);
   const fractionDigits =
     form.fractionDigits === undefined ? '' : plainDigits(form.fractionDigits, 16);
-  const mantissa = BigInt(`0x${plainDigits(integerDigits + fractionDigits, 16)}`);
+  const digits = significant(plainDigits(integerDigits + fractionDigits, 16));
   // Each hexadecimal digit after the point is four binary places.
-  const exponent = exponentValue(form.exponent) - 4n * BigInt(fractionDigits.length);
+  let exponent = exponentValue(form.exponent) - 4n * BigInt(fractionDigits.length);
+  let mantissa: bigint;
+  if (digits.length > MANTISSA_DIGITS) {
+    // Past these digits only whether any is not zero can move the rounding, which one more digit
+    // says.
+    const rest = digits.slice(MANTISSA_DIGITS);
+    mantissa = BigInt(
+      `0x${digits.slice(0, MANTISSA_DIGITS)}${significant(rest) === '0' ? '0' : '1'}`,
+    );
+    exponent += 4n * BigInt(rest.length - 1);
+  } else {
+    mantissa = BigInt(`0x${digits}`);
+  }
   const magnitude = nearestBinary64(mantissa, exponent);
   return form.sign === 'MINUS' ? -magnitude : magnitude;
 }
+
+/** The hexadecimal digits a mantissa is read by: far past the 54 bits that a rounding turns on. */
+const MANTISSA_DIGITS = 32;
 
 /** The exponent of the lowest bit of a subnormal binary64, and of the lowest of the largest. */
 const MIN_QUANTUM = -1074n;
@@ -278,7 +364,7 @@ function nearestBinary64(mantissa: bigint, exponent: bigint): number {
 }
 
 /**
- * Writes a `number` as text every grammar with the special values reads back to it: `NaN` as
+ * Writes a `number` as text the grammar with every switch on reads back to it: `NaN` as
  * `.nan`, the infinities as `+.inf` and `-.inf`, the zeros as `0.0` and `-0.0`, and any other
  * as the shortest decimal that reads back to the same `number`, the host's own, with `.0` after
  * it where it has neither a point nor an exponent, so that the text is a float's and not an

@@ -5,7 +5,7 @@
  * that the forms that only say whether a text is read build nothing. The form is walked once
  * from the left, each component added to the sum as it is passed, and what the walk found is
  * judged after it in the order `SpanSyntaxReason` states. The sum is a `bigint`, so it is exact
- * whatever the digits, and a value is built only from a sum in range.
+ * wherever it is in range, and a value is built only from a sum that is.
  */
 
 import { shown, type SpanSyntaxReason, type SpanSyntaxRefusal } from './errors.js';
@@ -231,9 +231,25 @@ export function scanPeriod(text: string, explain: boolean): Period | Refused {
   return Object.freeze({ months: sum === 0n ? 0 : Number(negative ? -sum : sum) });
 }
 
-/** The number the digits over `start` to `end` write, exactly, however many they are. */
+/**
+ * The most digits of a component in range: a duration's seconds are at most 9223372036, and a
+ * period's months 2147483648.
+ */
+const MOST_DIGITS = 10;
+/** A number past the range of a duration and of a period, in any unit of either. */
+const PAST = 10n ** BigInt(MOST_DIGITS);
+
+/**
+ * The number the digits over `start` to `end` write, or one past every range where they are more
+ * than a number in range has, the zeros that open them aside. No `bigint` is made of those: a host
+ * holds none past a length of its own, and one it does hold costs more than its digits to make.
+ */
 function amount(text: string, start: number, end: number): bigint {
-  return BigInt(text.slice(start, end));
+  let first = start;
+  while (first < end && text.charCodeAt(first) === ZERO) {
+    first++;
+  }
+  return end - first > MOST_DIGITS ? PAST : BigInt(text.slice(first, end));
 }
 
 /** The nanoseconds of the fraction over `at` to `end`, from its first nine digits. */

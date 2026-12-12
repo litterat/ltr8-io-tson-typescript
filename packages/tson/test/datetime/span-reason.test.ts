@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isValidDuration,
   isValidPeriod,
@@ -88,6 +88,8 @@ const REFUSALS: readonly (readonly [Span, string, SpanSyntaxReason, number])[] =
   ['DURATION', 'P106751DT24H', 'MAGNITUDE', 9],
   ['DURATION', 'PT99999999999999999999999H', 'MAGNITUDE', 2],
   ['DURATION', 'P15251W', 'MAGNITUDE', 1],
+  ['DURATION', 'PT99999999H1M', 'MAGNITUDE', 2],
+  ['DURATION', 'P106752DT1H1M1S', 'MAGNITUDE', 1],
   ['PERIOD', 'PX', 'DIGIT', 1],
   ['PERIOD', 'P1Yx', 'DIGIT', 3],
   ['PERIOD', '1Y', 'DESIGNATOR', 0],
@@ -110,6 +112,7 @@ const REFUSALS: readonly (readonly [Span, string, SpanSyntaxReason, number])[] =
   ['PERIOD', 'P2147483648M', 'MONTHS_RANGE', 1],
   ['PERIOD', '-P2147483649M', 'MONTHS_RANGE', 2],
   ['PERIOD', 'P178956970Y8M', 'MONTHS_RANGE', 11],
+  ['PERIOD', 'P178956971Y1M', 'MONTHS_RANGE', 1],
   ['PERIOD', 'P99999999999999999999Y', 'MONTHS_RANGE', 1],
 ];
 
@@ -286,5 +289,60 @@ describe('a span of the form', () => {
     }
     expect(Object.keys(parseDuration('PT1S'))).toEqual(['nanoseconds']);
     expect(Object.keys(parsePeriod('P1M'))).toEqual(['months']);
+  });
+});
+
+describe('a component of more digits than the host holds as a bigint', () => {
+  // Where that length is differs by engine, 323 million digits in V8 and some 315,000 in
+  // JavaScriptCore, and so does the error. So the host is stood in for by one that holds no more
+  // digits than a number in range has, which counts the times it was asked for more.
+  const HELD = 10;
+  let asked = 0;
+
+  function holdNoLong(): void {
+    const host = BigInt;
+    asked = 0;
+    vi.stubGlobal('BigInt', (value: string | number | bigint) => {
+      if (typeof value === 'string' && value.length > HELD) {
+        asked++;
+        throw new RangeError('Out of memory: BigInt is too big');
+      }
+      return host(value);
+    });
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const LONG = '9'.repeat(400_000);
+
+  it.each([
+    ['DURATION', `PT${LONG}S`, 'MAGNITUDE', 2],
+    ['DURATION', `-P${LONG}W`, 'MAGNITUDE', 2],
+    ['DURATION', `P1DT1H${LONG}M0.5S`, 'MAGNITUDE', 6],
+    ['DURATION', `P${LONG}DT${LONG}H`, 'MAGNITUDE', 1],
+    ['DURATION', `PT1${'0'.repeat(10)}S`, 'MAGNITUDE', 2],
+    ['PERIOD', `P${LONG}Y`, 'MONTHS_RANGE', 1],
+    ['PERIOD', `-P1Y${LONG}M`, 'MONTHS_RANGE', 4],
+    ['PERIOD', `P1${'0'.repeat(10)}M`, 'MONTHS_RANGE', 1],
+  ] as const)('is refused as a shorter one is: %s, %#', (span, text, reason, index) => {
+    holdNoLong();
+    const error = refusal(span, text);
+    expect(error.reason).toBe(reason);
+    expect(error.index).toBe(index);
+    expect(span === 'DURATION' ? tryParseDuration(text) : tryParsePeriod(text)).toBeUndefined();
+    expect(span === 'DURATION' ? isValidDuration(text) : isValidPeriod(text)).toBe(false);
+    expect(asked).toBe(0);
+  });
+
+  it('is its value where the digits are zeros that open it', () => {
+    holdNoLong();
+    const zeros = '0'.repeat(400_000);
+    expect(parseDuration(`PT${zeros}1S`)).toEqual(parseDuration('PT1S'));
+    expect(parseDuration(`P${zeros}DT${zeros}9223372036.854775807S`)).toEqual(duration(LONGEST));
+    expect(parseDuration(`-P${zeros}W`)).toEqual(duration(0n));
+    expect(parsePeriod(`-P${zeros}Y${zeros}2147483648M`)).toEqual(period(-2147483648));
+    expect(asked).toBe(0);
   });
 });

@@ -65,8 +65,9 @@ export type DateTimeSyntaxReason =
  *   designator.
  * - `ORDER`: a designator of the span written after one that follows it in the form, or a second
  *   time: `PT1M1H`, `P1Y1Y`. The index is the designator.
- * - `END`: the text ends before its form is complete: after a number with no designator, or
- *   after the `.` of a fraction. The index is the length of the text.
+ * - `END`: the text ends before its form is complete: before its `P`, as the empty text and `-`
+ *   do; after a number with no designator; after the `.` of a fraction; or after the `T` that
+ *   follows a duration's `D`, `P1DT`. The index is the length of the text.
  * - `TRAILING`: a character after the form is complete: after a duration's `W`, which stands
  *   alone, or its `S`, or a period's `M`. The index is that character.
  * - `EMPTY`: the text has no component: `P` or `PT`, with or without a sign. The index is the
@@ -262,7 +263,7 @@ export type PeriodRefusal = SpanSyntaxRefusal | PeriodConstraintRefusal;
  * in every port of this library. {@link detail} and the message are for reading and may change:
  * the message quotes the text as every `ltr8-*` library does,
  * its first 40 code points, escaping each control, format and separator character, a lone
- * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log.
+ * surrogate, `"` and `\`, so that no text can break or forge a line of a log.
  */
 export class DateTimeSyntaxError extends SyntaxError {
   override readonly name = 'DateTimeSyntaxError';

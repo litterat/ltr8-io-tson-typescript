@@ -1,6 +1,16 @@
 import type { Decimal } from './decimal.js';
 import type { NumberConstraint } from './errors.js';
-import { compareExact, digitCount, exactOf, leadingPlace, signOf, type Exact } from './exact.js';
+import {
+  compareExact,
+  compareWritten,
+  exactOf,
+  leadingPlace,
+  remainder,
+  signOf,
+  writtenOf,
+  type Exact,
+  type Written,
+} from './exact.js';
 
 /**
  * The values a parser admits, each an exact decimal and each unset where it is absent:
@@ -233,23 +243,21 @@ function stepOf(multipleOf: Decimal): Step {
 
 /**
  * Whether `value` is an integer multiple of the step: whether the step's digits divide the
- * value's, once the two are at one exponent. Neither is brought there by a power of ten longer
- * than the verdict needs, so an exponent of any size costs nothing.
+ * value's, once the two are at one exponent. It is decided by remainders, at the cost of the
+ * value's digits and whatever its exponent.
  */
-function isMultiple(value: Exact, step: Step): boolean {
-  if (value.unscaled === 0n) {
+function isMultiple(value: Written, step: Step): boolean {
+  if (value.digits === '') {
     return true;
   }
   const places = value.exponent - step.exponent;
-  if (places >= 0n) {
-    const needed = places < step.twosFives ? places : step.twosFives;
-    return (value.unscaled * 10n ** needed) % step.unscaled === 0n;
-  }
-  // The step times ten to that many places divides no value of fewer digits than the places.
-  if (-places >= BigInt(digitCount(value.unscaled))) {
+  // The value's last digit is not zero, so a step of a higher place does not divide it.
+  if (places < 0n) {
     return false;
   }
-  return value.unscaled % (step.unscaled * 10n ** -places) === 0n;
+  const rest = remainder(value.digits, step.unscaled);
+  const needed = places < step.twosFives ? places : step.twosFives;
+  return (rest * powerOfTenModulo(needed, step.unscaled)) % step.unscaled === 0n;
 }
 
 /** Ten to the power `exponent`, which is not negative, modulo `modulus`, by squaring. */
@@ -340,9 +348,9 @@ function holdsMultiple(
 
 /** The bounds and the step a parser judges a value by, prepared once. */
 export interface Constraints {
-  readonly lower?: Exact;
+  readonly lower?: Written;
   readonly lowerConstraint: 'MIN' | 'EXCLUSIVE_MIN';
-  readonly upper?: Exact;
+  readonly upper?: Written;
   readonly upperConstraint: 'MAX' | 'EXCLUSIVE_MAX';
   readonly step?: Step;
 }
@@ -355,34 +363,34 @@ export function constraintsOf(options: NumberConstraintOptions): Constraints | u
     return undefined;
   }
   return {
-    ...(lower === undefined ? {} : { lower: exactOf(lower) }),
+    ...(lower === undefined ? {} : { lower: writtenOf(exactOf(lower)) }),
     lowerConstraint: options.exclusiveMin === undefined ? 'MIN' : 'EXCLUSIVE_MIN',
-    ...(upper === undefined ? {} : { upper: exactOf(upper) }),
+    ...(upper === undefined ? {} : { upper: writtenOf(exactOf(upper)) }),
     upperConstraint: options.exclusiveMax === undefined ? 'MAX' : 'EXCLUSIVE_MAX',
     ...(options.multipleOf === undefined ? {} : { step: stepOf(options.multipleOf) }),
   };
 }
 
 /**
- * The first constraint an exact value breaks, the lower bound, then the upper, then the step, or
+ * The first constraint a value breaks, the lower bound, then the upper, then the step, or
  * `undefined` where every one admits it.
  */
 export function judge(
   constraints: Constraints | undefined,
-  value: Exact,
+  value: Written,
 ): NumberConstraint | undefined {
   if (constraints === undefined) {
     return undefined;
   }
   const { lower, upper, step } = constraints;
   if (lower !== undefined) {
-    const order = compareExact(value, lower);
+    const order = compareWritten(value, lower);
     if (constraints.lowerConstraint === 'EXCLUSIVE_MIN' ? order <= 0 : order < 0) {
       return constraints.lowerConstraint;
     }
   }
   if (upper !== undefined) {
-    const order = compareExact(value, upper);
+    const order = compareWritten(value, upper);
     if (constraints.upperConstraint === 'EXCLUSIVE_MAX' ? order >= 0 : order > 0) {
       return constraints.upperConstraint;
     }

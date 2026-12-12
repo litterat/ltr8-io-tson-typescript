@@ -592,6 +592,45 @@ describe('options no parser can be built with', () => {
     );
   });
 
+  it('are in that order for a date and for a date-time, each violation frozen', () => {
+    const said = (
+      violations: readonly { rule: string; option: string; other?: string }[],
+    ): unknown[] => {
+      expect(violations.every((found) => Object.isFrozen(found))).toBe(true);
+      return violations.map(({ rule, option, other }) => [rule, option, other]);
+    };
+    const conflicts = [
+      ['CONFLICT', 'min', 'exclusiveMin'],
+      ['CONFLICT', 'max', 'exclusiveMax'],
+      ['CONFLICT', 'min', 'max'],
+    ];
+    expect(
+      said(
+        dateOptionViolations({
+          min: date('2026-03-01'),
+          exclusiveMin: date('2026-02-01'),
+          max: date('2026-01-01'),
+          exclusiveMax: { ...date('2026-01-01'), month: 13 },
+        }),
+      ),
+    ).toEqual([['OUT_OF_RANGE', 'exclusiveMax', undefined], ...conflicts]);
+    expect(
+      said(
+        dateTimeOptionViolations({
+          min: dateTime('2026-03-01T00:00:00Z'),
+          exclusiveMin: dateTime('2026-02-01T00:00:00Z'),
+          max: dateTime('2026-01-01T00:00:00Z'),
+          exclusiveMax: { ...dateTime('2026-01-01T00:00:00Z'), hour: 24 },
+          fractionDigits: 12,
+        }),
+      ),
+    ).toEqual([
+      ['OUT_OF_RANGE', 'exclusiveMax', undefined],
+      ...conflicts,
+      ['OUT_OF_RANGE', 'fractionDigits', undefined],
+    ]);
+  });
+
   it('are a TypeError where an option is not of its type', () => {
     expect(() => dateParser(null as unknown as DateOptions)).toThrow(
       new TypeError('options must be an object'),

@@ -409,6 +409,7 @@ describe('options no span parser can be built with', () => {
         message: 'exclusiveMax.nanoseconds is 9223372036854775808, of a magnitude past 2^63 - 1',
       },
     ]);
+    expect(durationOptionViolations(durations).every((found) => Object.isFrozen(found))).toBe(true);
     expect(messageOf(() => durationParser(durations))).toBe(
       'max PT1H and exclusiveMax a value out of its range are both set, and an upper bound is one or the other',
     );
@@ -443,9 +444,26 @@ describe('options no span parser can be built with', () => {
         message: 'multipleOf P0M is not more than zero months, and a step is',
       },
     ]);
+    expect(periodOptionViolations(periods).every((found) => Object.isFrozen(found))).toBe(true);
     expect(messageOf(() => periodParser(periods))).toBe(
       'exclusiveMin.months is 1.5, not an integer from -2147483648 to 2147483647',
     );
+  });
+
+  it("name a period's step out of its range before the conflicts, and once though it is negative", () => {
+    expect(
+      periodOptionViolations({
+        min: period(24),
+        max: period(12),
+        exclusiveMax: period(2 ** 31),
+        multipleOf: period(-(2 ** 31) - 1),
+      }).map(({ rule, option, other }) => [rule, option, other]),
+    ).toEqual([
+      ['OUT_OF_RANGE', 'exclusiveMax', undefined],
+      ['OUT_OF_RANGE', 'multipleOf', undefined],
+      ['CONFLICT', 'max', 'exclusiveMax'],
+      ['CONFLICT', 'min', 'max'],
+    ]);
   });
 
   it('are a TypeError where an option is not of its type', () => {
