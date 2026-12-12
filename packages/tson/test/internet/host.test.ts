@@ -80,7 +80,7 @@ describe('a host name (RFC 1123 and IDNA2008)', () => {
   it('uppercase beyond ASCII is refused with its fix', () => {
     const detail = refused('BÜCHER.example');
     expect(detail).toContain('uppercase U+00DC');
-    expect(detail).toContain(`write '${BUCHER}'`);
+    expect(detail).toContain(`write "${BUCHER}"`);
   });
 
   it('a fullwidth spelling is refused', () => {
@@ -90,11 +90,11 @@ describe('a host name (RFC 1123 and IDNA2008)', () => {
   it('a decomposed U-label is refused with its composed form', () => {
     const detail = refused('bücher.example');
     expect(detail).toContain('Normalization Form C');
-    expect(detail).toContain(`write '${BUCHER}'`);
+    expect(detail).toContain(`write "${BUCHER}"`);
   });
 
   it('refuses at each boundary an operator meets', () => {
-    expect(refused('example.com.')).toContain("write 'example.com'");
+    expect(refused('example.com.')).toContain('write "example.com"');
     expect(refused('b%C3%BCcher.example')).toContain('percent-encoded');
     expect(refused('192.0.2.1')).toContain('IPv4 address');
     expect(refused('_dmarc.example.com')).toContain("'_'");

@@ -85,13 +85,10 @@ export const NOT_STRINGS: readonly unknown[] = [
 /** What a read that throws says of what is no text. */
 export const NOT_A_TEXT = 'text must be a string or a Uint8Array';
 
-/** Whether every UTF-16 unit of `text` is printable ASCII, which a line of a log holds as written. */
-export function isPrintableAscii(text: string): boolean {
-  for (let i = 0; i < text.length; i++) {
-    const unit = text.charCodeAt(i);
-    if (unit < 0x20 || unit > 0x7e) {
-      return false;
-    }
-  }
-  return true;
+/**
+ * Whether `text` holds no character of General_Category Cc, Cf, Zl, Zp or Cs, so that a line of
+ * a log holds it as written.
+ */
+export function isLogSafe(text: string): boolean {
+  return !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u.test(text);
 }

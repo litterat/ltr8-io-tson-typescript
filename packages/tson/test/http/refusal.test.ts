@@ -242,7 +242,7 @@ describe("a parser's refusal", () => {
     expect(parser.refusal('text/html;a=')).toStrictEqual({
       reason: 'NO_VALUE',
       index: 12,
-      detail: "has the parameter 'a' with no value",
+      detail: 'has the parameter "a" with no value',
     });
     expect(parser.refusal('texthtml')).toStrictEqual(mediaTypeRefusal('texthtml'));
   });

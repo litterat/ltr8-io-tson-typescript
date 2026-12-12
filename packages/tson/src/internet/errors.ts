@@ -3,9 +3,10 @@
  * `reason` and an `index` that are the same in every port of this library, and a
  * `...ConstraintError` for a value of the form that a configured parser's options refuse, carrying
  * the `constraint`: the option's name in upper snake case (`ALLOW_IDN` for `allowIdn`), or the
- * rule's where the parser holds every value to one no option sets. A message is for reading and may change. It quotes at most the first 40
- * UTF-16 units of the text and writes each one outside printable ASCII, and `"` and `\`, as
- * `\uXXXX`, so that no text can break, forge or reorder a line of a log.
+ * rule's where the parser holds every value to one no option sets. A message is for reading and
+ * may change. It quotes the text, and any label or character of it, as every `ltr8-*` library
+ * does: its first 40 code points, escaping each control, format and separator character, a lone
+ * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log.
  *
  * Beside each error is the same refusal as data, a `...SyntaxRefusal` or a
  * `...ConstraintRefusal`: what a `...Refusal` function and a parser's `refusal` answer, frozen,
@@ -19,7 +20,7 @@ import type { HostName } from './hostName.js';
 import type { HostPort } from './hostPort.js';
 import type { IdnaViolation } from './idna.js';
 import type { Iri } from './iri.js';
-import { quote } from './quote.js';
+import { quote } from './quoting.js';
 import type { UriTemplate, UriTemplateLevel } from './uriTemplate.js';
 
 /** `LEADING_ZERO` as `leading zero`: a reason's name in the words of a message. */
@@ -539,7 +540,7 @@ export class HostSyntaxError extends SyntaxError {
   /**
    * What is wrong, for a person, as a predicate on the text that names the label and, where
    * there is one, what to write instead: `ends with a dot, and a host name carries no trailing
-   * dot -- write 'example.com'`. Its words may change; it is not the contract and not a format to
+   * dot -- write "example.com"`. Its words may change; it is not the contract and not a format to
    * parse. It holds parts of the text as they were given, so unlike the message it is not safe
    * to write to a log as it stands.
    */

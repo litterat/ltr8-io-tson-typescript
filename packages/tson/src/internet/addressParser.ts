@@ -37,7 +37,7 @@ import {
   type InternetAddressConstraint,
   type InternetAddressRefusal,
 } from './errors.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 /**
  * What is wrong with options that make no parser:

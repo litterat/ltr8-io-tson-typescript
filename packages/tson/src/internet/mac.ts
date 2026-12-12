@@ -9,7 +9,7 @@
  */
 
 import { MacAddressSyntaxError, type MacAddressSyntaxRefusal } from './errors.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 /** A digit of another script, a fullwidth one among them, is no digit here. */
 function hexDigit(unit: number): number {

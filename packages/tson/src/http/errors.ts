@@ -1,3 +1,4 @@
+import { quote } from './quoting.js';
 import { asciiLowerCase, codePointCount, isTchar, tokenEnd } from './chars.js';
 import {
   mediaTypeText,
@@ -70,15 +71,12 @@ export function syntaxRefusal(
   return Object.freeze(index === undefined ? { reason, detail } : { reason, index, detail });
 }
 
-/** The UTF-16 units of a text a message quotes at most: a media type is seldom longer. */
-const QUOTED = 80;
-
 /**
  * Thrown when a text is not a media type. {@link reason} and {@link index} say what was wrong
  * and where, and are the same in every port of this library. {@link detail} and the message are
  * for reading and may change. Neither can break, forge or reorder a line of a log, whatever the
- * text: the message quotes at most the first 80 characters of it, each one outside printable
- * ASCII, and `"` and `\`, as `\uXXXX`.
+ * text: the message quotes it as every `ltr8-*` library does, its first 40 code points, escaping
+ * each control, format and separator character, a lone surrogate, `"` and `\`.
  */
 export class MediaTypeSyntaxError extends SyntaxError {
   override readonly name = 'MediaTypeSyntaxError';
@@ -98,16 +96,15 @@ export class MediaTypeSyntaxError extends SyntaxError {
   /**
    * What is wrong, as words that follow the text or a name for it: `is a media range, Accept's
    * pattern over media types, and not a media type`. A caller's own message leads with its own
-   * subject and ends with this. It quotes a character of the text only where that character is
-   * printable ASCII, and names any other by its code point, `U+00E9`; a parameter's name it
-   * quotes whole, a name being printable ASCII.
+   * subject and ends with this. A character or a name of the text it quotes as the message quotes
+   * the text; a character it names by its code point, `U+00E9`, it shows no further.
    */
   readonly detail: string;
 
   constructor(reason: MediaTypeSyntaxReason, index: number | undefined, text: string) {
     // Only `NO_SLASH` names no index, and its sentence reads none.
     const detail = detailOf(reason, index ?? 0, text);
-    super(`"${quote(text)}" ${detail}`);
+    super(`${quote(text)} ${detail}`);
     this.reason = reason;
     if (index !== undefined) {
       this.index = index;
@@ -132,7 +129,7 @@ export class MediaTypeConstraintError extends RangeError {
   readonly mediaType: MediaType;
 
   constructor(constraint: MediaTypeConstraint, mediaType: MediaType) {
-    super(`"${quote(mediaTypeText(mediaType))}" ${refusalOf(constraint, mediaType)}`);
+    super(`${quote(mediaTypeText(mediaType))} ${refusalOf(constraint, mediaType)}`);
     this.constraint = constraint;
     this.mediaType = mediaType;
   }
@@ -143,9 +140,9 @@ function refusalOf(constraint: MediaTypeConstraint, mediaType: MediaType): strin
     case 'ALLOW_PARAMETERS':
       return 'carries parameters, which are not admitted';
     case 'TYPES':
-      return `has the type '${mediaType.type}', which is not admitted`;
+      return `has the type ${quote(mediaType.type)}, which is not admitted`;
     case 'SUFFIXES':
-      return `has the subtype '${mediaType.subtype}', which neither is nor ends with an admitted suffix`;
+      return `has the subtype ${quote(mediaType.subtype)}, which neither is nor ends with an admitted suffix`;
   }
 }
 
@@ -166,7 +163,7 @@ function detailOf(reason: MediaTypeSyntaxReason, index: number, text: string): s
     case 'TRAILING_WHITESPACE':
       return 'ends in whitespace';
     case 'SEPARATOR':
-      return `has ${shown(text, index)} where ';' or the end belongs`;
+      return `has ${quoteAt(text, index)} where ';' or the end belongs`;
     case 'PARAMETER_NAME':
       return "has a parameter that is not a token name, '=', and a value";
     case 'UNCLOSED_QUOTE':
@@ -176,9 +173,9 @@ function detailOf(reason: MediaTypeSyntaxReason, index: number, text: string): s
     case 'QUOTED_CHARACTER':
       return `holds ${codePoint(text, index)} in a quoted parameter value, where it may not stand`;
     case 'NO_VALUE':
-      return `has the parameter '${asciiLowerCase(text.slice(tokenStart(text, index - 1), index - 1))}' with no value`;
+      return `has the parameter ${quote(asciiLowerCase(text.slice(tokenStart(text, index - 1), index - 1)))} with no value`;
     case 'DUPLICATE_PARAMETER':
-      return `has the parameter '${asciiLowerCase(text.slice(index, tokenEnd(text, index)))}' twice, and parameters are a map`;
+      return `has the parameter ${quote(asciiLowerCase(text.slice(index, tokenEnd(text, index))))} twice, and parameters are a map`;
   }
 }
 
@@ -188,7 +185,7 @@ function length(part: string, characters: number): string {
 
 function character(part: string, text: string, index: number, first: boolean): string {
   return first
-    ? `has a ${part} beginning with ${shown(text, index)}, and a ${part} begins with a letter or digit (RFC 6838 §4.2)`
+    ? `has a ${part} beginning with ${quoteAt(text, index)}, and a ${part} begins with a letter or digit (RFC 6838 §4.2)`
     : `has ${codePoint(text, index)} in its ${part}, and a ${part} is letters, digits and ! # $ & - ^ _ . + (RFC 6838 §4.2)`;
 }
 
@@ -207,10 +204,9 @@ function tokenStart(text: string, end: number): number {
   return i;
 }
 
-/** The character at `index` in quotes where it is printable ASCII, and otherwise its code point. */
-function shown(text: string, index: number): string {
-  const unit = text.charCodeAt(index);
-  return unit >= 0x20 && unit <= 0x7e ? `'${text.charAt(index)}'` : codePoint(text, index);
+/** The character at `index` quoted: the whole character where two units make it. */
+function quoteAt(text: string, index: number): string {
+  return quote(String.fromCodePoint(text.codePointAt(index) ?? 0));
 }
 
 /**
@@ -220,23 +216,4 @@ function shown(text: string, index: number): string {
 function codePoint(text: string, index: number): string {
   const point = text.codePointAt(index) ?? 0;
   return `U+${point.toString(16).toUpperCase().padStart(4, '0')}`;
-}
-
-/**
- * The text as a message quotes it: at most its first 80 UTF-16 units, each outside printable
- * ASCII, and `"` and `\`, as `\uXXXX`. It escapes by unit and not by code point, so that a lone
- * surrogate, and the half of a pair the last unit quoted cuts, are written as what they are.
- */
-export function quote(text: string): string {
-  const end = Math.min(text.length, QUOTED);
-  let out = '';
-  for (let i = 0; i < end; i++) {
-    const unit = text.charCodeAt(i);
-    if (unit >= 0x20 && unit <= 0x7e && unit !== 0x22 && unit !== 0x5c) {
-      out += text.charAt(i);
-    } else {
-      out += `\\u${unit.toString(16).toUpperCase().padStart(4, '0')}`;
-    }
-  }
-  return end < text.length ? `${out}...` : out;
 }

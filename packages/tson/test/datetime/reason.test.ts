@@ -12,7 +12,7 @@ import {
   tryParseTime,
   type DateTimeSyntaxReason,
 } from '../../src/datetime/index.js';
-import { date, dateTime, isPrintableAscii, NOT_A_TEXT, NOT_STRINGS, time } from './values.js';
+import { date, dateTime, isLogSafe, NOT_A_TEXT, NOT_STRINGS, time } from './values.js';
 
 type Format = 'DATE' | 'TIME' | 'DATE_TIME';
 
@@ -150,7 +150,7 @@ describe('a text that is not of the form', () => {
       expect(thrown.message.endsWith(`" ${thrown.detail}`)).toBe(true);
       expect(thrown.message.startsWith('"')).toBe(true);
       expect(thrown.detail.startsWith('has ') || thrown.detail.startsWith('ends ')).toBe(true);
-      expect(isPrintableAscii(thrown.message)).toBe(true);
+      expect(isLogSafe(thrown.message)).toBe(true);
     },
   );
 

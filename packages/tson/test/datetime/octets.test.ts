@@ -20,7 +20,7 @@ import {
   tryParsePeriod,
   tryParseTime,
 } from '../../src/datetime/index.js';
-import { isPrintableAscii } from './values.js';
+import { isLogSafe } from './values.js';
 
 function octets(text: string): Uint8Array {
   return new TextEncoder().encode(text);
@@ -110,8 +110,8 @@ describe('a text given as its octets', () => {
 
   it('is quoted in a message as the characters of its octets, which a log holds as written', () => {
     const { message } = refusal(() => parseDate(Uint8Array.of(...octets('2026-01-01'), 0xff)));
-    expect(message).toBe('"2026-01-01\\u00FF" has U+00FF at index 10, after its form is complete');
-    expect(isPrintableAscii(message)).toBe(true);
+    expect(message).toBe('"2026-01-01\u00ff" has U+00FF at index 10, after its form is complete');
+    expect(isLogSafe(message)).toBe(true);
   });
 
   it('is read whatever its length', () => {

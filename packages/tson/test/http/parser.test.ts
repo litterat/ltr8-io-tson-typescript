@@ -399,7 +399,7 @@ describe('options no parser is made with', () => {
       "suffixes holds \"\\u0022\\u005C+\\u202E\", and a suffix is the text after a subtype's last '+'",
     );
     expect(mediaTypeOptionViolations({ types: ['x'.repeat(128)] })[0]?.message).toBe(
-      `types holds "${'x'.repeat(80)}...", which is not an RFC 6838 name`,
+      `types holds "${'x'.repeat(40)}...", which is not an RFC 6838 name`,
     );
   });
 

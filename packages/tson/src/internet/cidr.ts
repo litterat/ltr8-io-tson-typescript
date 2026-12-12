@@ -26,7 +26,7 @@ import {
   type AddressFamily,
   type CidrSyntaxRefusal,
 } from './errors.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 declare const ipv4NetworkBrand: unique symbol;
 declare const ipv6NetworkBrand: unique symbol;

@@ -9,8 +9,8 @@ import {
 
 /**
  * A refusal's message names the encoding and what was wrong, and can be logged whatever the text:
- * it quotes at most the first 40 characters, and shows each character outside printable ASCII,
- * and the quote and backslash, as its escape.
+ * it quotes at most the first 40 code points, and shows each control, format and separator
+ * character, a lone surrogate, and the quote and backslash, as its escape.
  */
 function messageOf(text: string, encoding: BytesEncoding): string {
   try {
@@ -59,20 +59,20 @@ describe('the message of a refusal', () => {
     // RIGHT-TO-LEFT OVERRIDE, which would reorder the line it is written to.
     ['BASE16', '\u202eab\u202e', 'expected a base16 character at index 0 in "\\u202Eab\\u202E"'],
     ['BASE16', '"\\', 'expected a base16 character at index 0 in "\\u0022\\u005C"'],
-    // GRINNING FACE, two UTF-16 units, each written as the half it is, and one character.
+    // GRINNING FACE, two UTF-16 units and one character, written as it is.
     [
       'BASE16',
       '\u{1f600}',
-      'expected base16 in a multiple of 2 characters, found 1 in "\\uD83D\\uDE00"',
+      'expected base16 in a multiple of 2 characters, found 1 in "\u{1f600}"',
     ],
-    ['BASE16', '\u{1f600}a', 'expected a base16 character at index 0 in "\\uD83D\\uDE00a"'],
+    ['BASE16', '\u{1f600}a', 'expected a base16 character at index 0 in "\u{1f600}a"'],
     ['BASE16', '\ud83dA', 'expected a base16 character at index 0 in "\\uD83DA"'],
     ['BASE16', '\u007fA', 'expected a base16 character at index 0 in "\\u007FA"'],
-    // The 40th unit quoted is the first half of a pair.
+    // The 40th code point is a pair, which the bound never cuts.
     [
       'BASE16',
-      `${'a'.repeat(39)}\u{1f600}`,
-      `expected a base16 character at index 39 in "${'a'.repeat(39)}\\uD83D..."`,
+      `${'a'.repeat(39)}\u{1f600}bc`,
+      `expected a base16 character at index 39 in "${'a'.repeat(39)}\u{1f600}..."`,
     ],
   ];
 

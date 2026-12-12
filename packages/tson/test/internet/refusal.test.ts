@@ -692,7 +692,7 @@ describe('what a refusal holds', () => {
       index: 1,
       idnaViolation: { rule: 'DISALLOWED_CHARACTER', index: 1, codePoint: 0xdc },
     });
-    expect(character?.detail.endsWith("-- write 'b\u00fccher.example'")).toBe(true);
+    expect(character?.detail.endsWith('-- write "b\u00fccher.example"')).toBe(true);
 
     // RFC 5893 rule 4 is about the label whole: European and Arabic-Indic digits together.
     const mixed = hostNameRefusal('\u06271\u0661.example');
@@ -749,10 +749,10 @@ describe('what a refusal holds', () => {
       reason: 'CHARACTER',
       index: 9,
       text: 'http://a/^',
-      detail: "has '^' at index 9, which a URI may not hold in the path",
+      detail: 'has "^" at index 9, which a URI may not hold in the path',
     });
     expect(iriRefusal('http://a/^')?.detail).toBe(
-      "has '^' at index 9, which an IRI may not hold in the path",
+      'has "^" at index 9, which an IRI may not hold in the path',
     );
   });
 

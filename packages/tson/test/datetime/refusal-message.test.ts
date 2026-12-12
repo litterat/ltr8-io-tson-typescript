@@ -10,8 +10,9 @@ import {
 } from '../../src/datetime/index.js';
 
 /**
- * A refusal's message can be logged whatever the text: it quotes at most the first 40 characters,
- * and shows each character outside printable ASCII, and the quote and backslash, as its escape.
+ * A refusal's message can be logged whatever the text: it quotes at most the first 40 code
+ * points, and shows each control, format and separator character, a lone surrogate, and the quote
+ * and backslash, as its escape.
  */
 function messageOf(parse: (text: string) => unknown, text: string): string {
   try {
@@ -41,14 +42,14 @@ describe('the message of a refusal', () => {
     ],
     ['\u202E2026', '"\\u202E2026" has U+202E at index 0, where a digit belongs'],
     ['"\\', '"\\u0022\\u005C" has \'"\' at index 0, where a digit belongs'],
-    ['\u{1D7CF}', '"\\uD835\\uDFCF" has U+1D7CF at index 0, where a digit belongs'],
+    ['\u{1D7CF}', '"\u{1D7CF}" has U+1D7CF at index 0, where a digit belongs'],
     ['\uD835', '"\\uD835" has U+D835 at index 0, where a digit belongs'],
     ['\u007F', '"\\u007F" has U+007F at index 0, where a digit belongs'],
     ['\u0000', '"\\u0000" has U+0000 at index 0, where a digit belongs'],
-    // The 40th unit quoted is the first half of a pair, and is written as the half it is.
+    // The 40th code point is a pair, which the bound never cuts.
     [
-      `${'x'.repeat(39)}\u{1D7CF}`,
-      `"${'x'.repeat(39)}\\uD835..." has 'x' at index 0, where a digit belongs`,
+      `${'x'.repeat(39)}\u{1D7CF}y`,
+      `"${'x'.repeat(39)}\u{1D7CF}..." has 'x' at index 0, where a digit belongs`,
     ],
   ];
 

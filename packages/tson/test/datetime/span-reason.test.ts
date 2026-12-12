@@ -11,7 +11,7 @@ import {
 } from '../../src/datetime/index.js';
 import {
   duration,
-  isPrintableAscii,
+  isLogSafe,
   LONGEST,
   NANOS_PER_DAY,
   NANOS_PER_MINUTE,
@@ -162,7 +162,7 @@ describe('a text that is not a span of the form', () => {
       expect(thrown.message.endsWith(`" ${thrown.detail}`)).toBe(true);
       expect(thrown.message.startsWith('"')).toBe(true);
       expect(thrown.detail.startsWith('has ') || thrown.detail.startsWith('ends ')).toBe(true);
-      expect(isPrintableAscii(thrown.message)).toBe(true);
+      expect(isLogSafe(thrown.message)).toBe(true);
     },
   );
 

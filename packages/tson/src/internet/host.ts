@@ -20,7 +20,7 @@ import {
   type HostFault,
   type HostName,
 } from './hostName.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 /**
  * A host: a {@link HostName}, an `Ipv4Address` or an `Ipv6Address`, each its canonical text: the

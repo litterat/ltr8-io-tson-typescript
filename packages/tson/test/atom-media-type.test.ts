@@ -219,7 +219,7 @@ describe('media_type: each refusal, by its class, its message and its expected',
       {},
       'text/html;a=1;A=2',
       'TsonAtomParseError',
-      "'text/html;a=1;A=2' is not a media type: it has the parameter 'a' twice, and parameters are a map",
+      '\'text/html;a=1;A=2\' is not a media type: it has the parameter "a" twice, and parameters are a map',
       'a media type',
     ],
     [
@@ -282,24 +282,24 @@ describe('media_type: a character refused is quoted as it is written', () => {
   const quoted: readonly (readonly [string, string])[] = [
     [
       '-text/html',
-      "has a type beginning with '-', and a type begins with a letter or digit (RFC 6838 §4.2)",
+      'has a type beginning with "-", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
     [
       'étext/html',
-      "has a type beginning with 'é', and a type begins with a letter or digit (RFC 6838 §4.2)",
+      'has a type beginning with "é", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
     [
       'text/éhtml',
-      "has a subtype beginning with 'é', and a subtype begins with a letter or digit (RFC 6838 §4.2)",
+      'has a subtype beginning with "é", and a subtype begins with a letter or digit (RFC 6838 §4.2)',
     ],
-    ['text/html é', "has 'é' where ';' or the end belongs"],
-    ['text/html x', "has 'x' where ';' or the end belongs"],
+    ['text/html é', 'has "é" where \';\' or the end belongs'],
+    ['text/html x', 'has "x" where \';\' or the end belongs'],
     // A character of two UTF-16 units is quoted whole.
     [
       '\ud83d\ude00text/html',
-      "has a type beginning with '\ud83d\ude00', and a type begins with a letter or digit (RFC 6838 §4.2)",
+      'has a type beginning with "\ud83d\ude00", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
-    ['text/html;a=1 \ud83d\ude00', "has '\ud83d\ude00' where ';' or the end belongs"],
+    ['text/html;a=1 \ud83d\ude00', 'has "\ud83d\ude00" where \';\' or the end belongs'],
     // One that is not the first of its name is named by its code point, as the library names it.
     [
       'téxt/html',

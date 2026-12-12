@@ -35,7 +35,7 @@ import {
   SCRIPT_HIRAGANA,
   SCRIPT_KATAKANA,
 } from './idna-tables.js';
-import { codePointName, requireString } from './quote.js';
+import { codePointName, requireString } from './text.js';
 
 /**
  * RFC 5892's derived property value of a code point:

@@ -1,3 +1,4 @@
+import { quote } from './quoting.js';
 import { codePoints, LABEL, QUANTUM, type BytesEncoding } from './rfc4648.js';
 
 /**
@@ -62,15 +63,12 @@ export interface BytesConstraintRefusal {
  */
 export type BytesRefusal = BytesSyntaxRefusal | BytesConstraintRefusal;
 
-/** The UTF-16 units of the text a message quotes at most; past that, the index shows the fault. */
-const QUOTED = 40;
-
 /**
  * Thrown when text is not of the encoding it is read in. {@link reason} and {@link index} say
  * what was wrong and where, and are the same in every port of this library. The message is for
- * reading and may change: it quotes at most the first 40 characters of the text, and shows each
- * one outside printable ASCII, and `"` and `\`, as `\uXXXX`, so that no text can break, forge or
- * reorder a line of a log.
+ * reading and may change: it quotes the text as every `ltr8-*` library does,
+ * its first 40 code points, escaping each control, format and separator character, a lone
+ * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log.
  */
 export class BytesSyntaxError extends SyntaxError {
   override readonly name = 'BytesSyntaxError';
@@ -132,7 +130,7 @@ function syntaxMessage(
   text: string,
 ): string {
   const label = LABEL[encoding];
-  const quoted = ` in "${quote(text)}"`;
+  const quoted = ` in ${quote(text)}`;
   switch (reason) {
     case 'LENGTH':
       return `expected ${label} in a multiple of ${String(QUANTUM[encoding])} characters, found ${String(codePoints(text))}${quoted}`;
@@ -154,22 +152,4 @@ function constraintMessage(constraint: BytesConstraint, count: number, limit: nu
     case 'LENGTH':
       return `${String(count)} octets are not length ${String(limit)}`;
   }
-}
-
-/**
- * Escapes by UTF-16 unit and not by code point, so that a lone surrogate, and the half of a pair
- * the 40th unit cuts, are written as what they are.
- */
-function quote(text: string): string {
-  const end = Math.min(text.length, QUOTED);
-  let out = '';
-  for (let i = 0; i < end; i++) {
-    const unit = text.charCodeAt(i);
-    if (unit >= 0x20 && unit <= 0x7e && unit !== 0x22 && unit !== 0x5c) {
-      out += text.charAt(i);
-    } else {
-      out += `\\u${unit.toString(16).toUpperCase().padStart(4, '0')}`;
-    }
-  }
-  return end < text.length ? `${out}...` : out;
 }

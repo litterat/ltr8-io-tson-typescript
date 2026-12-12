@@ -25,7 +25,7 @@ import {
 import { hostKind, judgeHost, parseHost, type Host } from './host.js';
 import { hostSyntaxError, hostSyntaxRefusal, isIdnHostName, isRefusal } from './hostName.js';
 import type { HostFault, HostName } from './hostName.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 declare const hostPortBrand: unique symbol;
 

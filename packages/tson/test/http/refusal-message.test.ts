@@ -45,7 +45,7 @@ describe('the detail of a refusal', () => {
     ],
     [
       '-text/html',
-      "has a type beginning with '-', and a type begins with a letter or digit (RFC 6838 §4.2)",
+      'has a type beginning with "-", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
     [
       'te xt/html',
@@ -58,7 +58,7 @@ describe('the detail of a refusal', () => {
     ],
     [
       'text/.html',
-      "has a subtype beginning with '.', and a subtype begins with a letter or digit (RFC 6838 §4.2)",
+      'has a subtype beginning with ".", and a subtype begins with a letter or digit (RFC 6838 §4.2)',
     ],
     [
       'text/h\u00e9tml',
@@ -69,16 +69,16 @@ describe('the detail of a refusal', () => {
       'has U+002F in its subtype, and a subtype is letters, digits and ! # $ & - ^ _ . + (RFC 6838 §4.2)',
     ],
     ['text/html ', 'ends in whitespace'],
-    ['text/ht ml', "has 'm' where ';' or the end belongs"],
-    ['text/html;a="b"\'', "has ''' where ';' or the end belongs"],
+    ['text/ht ml', 'has "m" where \';\' or the end belongs'],
+    ['text/html;a="b"\'', "has \"'\" where ';' or the end belongs"],
     ['text/html;charset', "has a parameter that is not a token name, '=', and a value"],
     ['text/html;title="open', "has a quoted parameter value with no closing '\"'"],
     ['text/html;a="x\\', "has a '\\' escaping nothing it may escape"],
     ['text/html;a="\u0001"', 'holds U+0001 in a quoted parameter value, where it may not stand'],
-    ['text/html;charset=', "has the parameter 'charset' with no value"],
-    ['text/html;a=1;CharSet=;b', "has the parameter 'charset' with no value"],
-    ['text/plain;a=1;A=2', "has the parameter 'a' twice, and parameters are a map"],
-    ['text/plain;Ab=1;c=2;aB="3"', "has the parameter 'ab' twice, and parameters are a map"],
+    ['text/html;charset=', 'has the parameter "charset" with no value'],
+    ['text/html;a=1;CharSet=;b', 'has the parameter "charset" with no value'],
+    ['text/plain;a=1;A=2', 'has the parameter "a" twice, and parameters are a map'],
+    ['text/plain;Ab=1;c=2;aB="3"', 'has the parameter "ab" twice, and parameters are a map'],
   ];
 
   it.each(details)('of %j is %j', (text, detail) => {
@@ -86,22 +86,23 @@ describe('the detail of a refusal', () => {
   });
 
   const beyond: readonly (readonly [string, string])[] = [
-    // A character outside printable ASCII is named and never quoted.
+    // A character that begins a name, or stands where a separator belongs, is quoted, as the
+    // text is: as it is written, or escaped where it is a control, format or separator character.
     [
       '\u00e9text/html',
-      'has a type beginning with U+00E9, and a type begins with a letter or digit (RFC 6838 §4.2)',
+      'has a type beginning with "\u00e9", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
     [
       'text/\u202ehtml',
-      'has a subtype beginning with U+202E, and a subtype begins with a letter or digit (RFC 6838 §4.2)',
+      'has a subtype beginning with "\\u202E", and a subtype begins with a letter or digit (RFC 6838 §4.2)',
     ],
-    ['text/html \u00e9', "has U+00E9 where ';' or the end belongs"],
-    ['text/html;a=b\n', "has U+000A where ';' or the end belongs"],
-    ['text/html;a=b\u007f', "has U+007F where ';' or the end belongs"],
-    // A character of two UTF-16 units is named whole, by its code point.
+    ['text/html \u00e9', 'has "\u00e9" where \';\' or the end belongs'],
+    ['text/html;a=b\n', 'has "\\u000A" where \';\' or the end belongs'],
+    ['text/html;a=b\u007f', 'has "\\u007F" where \';\' or the end belongs'],
+    // A character of two UTF-16 units is quoted whole; one within a name is named by its code point.
     [
       '\ud83d\ude00text/html',
-      'has a type beginning with U+1F600, and a type begins with a letter or digit (RFC 6838 §4.2)',
+      'has a type beginning with "\ud83d\ude00", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
     [
       'te\ud83d\ude00xt/html',
@@ -111,22 +112,25 @@ describe('the detail of a refusal', () => {
       'text/html;a="\ud83d\ude00"',
       'holds U+1F600 in a quoted parameter value, where it may not stand',
     ],
-    ['text/html;a=b \ud83d\ude00', "has U+1F600 where ';' or the end belongs"],
-    // A surrogate that stands alone is named as the unit it is.
+    ['text/html;a=b \ud83d\ude00', 'has "\ud83d\ude00" where \';\' or the end belongs'],
+    // A surrogate that stands alone is escaped as the unit it is.
     [
       '\ud83dtext/html',
-      'has a type beginning with U+D83D, and a type begins with a letter or digit (RFC 6838 §4.2)',
+      'has a type beginning with "\\uD83D", and a type begins with a letter or digit (RFC 6838 §4.2)',
     ],
     ['text/html;a="\ude00"', 'holds U+DE00 in a quoted parameter value, where it may not stand'],
   ];
 
-  it.each(beyond)('of %j names a character outside printable ASCII: %j', (text, detail) => {
-    expect(refusal(text).detail).toBe(detail);
-  });
+  it.each(beyond)(
+    'of %j quotes or names a character outside printable ASCII: %j',
+    (text, detail) => {
+      expect(refusal(text).detail).toBe(detail);
+    },
+  );
 
-  it('is printable ASCII for every text of the table, and the section sign of its citation', () => {
+  it('holds no control, format or separator character for any text of the table', () => {
     for (const [text] of [...REFUSED, ...beyond]) {
-      expect(refusal(text).detail, text).toMatch(/^[\x20-\x7e\xa7]+$/);
+      expect(refusal(text).detail, text).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u);
     }
   });
 });
@@ -148,23 +152,23 @@ describe('the message of a refusal', () => {
     ['\u202etext', '"\\u202Etext" has no \'/\''],
     ['"\\', '"\\u0022\\u005C" has no \'/\''],
     ['\u007f', '"\\u007F" has no \'/\''],
-    ['t\u00e9xt', '"t\\u00E9xt" has no \'/\''],
-    // By unit, so that a character of two units is two escapes and a lone surrogate is itself.
-    ['\ud83d\ude00', '"\\uD83D\\uDE00" has no \'/\''],
+    // A character beyond ASCII is written as it is, and a lone surrogate escaped.
+    ['t\u00e9xt', '"t\u00e9xt" has no \'/\''],
+    ['\ud83d\ude00', '"\ud83d\ude00" has no \'/\''],
     ['\ud83d', '"\\uD83D" has no \'/\''],
-    // At most the first 80 units of the text.
-    ['x'.repeat(80), `"${'x'.repeat(80)}" has no '/'`],
-    ['x'.repeat(81), `"${'x'.repeat(80)}..." has no '/'`],
-    ['x'.repeat(100000), `"${'x'.repeat(80)}..." has no '/'`],
-    // The 80th unit quoted is the first half of a pair, and is written as the half it is.
-    [`${'x'.repeat(79)}\ud83d\ude00`, `"${'x'.repeat(79)}\\uD83D..." has no '/'`],
+    // At most the first 40 code points of the text.
+    ['x'.repeat(40), `"${'x'.repeat(40)}" has no '/'`],
+    ['x'.repeat(41), `"${'x'.repeat(40)}..." has no '/'`],
+    ['x'.repeat(100000), `"${'x'.repeat(40)}..." has no '/'`],
+    // The 40th code point is a pair, which the bound never cuts.
+    [`${'x'.repeat(39)}\ud83d\ude00y`, `"${'x'.repeat(39)}\ud83d\ude00..." has no '/'`],
   ];
 
   it.each(messages)('of %j begins %j', (text, message) => {
     expect(refusal(text).message.startsWith(message)).toBe(true);
   });
 
-  it('is printable ASCII, and the section sign of a citation, whatever the text', () => {
+  it('holds no control, format or separator character whatever the text', () => {
     const hostile = [
       '\u0000',
       '\r\n',
@@ -193,8 +197,8 @@ describe('the message of a refusal', () => {
         `text/html;a${c}=;a${c}=`,
       ]) {
         const error = refusal(text);
-        expect(error.message).toMatch(/^[\x20-\x7e\xa7]+$/);
-        expect(error.detail).toMatch(/^[\x20-\x7e\xa7]+$/);
+        expect(error.message).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u);
+        expect(error.detail).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u);
       }
     }
   });
@@ -206,7 +210,7 @@ describe('the message of a refusal', () => {
     expect(error.reason).toBe('DUPLICATE_PARAMETER');
     expect(error.index).toBe(15);
     expect(error.message).toBe(
-      '"text/plain;a=1;A=2" has the parameter \'a\' twice, and parameters are a map',
+      '"text/plain;a=1;A=2" has the parameter "a" twice, and parameters are a map',
     );
   });
 
@@ -255,15 +259,15 @@ describe('the message of a refusal by an option', () => {
 
   it('quotes the canonical text of the media type and says which option refused it', () => {
     expect(message('Application/LD+YAML')).toBe(
-      '"application/ld+yaml" has the subtype \'ld+yaml\', which neither is nor ends with an admitted suffix',
+      '"application/ld+yaml" has the subtype "ld+yaml", which neither is nor ends with an admitted suffix',
     );
     expect(message('text/plain; A=b')).toBe(
       '"text/plain;a=b" carries parameters, which are not admitted',
     );
-    expect(message('Text/Plain')).toBe('"text/plain" has the type \'text\', which is not admitted');
+    expect(message('Text/Plain')).toBe('"text/plain" has the type "text", which is not admitted');
   });
 
-  it('escapes what a value holds that is not printable ASCII, and a quote and a backslash', () => {
+  it('escapes a control character a value holds, and a quote and a backslash', () => {
     expect(message('text/plain;a="b\tc"')).toBe(
       '"text/plain;a=\\u0022b\\u0009c\\u0022" carries parameters, which are not admitted',
     );
@@ -272,9 +276,9 @@ describe('the message of a refusal by an option', () => {
     );
   });
 
-  it('quotes at most the first 80 characters of the canonical text', () => {
+  it('quotes at most the first 40 code points of the canonical text', () => {
     expect(message(`text/plain;a=${'x'.repeat(100)}`)).toBe(
-      `"text/plain;a=${'x'.repeat(67)}..." carries parameters, which are not admitted`,
+      `"text/plain;a=${'x'.repeat(27)}..." carries parameters, which are not admitted`,
     );
   });
 });

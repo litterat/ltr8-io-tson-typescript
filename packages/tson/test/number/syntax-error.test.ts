@@ -120,7 +120,7 @@ describe('NumberSyntaxError', () => {
       '"1\\u0022\\u005C" has a character out of place at index 1',
     );
     expect(refusal(() => ALL_ON.parse('1\ud835\udfcf')).message).toBe(
-      '"1\\uD835\\uDFCF" has a character out of place at index 1',
+      '"1\u{1d7cf}" has a character out of place at index 1',
     );
     expect(refusal(() => ALL_ON.parse('\udc00')).message).toBe(
       '"\\uDC00" has a character out of place at index 0',
@@ -138,7 +138,7 @@ describe('NumberSyntaxError', () => {
   });
 
   // No text can break, forge or reorder a line of a log the message is written to.
-  it('has a message of printable ASCII whatever the text', () => {
+  it('has a message holding no control, format or separator character whatever the text', () => {
     const hostile = [
       '1\r\nINFO forged',
       '1\u0000',
@@ -164,7 +164,7 @@ describe('NumberSyntaxError', () => {
         } catch (error) {
           message = error instanceof Error ? error.message : '';
         }
-        expect(message).toMatch(/^[ -~]*$/u);
+        expect(message).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u);
       }
     }
   });

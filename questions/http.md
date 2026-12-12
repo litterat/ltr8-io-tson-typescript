@@ -42,7 +42,7 @@ subtype named by RFC 6838's `restricted-name`, with RFC 6839's structured syntax
 | The fourteen reasons                     | `NO_SLASH` … `DUPLICATE_PARAMETER`           | the same fourteen, as strings                                 |
 | What is wrong, in words                  | `detail()`                                   | `error.detail`                                                |
 | Why, and where, without an exception     | `MediaTypeRefusal`, passed to `parse`        | `mediaTypeRefusal(text)`, `parser.refusal(text)`, frozen data |
-| The text refused                         | `text()`                                     | none: the message quotes its first 80 units, escaped          |
+| The text refused                         | `text()`                                     | none: the message quotes its first 40 code points, escaped    |
 | A media type the options refuse          | `MediaTypeConstraintException`               | `MediaTypeConstraintError extends RangeError`                 |
 | Which option, and the media type it read | `constraint()` → `Constraint`, `mediaType()` | `error.constraint` → `MediaTypeConstraint`, `error.mediaType` |
 | The three constraints                    | `ALLOW_PARAMETERS`, `TYPES`, `SUFFIXES`      | the same three, as strings                                    |
@@ -315,23 +315,21 @@ fails the case where it could be read as no index.
 - **Why:** each is a place a second implementer guesses or reads the first.
 - **Needs:** a case or a sentence for each.
 
-## What a refusal's `detail` says of a character outside printable ASCII
+## What a refusal's `detail` says of a character, and how a message quotes the text
 
-- **Java:** `detail()` quotes the `char` refused as it is in three sentences (`has a type
-beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`) and names it
-  `U+%04X` of the `char` in the others, so a supplementary character is a lone surrogate in the
-  first and `U+D83D` in the second. `getMessage()` is `'<text>' <detail>`, the text whole and
-  raw.
-- **Here:** `detail` quotes a character only where it is printable ASCII and otherwise names it
-  `U+XXXX` by its code point (`U+1F600`). The message is `"<text>" <detail>` with at most the
-  first 80 UTF-16 units of the text, each outside printable ASCII, and `"` and `\`, as `\uXXXX`.
-  The error has no `text` member.
-- **Why:** the port's rules require a message safe to log whatever the text. A line feed, U+2028, a
-  bidirectional override or a lone surrogate quoted raw breaks, forges or reorders a log line,
-  and a lone surrogate is not text any encoder will write. A caller holds the text it passed, so
-  the error need not carry a second, unbounded copy.
-- **Needs:** none for this port. For the Java: whether its `detail()` and message should be made
-  safe the same way, since they are what the Java TSON prints.
+- **Java:** since its `725160514` and `828d78c50`, a message quotes the text, and `detail` a
+  character that begins a name or stands where a separator belongs and the name of a
+  parameter, by the rule every `ltr8-*` library shares: in double quotes, the first 40 code
+  points and then `...`, each character of General_Category Cc, Cf, Zl, Zp or Cs, and `"` and
+  `\`, escaped as `\uXXXX` or `\u{XXXXX}`, all else as it is. A character within a name is
+  named `U+%04X`.
+- **Here:** the same, by `quoting.ts`, the same file in each of the seven libraries:
+  `has a type beginning with "é"`, `has "\u000A" where ';' or the end belongs`, `has the
+parameter "a" twice`, `has U+1F600 in its type`. A category is the host's, as the Java's
+  `Character.getType` is the JVM's. The error has no `text` member.
+- **Why:** a message safe to log whatever the text, by one rule across the libraries and their
+  ports, which the Java settled.
+- **Needs:** none: settled.
 
 ## `tryParse` and `isValid` of an argument that is no string answer `undefined` and `false`
 
@@ -450,25 +448,16 @@ beginning with 'é'`, the subtype's, and `has 'é' where ';' or the end belongs`
   by, so a coherent body always has a reader.
 - **Needs:** none: recorded as a change.
 
-## TSON: a refused character is still quoted as written, and a supplementary one is now quoted whole
+## TSON: a refused character is quoted as the library quotes it
 
 - **Java:** the Java TSON's message is `'<text>' is not a media type: it <detail>`, the detail
-  being the library's, which quotes the `char`.
-- **Here:** the atom's message is the same sentence, with the library's `detail` reworded by a
-  step of its own (`sentence` in the atom module) in the three sentences that quote the
-  character, where it is not printable ASCII: `'étext/html' is not a media type: it has a type
-beginning with 'é', and …`, as before, where the library's own `detail` says `U+00E9`. Two
-  things change, both for a character of two UTF-16 units alone:
-  - quoted, it is the whole character: before `has a type beginning with '\ud83d'` (a lone
-    surrogate), now `'😀'`;
-  - named, it is its code point: before `has U+D83D in its type`, now `has U+1F600 in its type`,
-    and likewise in a subtype and in a quoted value.
-- **Why:** the first is TSON's existing answer, kept. The change is that a diagnostic of this
-  processor speaks of code points, and a message holding half a character is one no UTF-8
-  writer will write. The Java TSON still gives the surrogate, so this is a difference from its
-  `main`.
-- **Needs:** the change accepted (and the Java brought to it), or the atom told to restate the
-  unit as before.
+  being the library's.
+- **Here:** the same: the atom's message is the library's `detail` after `it `, as
+  `'étext/html' is not a media type: it has a type beginning with "é", and …`, and a character
+  of two UTF-16 units is quoted whole. The atom carries no step of its own for it.
+- **Why:** the library quotes a refused character by the shared rule, as written unless it is
+  a control, format or separator character, so TSON has nothing to restate.
+- **Needs:** none.
 
 ## TSON: a name of 127 characters holding one of two UTF-16 units is refused for the character (a behaviour change)
 

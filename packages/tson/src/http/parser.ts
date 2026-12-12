@@ -2,12 +2,12 @@ import { asciiLowerCase, PLUS } from './chars.js';
 import {
   MediaTypeConstraintError,
   MediaTypeSyntaxError,
-  quote,
   syntaxRefusal,
   type MediaTypeConstraint,
   type MediaTypeRefusal,
   type MediaTypeSyntaxRefusal,
 } from './errors.js';
+import { quote } from './quoting.js';
 import { isMediaTypeName, isRefusal, scanMediaType, type MediaType } from './mediaType.js';
 
 /**
@@ -290,7 +290,7 @@ function violationsOf(
           rule: 'OUT_OF_RANGE',
           option: 'suffixes',
           index,
-          message: `suffixes holds "${quote(name)}", and a suffix is the text after a subtype's last '+'`,
+          message: `suffixes holds ${quote(name)}, and a suffix is the text after a subtype's last '+'`,
         }),
       );
     } else if (!isMediaTypeName(name)) {
@@ -313,7 +313,7 @@ function notAName(option: MediaTypeOption, index: number, name: string): MediaTy
     rule: 'OUT_OF_RANGE',
     option,
     index,
-    message: `${option} holds "${quote(name)}", which is not an RFC 6838 name`,
+    message: `${option} holds ${quote(name)}, which is not an RFC 6838 name`,
   });
 }
 

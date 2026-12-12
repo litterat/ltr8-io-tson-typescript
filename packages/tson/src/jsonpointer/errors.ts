@@ -1,3 +1,4 @@
+import { quote } from './quoting.js';
 /**
  * What was wrong with a text refused as a JSON Pointer. A text is judged in three layers, and
  * the refusal given is the first in text order of the lowest layer that refuses: the fragment's
@@ -37,16 +38,13 @@ export interface JsonPointerSyntaxRefusal {
   readonly index: number;
 }
 
-/** The units of the text a message quotes at most; past that, the index shows the fault. */
-const QUOTED = 40;
-
 /**
  * Thrown by `parseJsonPointer` and `parseJsonPointerFragment` when the text is not a JSON
  * Pointer in the form read, and by nothing else. {@link reason} and {@link index} say what was
  * wrong and where, and are the same in every port of this library. The message is for reading
- * and may change: it quotes at most the first 40 units of the text, and shows each one outside
- * printable ASCII, and `"` and `\`, as `\uXXXX`, so that no text can break, forge or reorder a
- * line of a log.
+ * and may change: it quotes the text as every `ltr8-*` library does,
+ * its first 40 code points, escaping each control, format and separator character, a lone
+ * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log. An octet is quoted as the character of its value.
  */
 export class JsonPointerSyntaxError extends SyntaxError {
   override readonly name = 'JsonPointerSyntaxError';
@@ -74,7 +72,7 @@ function message(
   index: number,
   text: string | Uint8Array,
 ): string {
-  const quoted = ` in "${quote(text)}"`;
+  const quoted = ` in ${quote(text)}`;
   switch (reason) {
     case 'CHARACTER':
       return `expected a character of a URI fragment at index ${String(index)}${quoted}`;
@@ -87,22 +85,4 @@ function message(
     case 'ESCAPE':
       return `expected '0' or '1' after '~' at index ${String(index)}${quoted}`;
   }
-}
-
-/**
- * Escapes by unit and not by code point, so that a lone surrogate, the half of a pair the 40th
- * unit cuts, and an octet of a sequence that is no UTF-8 are written as what they are.
- */
-function quote(text: string | Uint8Array): string {
-  const end = Math.min(text.length, QUOTED);
-  let out = '';
-  for (let i = 0; i < end; i++) {
-    const unit = typeof text === 'string' ? text.charCodeAt(i) : (text[i] ?? 0);
-    if (unit >= 0x20 && unit <= 0x7e && unit !== 0x22 && unit !== 0x5c) {
-      out += String.fromCharCode(unit);
-    } else {
-      out += `\\u${unit.toString(16).toUpperCase().padStart(4, '0')}`;
-    }
-  }
-  return end < text.length ? `${out}...` : out;
 }

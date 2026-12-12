@@ -20,7 +20,7 @@ import {
   bidiClassCode,
 } from './bidi-tables.js';
 import { charCount, codePointBefore, type IdnaViolation } from './idna.js';
-import { codePointName, requireString } from './quote.js';
+import { codePointName, requireString } from './text.js';
 
 /**
  * Whether `label` holds a character of Bidi_Class R, AL or AN, which makes the name it is in a
