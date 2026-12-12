@@ -168,7 +168,10 @@ weight:
   library's answer may change with its hub's cases; TSON's changes only with the spec and the
   corpus. A library index is restated in code points before a diagnostic states it.
   `src/internet` holds IDNA2008's code-point rules and RFC 5893's Bidi rule with the tables
-  they read. `questions/<name>.md` records, for each library, its surface beside the
+  they read. It supports only runtimes of Unicode 16.0 or later (Node 24, Chrome or Edge 143,
+  Firefox 134, Safari on macOS 15.4 or iOS 18.4): on an older one a label beyond ASCII throws
+  from every read, `tryParse...` and `isValid...` included, which is outside the family's rule
+  because such a runtime is outside the contract. `questions/<name>.md` records, for each library, its surface beside the
   reference's, what is not done, and each question that waits on the owner or on the hub that
   manages its ports; `questions/README.md` what the seven share.
 
