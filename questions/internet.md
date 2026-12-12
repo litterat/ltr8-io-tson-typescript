@@ -377,10 +377,11 @@ where the suite's confidence rests on it.
   16.0: the derived property, the general categories `LAST_LABEL_DIGIT`,
   `LEADING_COMBINING_MARK` and a capital's wording read, and the five scripts RFC 5892 Appendix
   A's rules name (Greek, Hebrew, Hiragana, Katakana, Han) are `idna-tables.ts`'s, and
-  `Bidi_Class` is `bidi-tables.ts`'s. A U-label is asked first whether 16.0 assigns each of its
-  code points, before NFC or anything the host answers, and the first it does not is
-  `CHARACTER_NOT_PERMITTED` at that code point ("which is not assigned in Unicode 16.0, the
-  version a host name is judged by"). NFC is the host's, so a label beyond ASCII is not judged on
+  `Bidi_Class` is `bidi-tables.ts`'s. A U-label is judged in the hub's order, NFC and the
+  hyphens before its code points, and one 16.0 does not assign is `CHARACTER_NOT_PERMITTED` at
+  that code point ("which is not assigned in Unicode 16.0, the version a host name is judged
+  by"). Nothing of the host is asked about such a code point: NFC is asked of the runs between
+  them, and the joining type and virama class of none. NFC is the host's, so a label beyond ASCII is not judged on
   a host whose Unicode data is older than 16.0: every read of one, `tryParseHostName` and
   `isValidHostName` among them, throws an `Error` saying so. The host's version is
   `@ltr8/unicode-identifier`'s `hostUnicodeVersion()`, asked once, at the first such label.
@@ -561,7 +562,7 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 
 - **Java:** "which is not assigned in Unicode %s, this processor's version".
 - **Here:** "which is not assigned in Unicode 16.0, the version a host name is judged by", asked
-  before NFC (above).
+  after NFC and the hyphens (above).
 - **Why:** the version is the table's, so the Java's "this processor's version" would be false
   on a host of another version.
 - **Needs:** none beyond the decision on the Unicode arrangement above.

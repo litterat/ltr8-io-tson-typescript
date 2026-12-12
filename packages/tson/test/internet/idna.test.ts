@@ -19,7 +19,7 @@ import {
   type IdnaRule,
   type PunycodeSyntaxReason,
 } from '../../src/internet/index.js';
-import { judgesAt, unassignedViolation } from '../../src/internet/idna.js';
+import { isLabelNfc, judgesAt } from '../../src/internet/idna.js';
 
 /** Arabic for "example". */
 const ARABIC = 'مثال';
@@ -404,13 +404,14 @@ describe('the one Unicode version a host name is judged by', () => {
     expect(judgesAt({ version: '15.1', carried: true })).toBe(false);
   });
 
-  it('finds a code point the tables do not assign before anything the host answers', () => {
-    expect(unassignedViolation('a\u0378b')).toMatchObject({
-      rule: 'UNASSIGNED_CHARACTER',
-      index: 1,
-      codePoint: 0x0378,
-    });
-    expect(unassignedViolation('\u{1F600}\u{2FFFD}')).toMatchObject({ index: 2 });
-    expect(unassignedViolation('bücher')).toBeUndefined();
+  it('finds a label in Normalization Form C run by run, between the code points it does not assign', () => {
+    expect(isLabelNfc('b\u00FCcher')).toBe(true);
+    expect(isLabelNfc('e\u0301')).toBe(false);
+    expect(isLabelNfc('\u{105D2}\u0307')).toBe(false);
+    expect(isLabelNfc('\u0378')).toBe(true);
+    expect(isLabelNfc('\u{2FFFD}e\u0301\u0378a')).toBe(false);
+    expect(isLabelNfc('a\u0378e\u0301')).toBe(false);
+    expect(isLabelNfc('e\u{2FFFD}\u0301')).toBe(true);
+    expect(isLabelNfc('')).toBe(true);
   });
 });

@@ -1,13 +1,15 @@
 /**
  * IDNA2008's code-point rules (RFC 5892) over the checked-in table: the derived property, the
  * contextual rules of Appendix A, and the three general-category questions the U-label checks of
- * RFC 5891 section 4.2.3 ask. Every property a host name's verdict reads but NFC is of one
- * Unicode version, `IDNA_UNICODE_VERSION`, so that the verdict is the same on every runtime: the
- * derived property, the general categories and the five scripts Appendix A's rules name are the
- * table's, and `Bidi_Class` is `bidi-tables.ts`'s. The joining type and the virama class the
- * rules for ZWNJ and ZWJ read are the identifier library's, which carries a table of each, read
- * only for a code point the host assigns; a code point a label holds is assigned in the table's
- * version before either is asked, and a host is held to be at least that new.
+ * RFC 5891 section 4.2.3 ask. What a host name is answered is of one Unicode version,
+ * `IDNA_UNICODE_VERSION`, so that it is the same on every runtime: the derived property, the
+ * general categories and the five scripts Appendix A's rules name are the table's, and
+ * `Bidi_Class` is `bidi-tables.ts`'s. Normalization Form C is the host's, and the joining type
+ * and the virama class the rules for ZWNJ and ZWJ read are the identifier library's, which
+ * answers them by its tables for a code point the host assigns. Neither is asked of a code point
+ * the table's version does not assign, which a later host may know, and a host is held to be at
+ * least that version. Of the code points that version assigns, Unicode's stability policy has every
+ * later one normalize alike, and the library's tables are the same on every host.
  *
  * **The property is built so a valid code point stays valid.** The derivation reads properties
  * Unicode keeps stable -- General_Category for letters and digits, normalization, case folding --
@@ -16,7 +18,13 @@
  * stop being so, which is what lets a name that is stored or hashed rest on it.
  */
 
-import { hostUnicodeVersion, isVirama, joiningType } from '@ltr8/unicode-identifier';
+import {
+  hostUnicodeVersion,
+  isNfc,
+  isVirama,
+  joiningType,
+  type JoiningType,
+} from '@ltr8/unicode-identifier';
 import {
   CLASS_COMBINING_MARK,
   CLASS_DECIMAL_DIGIT,
@@ -159,26 +167,38 @@ export function charCount(codePoint: number): number {
   return codePoint > 0xffff ? 2 : 1;
 }
 
+/** Whether the table's version assigns `codePoint`. */
+function isAssigned(codePoint: number): boolean {
+  return idnaPropertyCode(codePoint) !== IDNA_UNASSIGNED;
+}
+
+/** `Joining_Type` in the table's version, which is Non_Joining of what it does not assign. */
+function joiningOf(codePoint: number): JoiningType {
+  return isAssigned(codePoint) ? joiningType(codePoint) : 'NON_JOINING';
+}
+
 /** `Joining_Type=Transparent`. */
 function isTransparent(codePoint: number): boolean {
-  return joiningType(codePoint) === 'TRANSPARENT';
+  return joiningOf(codePoint) === 'TRANSPARENT';
 }
 
 /** `Joining_Type` Dual_Joining or Left_Joining. */
 function isLeftJoining(codePoint: number): boolean {
-  const type = joiningType(codePoint);
+  const type = joiningOf(codePoint);
   return type === 'DUAL_JOINING' || type === 'LEFT_JOINING';
 }
 
 /** `Joining_Type` Dual_Joining or Right_Joining. */
 function isRightJoining(codePoint: number): boolean {
-  const type = joiningType(codePoint);
+  const type = joiningOf(codePoint);
   return type === 'DUAL_JOINING' || type === 'RIGHT_JOINING';
 }
 
 /** Appendix A.1 and A.2's first rule: the code point before is a virama. */
 function afterVirama(label: string, index: number): boolean {
-  return index > 0 && isVirama(codePointBefore(label, index));
+  if (index === 0) return false;
+  const before = codePointBefore(label, index);
+  return isAssigned(before) && isVirama(before);
 }
 
 /**
@@ -334,26 +354,28 @@ export function idnaCharacterViolation(label: string): IdnaCharacterViolation | 
 }
 
 /**
- * The first code point of `label` that is not assigned in Unicode {@link IDNA_UNICODE_VERSION},
- * the version a label is judged by, as an `UNASSIGNED_CHARACTER` violation, or `undefined`. It
- * reads the table alone. A host name asks it of a U-label before anything the host answers, NFC
- * among them, so that a host of a later version, which may assign the code point, judges the
- * label as every other host does.
+ * Whether `label` is in Normalization Form C as Unicode {@link IDNA_UNICODE_VERSION}, the version a
+ * label is judged by, has it, on a host of that version or later.
+ *
+ * A code point that version does not assign has no decomposition there, composes with nothing and
+ * has combining class 0, so no mark is ordered past it and no character composes across it: the
+ * label is in the form exactly where each run between such code points is. The host is asked of
+ * the runs alone, since a later version may give such a code point a decomposition or a class,
+ * and of a text of assigned code points Unicode's stability policy has every later version answer
+ * the same.
  */
-export function unassignedViolation(label: string): IdnaCharacterViolation | undefined {
+export function isLabelNfc(label: string): boolean {
+  let from = 0;
   for (let i = 0; i < label.length;) {
     const codePoint = label.codePointAt(i) ?? 0;
-    if (idnaPropertyCode(codePoint) === IDNA_UNASSIGNED) {
-      return {
-        rule: 'UNASSIGNED_CHARACTER',
-        index: i,
-        codePoint,
-        message: unassignedMessage(codePoint, i),
-      };
+    const next = i + charCount(codePoint);
+    if (!isAssigned(codePoint)) {
+      if (!isNfc(label.slice(from, i))) return false;
+      from = next;
     }
-    i += charCount(codePoint);
+    i = next;
   }
-  return undefined;
+  return isNfc(from === 0 ? label : label.slice(from));
 }
 
 function unassignedMessage(codePoint: number, index: number): string {
@@ -384,18 +406,25 @@ export function judgesAt(detected: {
   return major > tableMajor || (major === tableMajor && minor >= tableMinor);
 }
 
+/**
+ * A composition that is new in Unicode {@link IDNA_UNICODE_VERSION}, U+105D2 and U+0307 to
+ * U+105C9, which a `normalize` of an older version leaves as it is. It moves with the tables.
+ */
+const NEW_COMPOSITION = '\u{105D2}\u0307';
+
 let hostJudges: boolean | undefined;
 
 /**
  * Refuses to judge a label beyond ASCII on a host whose character data is older than the tables'
  * version. NFC is the host's, and a host that does not know a character the tables permit leaves
- * it as it is where a newer one would compose it, so its verdict would be another version's. The
- * host's version is found once, on the first label asked.
+ * it as it is where a newer one would compose it, so its verdict would be another version's. A
+ * host may take its character properties and its `normalize` from different data, so each is
+ * asked, once, on the first label.
  *
  * @throws Error if the host's Unicode data is older than {@link IDNA_UNICODE_VERSION}
  */
 export function requireHostUnicode(): void {
-  hostJudges ??= judgesAt(hostUnicodeVersion());
+  hostJudges ??= judgesAt(hostUnicodeVersion()) && !isNfc(NEW_COMPOSITION);
   if (!hostJudges) {
     throw new Error(
       `this host's Unicode data is older than Unicode ${IDNA_UNICODE_VERSION}, the version a ` +
