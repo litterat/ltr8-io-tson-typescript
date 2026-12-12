@@ -16,9 +16,11 @@
 import type { Ipv4Address, Ipv6Address } from './address.js';
 import type { CidrNetwork } from './cidr.js';
 import type { HostName } from './hostName.js';
+import type { HostPort } from './hostPort.js';
 import type { IdnaViolation } from './idna.js';
 import type { Iri } from './iri.js';
 import { quote } from './quote.js';
+import type { UriTemplate, UriTemplateLevel } from './uriTemplate.js';
 
 /** `LEADING_ZERO` as `leading zero`: a reason's name in the words of a message. */
 function words(reason: string): string {
@@ -885,5 +887,285 @@ export class MailboxSyntaxError extends SyntaxError {
     if (index !== undefined) {
       this.index = index;
     }
+  }
+}
+
+/**
+ * What was wrong with a text refused as a host and port, judged from the left: the host, then
+ * the port.
+ *
+ * - `UNCLOSED_IP_LITERAL`: the text begins `[` and holds no `]`; the index is the `[`.
+ * - `AFTER_IP_LITERAL`: a character other than `:` follows the `]` that closes an IPv6 address;
+ *   the index is that character.
+ * - `IPV6_UNBRACKETED`: the text does not begin `[` and holds more than one `:`, as an IPv6
+ *   address does: one is written in brackets before a port (RFC 3986 section 3.2.2), where the
+ *   colons would otherwise be ambiguous. The index is 0, where the `[` belongs.
+ * - `HOST`: the host, the text before the `:` or the whole of it, is not one as `parseHost`
+ *   reads a host, an empty one included. The index is where that refuses it, counted from the
+ *   text's start, absent where it names none, and the `cause` is its `HostSyntaxError`.
+ * - `PORT`: the port holds a character other than an ASCII digit; the index is that character.
+ * - `PORT_RANGE`: the port is digits alone and above 65535; the index is its first digit.
+ */
+export type HostPortSyntaxReason =
+  'UNCLOSED_IP_LITERAL' | 'AFTER_IP_LITERAL' | 'IPV6_UNBRACKETED' | 'HOST' | 'PORT' | 'PORT_RANGE';
+
+const HOST_PORT_MESSAGES: Readonly<Record<HostPortSyntaxReason, string>> = Object.freeze({
+  UNCLOSED_IP_LITERAL: "expected ']' to close the IPv6 address",
+  AFTER_IP_LITERAL: "expected ':' or the end after the IPv6 address",
+  IPV6_UNBRACKETED: 'expected an IPv6 address in brackets',
+  HOST: 'expected a host',
+  PORT: 'expected a port of digits',
+  PORT_RANGE: 'expected a port of at most 65535',
+});
+
+/**
+ * Why and where a text is not a host and port, as data: what `hostPortRefusal` answers and a
+ * {@link HostPortSyntaxError} states.
+ */
+export interface HostPortSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: HostPortSyntaxReason;
+  /**
+   * The index, from 0, the {@link reason} names, in the text's UTF-16 units; absent where the
+   * reason is `HOST` and the host's refusal names no place.
+   */
+  readonly index?: number;
+  /**
+   * The host's own refusal where the {@link reason} is `HOST`, as data and frozen, its text the
+   * host and its index counted from the host's start, and otherwise absent: what the error's
+   * `cause` states.
+   */
+  readonly cause?: HostSyntaxRefusal;
+}
+
+/** Thrown when text is not a host and port: `host`, or `host:port`, with no userinfo. */
+export class HostPortSyntaxError extends SyntaxError {
+  override readonly name = 'HostPortSyntaxError';
+
+  /** Why the text was refused. */
+  readonly reason: HostPortSyntaxReason;
+
+  /**
+   * The index, from 0, the {@link reason} names, in the text's UTF-16 units, absent where it
+   * names none. Where it is absent the error has no such property, so `'index' in error` is
+   * false.
+   */
+  declare readonly index?: number;
+
+  /** The host's own refusal where the {@link reason} is `HOST`, and otherwise absent. */
+  declare readonly cause?: HostSyntaxError;
+
+  constructor(
+    reason: HostPortSyntaxReason,
+    index: number | undefined,
+    text: string,
+    cause?: HostSyntaxError,
+  ) {
+    super(
+      `not a host and port: ${HOST_PORT_MESSAGES[reason]}${at(index)} in ${quote(text)}`,
+      cause === undefined ? undefined : { cause },
+    );
+    this.reason = reason;
+    if (index !== undefined) {
+      this.index = index;
+    }
+  }
+}
+
+/**
+ * The option that refused a host and port, in the order a parser judges them:
+ *
+ * - `ALLOW_IDN`: the host is an internationalized host name, and `allowIdn` is false.
+ * - `ALLOW_NO_PORT`: there is no port, `host` and `host:` alike, and `allowNoPort` is false.
+ * - `MIN_PORT`: the port is below `minPort`.
+ * - `MAX_PORT`: the port is above `maxPort`.
+ */
+export type HostPortConstraint = 'ALLOW_IDN' | 'ALLOW_NO_PORT' | 'MIN_PORT' | 'MAX_PORT';
+
+const HOST_PORT_CONSTRAINT_MESSAGES: Readonly<Record<HostPortConstraint, string>> = Object.freeze({
+  ALLOW_IDN: ' has an internationalized host name, and only ASCII labels are admitted',
+  ALLOW_NO_PORT: ' has no port, and one is required',
+  MIN_PORT: ' has a port below the minimum',
+  MAX_PORT: ' has a port above the maximum',
+});
+
+/**
+ * The option of a parser that refused the host and port a text names, as data: what a
+ * {@link HostPortConstraintError} states.
+ */
+export interface HostPortConstraintRefusal {
+  /** The option that refused the value. */
+  readonly constraint: HostPortConstraint;
+  /** The host and port the text names. */
+  readonly hostPort: HostPort;
+}
+
+/**
+ * Why a host and port parser refused a text, as data: `'reason' in refusal` where the text is
+ * not a host and port, `'constraint' in refusal` where it is and an option refused it.
+ */
+export type HostPortRefusal = HostPortSyntaxRefusal | HostPortConstraintRefusal;
+
+/** Thrown by a configured host and port parser when the text is one an option refuses. */
+export class HostPortConstraintError extends RangeError {
+  override readonly name = 'HostPortConstraintError';
+
+  /** The option that refused the value. */
+  readonly constraint: HostPortConstraint;
+
+  /** The host and port the text names. */
+  readonly hostPort: HostPort;
+
+  constructor(constraint: HostPortConstraint, hostPort: HostPort, text: string) {
+    super(quote(text) + HOST_PORT_CONSTRAINT_MESSAGES[constraint]);
+    this.constraint = constraint;
+    this.hostPort = hostPort;
+  }
+}
+
+/**
+ * What was wrong with a text refused as a URI Template (RFC 6570 section 2), judged from the
+ * left, each expression wholly before what follows it.
+ *
+ * - `LITERAL`: outside an expression, an ASCII character no literal may be (section 2.1): a
+ *   control, a space, `"`, `'`, `<`, `>`, `\`, `^`, `` ` ``, `|` or `}`. The index is that
+ *   character.
+ * - `NOT_UCSCHAR`: outside an expression, a character beyond ASCII that is neither `ucschar` nor
+ *   `iprivate` (RFC 3987): a noncharacter, a surrogate standing alone. The index is that
+ *   character.
+ * - `PERCENT_ENCODING`: a `%` not followed by two hexadecimal digits, in a literal or in a
+ *   variable name; the index is the `%`.
+ * - `UNCLOSED_EXPRESSION`: a `{` with no `}` after it; the index is the `{`.
+ * - `RESERVED_OPERATOR`: an expression begins with an operator section 2.2 reserves, `=`, `,`,
+ *   `!`, `@` or `|`; the index is the operator.
+ * - `VARIABLE_NAME`: a variable name is empty, holds a character that is not `varchar`, or begins
+ *   or ends with a `.` or holds two together (section 2.3); the index is the first character
+ *   that cannot stand where it does: the `.` a name begins with, the character after a `.` that
+ *   is not `varchar`, or the character that is neither.
+ * - `MODIFIER`: a prefix's `max-length` is not 1 to 9999 written without a leading zero (section
+ *   2.4.1), or a modifier is followed by anything but `,` or `}`, a second modifier included;
+ *   the index is the first character out of place.
+ */
+export type UriTemplateSyntaxReason =
+  | 'LITERAL'
+  | 'NOT_UCSCHAR'
+  | 'PERCENT_ENCODING'
+  | 'UNCLOSED_EXPRESSION'
+  | 'RESERVED_OPERATOR'
+  | 'VARIABLE_NAME'
+  | 'MODIFIER';
+
+/**
+ * Why and where a text is not a URI Template, as data: what `uriTemplateRefusal` answers and a
+ * {@link UriTemplateSyntaxError} states.
+ */
+export interface UriTemplateSyntaxRefusal {
+  /** Why the text was refused. */
+  readonly reason: UriTemplateSyntaxReason;
+  /** The index, in UTF-16 units from 0, the {@link reason} names. */
+  readonly index: number;
+}
+
+/** Thrown when text is not a URI Template (RFC 6570). */
+export class UriTemplateSyntaxError extends SyntaxError {
+  override readonly name = 'UriTemplateSyntaxError';
+
+  /** Why the text was refused. */
+  readonly reason: UriTemplateSyntaxReason;
+
+  /** The index, in UTF-16 units from 0, the {@link reason} names. */
+  readonly index: number;
+
+  constructor(reason: UriTemplateSyntaxReason, index: number, text: string) {
+    super(`not a URI Template: ${words(reason)}${at(index)} in ${quote(text)}`);
+    this.reason = reason;
+    this.index = index;
+  }
+}
+
+/**
+ * The option that refused a template:
+ *
+ * - `MAX_LEVEL`: the template's level (RFC 6570 section 1.2) is above `maxLevel`.
+ */
+export type UriTemplateConstraint = 'MAX_LEVEL';
+
+/**
+ * The option of a parser that refused the template a text is, as data: what a
+ * {@link UriTemplateConstraintError} states.
+ */
+export interface UriTemplateConstraintRefusal {
+  /** The option that refused the template. */
+  readonly constraint: UriTemplateConstraint;
+  /** The template refused. */
+  readonly template: UriTemplate;
+}
+
+/**
+ * Why a template parser refused a text, as data: `'reason' in refusal` where the text is not a
+ * template, `'constraint' in refusal` where it is and an option refused it.
+ */
+export type UriTemplateRefusal = UriTemplateSyntaxRefusal | UriTemplateConstraintRefusal;
+
+/** Thrown by a configured template parser when the text is a template an option refuses. */
+export class UriTemplateConstraintError extends RangeError {
+  override readonly name = 'UriTemplateConstraintError';
+
+  /** The option that refused the template. */
+  readonly constraint: UriTemplateConstraint;
+
+  /** The template refused. */
+  readonly template: UriTemplate;
+
+  constructor(
+    constraint: UriTemplateConstraint,
+    template: UriTemplate,
+    maxLevel: UriTemplateLevel,
+  ) {
+    super(
+      `${quote(template.text)} is a level ${String(template.level)} template, above the ` +
+        `maximum, level ${String(maxLevel)}`,
+    );
+    this.constraint = constraint;
+    this.template = template;
+  }
+}
+
+/**
+ * Why a template's expansion was refused, a value being one it cannot expand:
+ *
+ * - `PREFIX_OF_COMPOSITE`: a prefix modifier (`{x:3}`) applies to a list or an associative
+ *   array, which RFC 6570 section 2.4.1 says it is not applicable to.
+ * - `NOT_UNICODE`: a value, a list's member, or an associative array's name or value holds a
+ *   surrogate standing alone, which no UTF-8 encodes.
+ */
+export type UriTemplateExpansionReason = 'PREFIX_OF_COMPOSITE' | 'NOT_UNICODE';
+
+/**
+ * Thrown when a template's expansion is refused. The refusal is whole: no part of the expansion
+ * is returned, which section 3 leaves to "diagnostic use".
+ */
+export class UriTemplateExpansionError extends RangeError {
+  override readonly name = 'UriTemplateExpansionError';
+
+  /** Why the expansion was refused. */
+  readonly reason: UriTemplateExpansionReason;
+
+  /** The index, in UTF-16 units from 0, of the refused variable's name in the template. */
+  readonly index: number;
+
+  /** The name of the variable whose value was refused. */
+  readonly variable: string;
+
+  constructor(reason: UriTemplateExpansionReason, index: number, variable: string) {
+    super(
+      `cannot expand the variable ${quote(variable)} at index ${String(index)}: ` +
+        (reason === 'PREFIX_OF_COMPOSITE'
+          ? 'a prefix applies to a string, and the value is a list or an associative array'
+          : 'the value holds a surrogate standing alone'),
+    );
+    this.reason = reason;
+    this.index = index;
+    this.variable = variable;
   }
 }

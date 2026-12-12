@@ -3,19 +3,23 @@
  * RFC 3987), IPv4 and IPv6 addresses (RFC 3986, RFC 4291, written in RFC 5952's form), CIDR
  * networks (RFC 4632, RFC 4291), EUI-48 and EUI-64 addresses (RFC 9542), host names (RFC 1123
  * and IDNA2008, RFC 5890 to 5893, with RFC 3492's Punycode), hosts (RFC 3987's `ihost` with a DNS
- * name) and mailboxes (RFC 5321's `Mailbox` with a `Dot-string` local part).
+ * name), a host and port (RFC 3986 sections 3.2.2 and 3.2.3, the host a host as above),
+ * mailboxes (RFC 5321's `Mailbox` with a `Dot-string` local part), and URI Templates (RFC 6570,
+ * all four levels), read and expanded.
  *
- * A parse returns a value or refuses the text; it never rewrites the text into something it
- * would accept. Each format reads three ways: `parse...` returns the value or throws,
- * `tryParse...` returns the value or `undefined`, and `isValid...` answers a boolean. A value is
- * a string of a type of its own, the canonical text of what it names, so that two are the same
- * value exactly when they are `===`; an EUI is its octets. Text that is not of a format is
- * refused by a `...SyntaxError` carrying a `reason` and an `index`; a value a configured parser's
- * options refuse by a `...ConstraintError` naming the option, or the rule every network parser
- * holds a network to. An option that is a list is the set it holds: an empty list that admits
- * (`within`, `schemes`) makes no parser, and an empty `excluding` excludes nothing. Beside each `parse...` a
- * `...Refusal` function answers the same refusal as frozen data and raises nothing, or
- * `undefined` where the text is read, and a configured parser's `refusal` does so for its own.
+ * A parse returns a value or refuses the text; it never rewrites the text into something it would
+ * accept. Each format reads three ways: `parse...` returns the value or throws, `tryParse...`
+ * returns the value or `undefined`, and `isValid...` answers a boolean. A value is a string of a
+ * type of its own, the canonical text of what it names, so that two are the same value exactly when
+ * they are `===`; an EUI is its octets, and a URI Template frozen plain data, its text, its level
+ * and its variables' names, which an expansion reads without reading the text again. Text that is
+ * not of a format is refused by a `...SyntaxError` carrying a `reason` and an `index`; a value a
+ * configured parser's options refuse by a `...ConstraintError` naming the option, or the rule every
+ * network parser holds a network to. An option that is a list is the set it holds: an empty list
+ * that admits (`within`, `schemes`) makes no parser, and an empty `excluding` excludes nothing.
+ * Beside each `parse...` a `...Refusal` function answers the same refusal as frozen data and raises
+ * nothing, or `undefined` where the text is read, and a configured parser's `refusal` does so for
+ * its own.
  *
  * A host name is judged by IDNA2008 as it stands at one Unicode version,
  * {@link IDNA_UNICODE_VERSION}, whatever the runtime's own, for every property but NFC, which is
@@ -133,6 +137,23 @@ export {
   type HostKind,
 } from './host.js';
 
+// A host and port, and one narrowed by options.
+export {
+  hostPort,
+  hostPortHost,
+  hostPortOptionViolations,
+  hostPortParser,
+  hostPortPort,
+  hostPortRefusal,
+  isValidHostPort,
+  parseHostPort,
+  tryParseHostPort,
+  type HostPort,
+  type HostPortParser,
+  type HostPortParserOptions,
+  type ResolvedHostPortParserOptions,
+} from './hostPort.js';
+
 // URI and IRI references, their components, and a reference narrowed by options.
 export {
   iriComponents,
@@ -160,6 +181,24 @@ export {
   type ResolvedIriParserOptions,
   type Uri,
 } from './iri.js';
+
+// URI Templates: read, narrowed by level, and expanded.
+export {
+  expandUriTemplate,
+  isValidUriTemplate,
+  parseUriTemplate,
+  tryParseUriTemplate,
+  uriTemplateOptionViolations,
+  uriTemplateParser,
+  uriTemplateRefusal,
+  type ResolvedUriTemplateParserOptions,
+  type UriTemplate,
+  type UriTemplateLevel,
+  type UriTemplateParser,
+  type UriTemplateParserOptions,
+  type UriTemplateValue,
+  type UriTemplateVariables,
+} from './uriTemplate.js';
 
 // Mailboxes, and a mailbox widened by options.
 export {
@@ -196,6 +235,8 @@ export {
   CidrConstraintError,
   CidrSyntaxError,
   HostNameConstraintError,
+  HostPortConstraintError,
+  HostPortSyntaxError,
   HostSyntaxError,
   InternetAddressConstraintError,
   InternetAddressSyntaxError,
@@ -204,6 +245,9 @@ export {
   MacAddressSyntaxError,
   MailboxSyntaxError,
   PunycodeSyntaxError,
+  UriTemplateConstraintError,
+  UriTemplateExpansionError,
+  UriTemplateSyntaxError,
   type CidrConstraint,
   type CidrConstraintRefusal,
   type CidrRefusal,
@@ -212,6 +256,11 @@ export {
   type HostNameConstraint,
   type HostNameConstraintRefusal,
   type HostNameRefusal,
+  type HostPortConstraint,
+  type HostPortConstraintRefusal,
+  type HostPortRefusal,
+  type HostPortSyntaxReason,
+  type HostPortSyntaxRefusal,
   type HostSyntaxReason,
   type HostSyntaxRefusal,
   type InternetAddressConstraint,
@@ -231,4 +280,10 @@ export {
   type MailboxSyntaxRefusal,
   type PunycodeSyntaxReason,
   type PunycodeSyntaxRefusal,
+  type UriTemplateConstraint,
+  type UriTemplateConstraintRefusal,
+  type UriTemplateExpansionReason,
+  type UriTemplateRefusal,
+  type UriTemplateSyntaxReason,
+  type UriTemplateSyntaxRefusal,
 } from './errors.js';

@@ -55,8 +55,8 @@ function ipv6Refused(text: string, bracketed: boolean): number {
   return close < 0 ? text.length : close + 1;
 }
 
-/** The host `text` names, or the refusal of it. */
-function judgeHost(text: string): Host | HostFault {
+/** The host `text` names, or the refusal of it, as `hostPort.ts` reads a host too. */
+export function judgeHost(text: string): Host | HostFault {
   const bracketed = text.startsWith('[');
   if (bracketed || text.includes(':')) {
     const percent = text.indexOf('%');

@@ -159,7 +159,7 @@ export function isUcschar(codePoint: number): boolean {
 }
 
 /** RFC 3987 section 2.2's `iprivate`: the private-use area and planes 15 and 16. */
-function isIprivate(codePoint: number): boolean {
+export function isIprivate(codePoint: number): boolean {
   return (
     (codePoint >= 0xe000 && codePoint <= 0xf8ff) ||
     (codePoint >= 0xf0000 && codePoint <= 0x10ffff && (codePoint & 0xffff) <= 0xfffd)

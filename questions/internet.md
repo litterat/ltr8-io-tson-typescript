@@ -12,7 +12,8 @@ difference and no capability declared. "The hub" and "the cases" below are those
 README" is that directory's.
 
 A value here is a string under a branded type, the canonical text of what it names, so two are
-the same value exactly when they are `===`. An EUI is its octets.
+the same value exactly when they are `===`. An EUI is its octets, and a URI Template frozen plain
+data (below).
 
 ## Addresses
 
@@ -108,6 +109,56 @@ A configured parser is a frozen object of `parse`, `tryParse`, `isValid`, `refus
 `violation` (below).
 Every reason and constraint is the Java constant's name as a string. An `index?` is absent where
 the reason names no place.
+
+## Hosts and ports, and URI Templates
+
+Both are written to `proposal/ltr8-internet-uri-template-and-host-port.md` in
+`ltr8-io-tson-java`, approved with its ten recommendations; the Java has not written them yet,
+so its column is the proposal's names.
+
+| Question                          | Java (proposed)                                                                  | TypeScript                                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A host and port                   | `record HostPort(Host host, OptionalInt port)`, `text()`                         | `HostPort`: its canonical text, IPv6 bracketed                                                |
+| One from its text                 | `HostPort.parse`, `tryParse`, `isValid`                                          | `parseHostPort`, `tryParseHostPort`, `isValidHostPort`, `hostPortRefusal`                     |
+| One from its parts, and its parts | the record's constructor and accessors                                           | `hostPort(host, port?)`, `hostPortHost(value)`, `hostPortPort(value)`                         |
+| One narrowed by options           | `HostPort.parser()`: `allowIdn`, `allowNoPort`, `minPort`, `maxPort`             | `hostPortParser({ allowIdn?, allowNoPort?, minPort?, maxPort? })`, `hostPortOptionViolations` |
+| A refusal of a text               | `HostPortSyntaxException`: `reason`, `index`, `detail()`                         | `HostPortSyntaxError`: `reason`, `index?`, the host's refusal as `cause`                      |
+| A refusal by an option            | `ALLOW_IDN`, `ALLOW_NO_PORT`, `MIN_PORT`, `MAX_PORT`                             | `HostPortConstraintError`: `constraint`, `hostPort`                                           |
+| A URI Template                    | `UriTemplate`, equal by text: `level()`, `variables()`                           | `UriTemplate`: frozen `{ text, level, variables }`                                            |
+| One from its text                 | `UriTemplate.parse`, `tryParse`, `isValid`                                       | `parseUriTemplate`, `tryParseUriTemplate`, `isValidUriTemplate`, `uriTemplateRefusal`         |
+| One narrowed by its level         | a parser with `maxLevel(n)`: `MAX_LEVEL`                                         | `uriTemplateParser({ maxLevel? })`, `uriTemplateOptionViolations`                             |
+| Its expansion                     | `expand(Function)`, `expand(Map)`, `expand(…, StringBuilder)`                    | `expandUriTemplate(template, variables)`: a `Map`, an object or a function                    |
+| Its expansion, judged             | `expand(variables, IriReferenceParser)` → `Iri`                                  | `expandUriTemplate(template, variables, parser)` → the parser's reference                     |
+| A value                           | sealed `UriTemplate.Value`: a `String`, a `List`, a `SequencedMap`               | `UriTemplateValue`: a string, an array of strings, a `Map` of strings                         |
+| A refusal of an expansion         | `UriTemplateExpansionException`: `PREFIX_OF_COMPOSITE`, `NOT_UNICODE`, `index()` | `UriTemplateExpansionError` (a `RangeError`): `reason`, `index`, `variable`                   |
+
+## What the proposal left to a port, and what this one chose
+
+- **A template is frozen plain data, not its text.** Every other value of the library is its
+  canonical text; a template is `{ text, level, variables }`, equal where `text` is, so that an
+  expansion, the hot path, reads parts kept beside the value made (a `WeakMap`, not the value's
+  own fields) rather than the text again. A template made by hand is read from its text.
+- **The variables may be an object** as well as a `Map` or a function, its own properties alone;
+  an associative array must be a `Map`, an object reordering integer-like keys. A list's member,
+  a name or a value that is not a string is a `TypeError`, as the Java's `Value.of` refuses a null
+  member; a `Map`'s `undefined` value is an undefined pair.
+- **Reason names the proposal does not give**, each to be settled against the Java's when it is
+  written: a host and port's `HOST` with the host's refusal as `cause`, and `UNCLOSED_IP_LITERAL`,
+  `AFTER_IP_LITERAL`, `PORT` and `PORT_RANGE` as proposed; a bare IPv6 address, any text not
+  beginning `[` with two or more colons, is `IPV6_UNBRACKETED` at index 0, where the `[` belongs.
+  `HOST`'s index is absent where the host's names none (`NAME_TOO_LONG`).
+- **Where a template's reasons point.** A `{` is `UNCLOSED_EXPRESSION` when no `}` follows it
+  anywhere, before what is between is judged, so `{a b` is that and `{a b}` is `VARIABLE_NAME` at
+  the space. A name's dots: `VARIABLE_NAME` at a `.` that begins it, and otherwise at the first
+  character after a `.` that is not `varchar` (`{x.}` at the `}`, `{x..y}` at the second `.`).
+  `MODIFIER` is at the first character out of place: the digit or end after `:`, the fifth digit,
+  or what follows a complete modifier.
+- **The corpus reads `'` as a literal, and RFC 6570 does not.** Section 2.1's ABNF leaves out
+  `%x27` and its prose lists `"'"` among the characters no literal is, and the proposal refuses it
+  as `LITERAL`; two of uritemplate-test's 270 cases (`'{var}'`, `'{count}'`) expect it read. Every
+  other case passes here, the 36 negative ones refused (`{keys:1}` and `{+keys:1}` at expansion).
+- **No writer into a caller's buffer and no caller's functions** for either, as for every format
+  here (below).
 
 ## What is not done
 
