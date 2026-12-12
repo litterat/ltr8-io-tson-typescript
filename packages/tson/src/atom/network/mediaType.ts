@@ -35,7 +35,6 @@ import {
   type MediaType,
   type MediaTypeConstraint,
   type MediaTypeParser,
-  type MediaTypeSyntaxRefusal,
 } from '../../http/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
@@ -84,31 +83,6 @@ function valueOf(mediaType: MediaType): MediaTypeValue {
   return suffix === undefined
     ? { kind: 'media_type', text, type, subtype, parameters }
     : { kind: 'media_type', text, type, subtype, suffix, parameters };
-}
-
-/**
- * Why `text` is not a media type, worded to follow `it `: `has no '/', ...`. The sentence is the
- * library's, which names a character outside printable ASCII by its code point. The three of its
- * sentences that quote the character refused are worded here for such a character, which a
- * message that already quotes the whole text quotes as it is written.
- */
-function sentence(text: string, refusal: MediaTypeSyntaxRefusal): string {
-  const { reason, index } = refusal;
-  // A refusal that names no position quotes no character.
-  if (index === undefined) return refusal.detail;
-  const part =
-    reason === 'TYPE_CHARACTER' && index === 0
-      ? 'type'
-      : reason === 'SUBTYPE_CHARACTER' && text.charAt(index - 1) === '/'
-        ? 'subtype'
-        : undefined;
-  if (part === undefined && reason !== 'SEPARATOR') return refusal.detail;
-  const point = text.codePointAt(index);
-  if (point === undefined || (point >= 0x20 && point <= 0x7e)) return refusal.detail;
-  const written = String.fromCodePoint(point);
-  return part === undefined
-    ? `has '${written}' where ';' or the end belongs`
-    : `has a ${part} beginning with '${written}', and a ${part} begins with a letter or digit (RFC 6838 §4.2)`;
 }
 
 /** The violation of the facet `constraint` names, its list quoted as the schema wrote it. */
@@ -185,7 +159,7 @@ function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => M
       throw 'reason' in refused
         ? new TsonAtomParseError(
             typeRef,
-            `'${text}' is not a media type: it ${sentence(text, refused)}`,
+            `'${text}' is not a media type: it ${refused.detail}`,
             'a media type',
           )
         : outside(typeRef, text, facets, refused.constraint, refused.mediaType);
@@ -204,7 +178,7 @@ export function parseMediaTypeText(text: string): Syntax<MediaTypeValue> {
   if (refused === undefined) {
     throw new TsonInternalError('media_type: a text refused has no refusal');
   }
-  return syntaxFailure(sentence(text, refused));
+  return syntaxFailure(refused.detail);
 }
 
 /**

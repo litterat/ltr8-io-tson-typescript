@@ -35,7 +35,7 @@ describe('hostname: LDH names ([TSON-DATA] §5.5, RFC 1123 §2.1)', () => {
   });
 
   it('refuses the boundaries an operator meets, each with its fix (§5.5)', () => {
-    expect(refusal('example.com.')).toContain("write 'example.com'");
+    expect(refusal('example.com.')).toContain('write "example.com"');
     expect(refusal('b%C3%BCcher.example')).toContain('percent-encoded');
     expect(refusal('_dmarc.example.com')).toContain("'_'");
     expect(refusal('example-.com')).toContain('hyphen');
@@ -81,7 +81,7 @@ describe('hostname: IDNA2008 labels ([TSON-DATA] §5.5, RFC 5890-5893)', () => {
   it('refuses uppercase beyond ASCII with its fix, mapping nothing (RFC 5891 §5.4)', () => {
     const message = refusal('BÜCHER.example');
     expect(message).toContain('uppercase U+00DC');
-    expect(message).toContain(`write '${BUECHER}.example'`);
+    expect(message).toContain(`write "${BUECHER}.example"`);
   });
 
   it('refuses a fullwidth spelling, which UTS #46 would map and IDNA2008 does not', () => {
@@ -91,7 +91,7 @@ describe('hostname: IDNA2008 labels ([TSON-DATA] §5.5, RFC 5890-5893)', () => {
   it('refuses a label not in NFC, naming the composed form', () => {
     const message = refusal('bücher.example');
     expect(message).toContain('Normalization Form C');
-    expect(message).toContain(`write '${BUECHER}.example'`);
+    expect(message).toContain(`write "${BUECHER}.example"`);
   });
 
   it('refuses a label beginning with a combining mark (RFC 5891 §4.2.3.2)', () => {
@@ -172,12 +172,12 @@ describe('hostname: the AtomType (§5.5)', () => {
 describe('hostname: what a refusal says, which is the library reading the name', () => {
   it('names the lower-case, composed spelling as the fix, and no other fold', () => {
     expect(refusal(`BÜCHER.example`)).toBe(
-      `'BÜCHER.example' is not a host name: it has the label 'BÜCHER', which holds the ` +
-        `uppercase U+00DC, and a host name has no uppercase beyond ASCII -- write '${BUECHER}.example'`,
+      `'BÜCHER.example' is not a host name: it has the label "BÜCHER", which holds the ` +
+        `uppercase U+00DC, and a host name has no uppercase beyond ASCII -- write "${BUECHER}.example"`,
     );
     // A fullwidth letter lower-cases to itself, so there is no host name to offer.
     expect(refusal('ａ.example')).toBe(
-      "'ａ.example' is not a host name: it has the label 'ａ', which holds U+FF41, " +
+      '\'ａ.example\' is not a host name: it has the label "ａ", which holds U+FF41, ' +
         'which IDNA2008 does not permit in a host name (RFC 5892)',
     );
   });

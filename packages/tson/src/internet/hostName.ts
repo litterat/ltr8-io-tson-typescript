@@ -46,7 +46,8 @@ import {
 } from './idna.js';
 import { IDNA_UNICODE_VERSION } from './idna-tables.js';
 import { decodePunycode, encodePunycode } from './punycode.js';
-import { codePointName, requireString } from './quote.js';
+import { codePointName, requireString } from './text.js';
+import { quote } from './quoting.js';
 
 declare const hostNameBrand: unique symbol;
 
@@ -184,7 +185,7 @@ function ldhProblem(label: string): Problem | undefined {
           unit === 0x5f
             ? "holds '_', a DNS name character and not a host name one: a label is letters, " +
               'digits and hyphens'
-            : `holds '${label.charAt(i)}', and a label is letters, digits and hyphens`,
+            : `holds ${quote(label.charAt(i))}, and a label is letters, digits and hyphens`,
       };
     }
   }
@@ -274,7 +275,7 @@ function characterProblem(violation: IdnaCharacterViolation): Problem {
 /** The lower-case, Normalization Form C spelling of `text` as a fix to name, where it is a host name. */
 function suggestion(text: string): string {
   const fixed = nfc(text.toLowerCase());
-  return fixed !== text && !isRefusal(judgeHostName(fixed)) ? ` -- write '${fixed}'` : '';
+  return fixed !== text && !isRefusal(judgeHostName(fixed)) ? ` -- write ${quote(fixed)}` : '';
 }
 
 function tooLong(written: string, start: number, octets: number): HostFault {
@@ -282,7 +283,7 @@ function tooLong(written: string, start: number, octets: number): HostFault {
     reason: 'LABEL_TOO_LONG',
     index: start,
     detail:
-      `has the label '${written}', which is ${String(octets)} octets as an A-label, and a ` +
+      `has the label ${quote(written)}, which is ${String(octets)} octets as an A-label, and a ` +
       `label is at most ${String(MAX_LABEL_OCTETS)}`,
   };
 }
@@ -310,7 +311,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
     return {
       reason: 'TRAILING_DOT',
       index: text.length - 1,
-      detail: `ends with a dot, and a host name carries no trailing dot -- write '${text.slice(0, -1)}'`,
+      detail: `ends with a dot, and a host name carries no trailing dot -- write ${quote(text.slice(0, -1))}`,
     };
   }
   const unicodeLabels: string[] = [];
@@ -340,7 +341,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
             reason: 'NOT_AN_A_LABEL',
             index: start,
             detail:
-              `has the label '${written}', which begins 'xn--' and is not an A-label: its rest ` +
+              `has the label ${quote(written)}, which begins 'xn--' and is not an A-label: its rest ` +
               'does not decode to an internationalized label',
           };
         }
@@ -349,7 +350,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
           return {
             reason: problem.reason,
             index: start,
-            detail: `has the A-label '${written}', whose U-label '${uLabel}' ${problem.predicate}`,
+            detail: `has the A-label ${quote(written)}, whose U-label ${quote(uLabel)} ${problem.predicate}`,
             ...(problem.idnaViolation === undefined
               ? {}
               : { idnaViolation: problem.idnaViolation }),
@@ -359,7 +360,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
           return {
             reason: 'NOT_AN_A_LABEL',
             index: start,
-            detail: `has the label '${written}', which is not the A-label of its own U-label '${uLabel}'`,
+            detail: `has the label ${quote(written)}, which is not the A-label of its own U-label ${quote(uLabel)}`,
           };
         }
         unicodeLabels.push(uLabel);
@@ -370,7 +371,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
           return {
             reason: problem.reason,
             index: start + problem.offset,
-            detail: `has the label '${written}', which ${problem.predicate}`,
+            detail: `has the label ${quote(written)}, which ${problem.predicate}`,
           };
         }
         unicodeLabels.push(label);
@@ -382,7 +383,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
         return {
           reason: problem.reason,
           index: start + problem.offset,
-          detail: `has the label '${written}', which ${problem.predicate}`,
+          detail: `has the label ${quote(written)}, which ${problem.predicate}`,
           suggestsFix: true,
           ...(problem.idnaViolation === undefined ? {} : { idnaViolation: problem.idnaViolation }),
         };
@@ -392,7 +393,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
         return {
           reason: 'LABEL_TOO_LONG',
           index: start,
-          detail: `has the label '${written}', too long to encode`,
+          detail: `has the label ${quote(written)}, too long to encode`,
         };
       }
       unicodeLabels.push(label);
@@ -425,7 +426,7 @@ export function judgeHostName(text: string): JudgedName | HostFault {
           reason: 'BIDI_RULE',
           index: labelStart,
           detail:
-            `holds right-to-left text, and its label '${label}' breaks the Bidi rule: ` +
+            `holds right-to-left text, and its label ${quote(label)} breaks the Bidi rule: ` +
             violation.message,
           idnaViolation: violation,
         };

@@ -30,7 +30,7 @@ import {
   judgeHostName,
   type HostFault,
 } from './hostName.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 declare const mailboxBrand: unique symbol;
 

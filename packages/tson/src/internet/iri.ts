@@ -34,7 +34,8 @@ import {
 } from './errors.js';
 import type { OptionViolation } from './addressParser.js';
 import { charCount } from './idna.js';
-import { codePointName, requireString } from './quote.js';
+import { codePointName, requireString } from './text.js';
+import { quote } from './quoting.js';
 
 declare const iriBrand: unique symbol;
 declare const uriBrand: unique symbol;
@@ -366,7 +367,7 @@ function read(text: string, iri: boolean): IriComponents | IriFault {
 function detail(text: string, iri: boolean, refused: IriFault): string {
   const i = refused.index;
   const codePoint = text.codePointAt(i) ?? 0;
-  const has = `has '${String.fromCodePoint(codePoint)}' at index ${String(i)}`;
+  const has = `has ${quote(String.fromCodePoint(codePoint))} at index ${String(i)}`;
   const named = `has ${codePointName(codePoint)} at index ${String(i)}`;
   switch (refused.reason) {
     case 'NON_ASCII':

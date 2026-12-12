@@ -268,13 +268,13 @@ describe('a reference refused', () => {
 
   it('carries a sentence for a person', () => {
     expect(refusal('http://a:b/').detail).toBe(
-      "has 'b' at index 9 in the port, which is digits only",
+      'has "b" at index 9 in the port, which is digits only',
     );
     expect(refusal('http://[1::2::3]/').detail).toBe(
       "has '[1::2::3]', which is not an IPv6 address (RFC 3986 \u00A73.2.2)",
     );
     expect(refusal('http://h^/').detail).toBe(
-      "has '^' at index 8, which a URI may not hold in the host",
+      'has "^" at index 8, which a URI may not hold in the host',
     );
   });
 

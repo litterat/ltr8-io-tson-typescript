@@ -14,7 +14,7 @@ import {
   type AddressFamily,
   type InternetAddressSyntaxRefusal,
 } from './errors.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 declare const ipv4Brand: unique symbol;
 declare const ipv6Brand: unique symbol;

@@ -1,3 +1,4 @@
+import { quote } from './quoting.js';
 import { uuidVariant, versionField } from './fields.js';
 import type { Uuid } from './uuid.js';
 
@@ -13,9 +14,6 @@ import type { Uuid } from './uuid.js';
  *   Every character before it is as the form requires.
  */
 export type UuidSyntaxReason = 'LENGTH' | 'SEPARATOR' | 'DIGIT';
-
-/** The units of the text a message quotes at most; past that, the length shows the fault. */
-const QUOTED = 40;
 
 /**
  * The option of a parser that refused a UUID, named as the option is, in the order a parser
@@ -66,9 +64,9 @@ export type UuidRefusal = UuidSyntaxRefusal | UuidConstraintRefusal;
  * Thrown by `parseUuid`, and by the `parse` of a parser made by `uuidParser`, when the text is
  * not a UUID's 36-character form, and by nothing else. {@link reason} and {@link index} say what
  * was wrong and where, and are the same in every port of this library. The message is for
- * reading and may change: it quotes at most the first 40 UTF-16 units of a string, or octets of
- * an array, an octet as the character of its value, and shows each one outside printable ASCII,
- * and `"` and `\`, as `\uXXXX`, so that no text can break, forge or reorder a line of a log.
+ * reading and may change: it quotes the text as every `ltr8-*` library does,
+ * its first 40 code points, escaping each control, format and separator character, a lone
+ * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log. An octet is quoted as the character of its value.
  */
 export class UuidSyntaxError extends SyntaxError {
   override readonly name = 'UuidSyntaxError';
@@ -127,7 +125,7 @@ function found(constraint: UuidConstraint, uuid: Uuid): string {
 }
 
 function message(reason: UuidSyntaxReason, index: number, text: string | Uint8Array): string {
-  const quoted = ` in "${quote(text)}"`;
+  const quoted = ` in ${quote(text)}`;
   switch (reason) {
     case 'SEPARATOR':
       return `expected '-' at index ${String(index)}${quoted}`;
@@ -154,23 +152,4 @@ function codePoints(text: string): number {
     count++;
   }
   return count;
-}
-
-/**
- * Escapes by UTF-16 unit and not by code point, so that a lone surrogate, and the half of a pair
- * the 40th unit cuts, are written as what they are. An octet is the character of its value, so
- * one beyond ASCII is written as itself and never as a character it may be part of.
- */
-function quote(text: string | Uint8Array): string {
-  const end = Math.min(text.length, QUOTED);
-  let out = '';
-  for (let i = 0; i < end; i++) {
-    const unit = typeof text === 'string' ? text.charCodeAt(i) : (text[i] ?? 0);
-    if (unit >= 0x20 && unit <= 0x7e && unit !== 0x22 && unit !== 0x5c) {
-      out += String.fromCharCode(unit);
-    } else {
-      out += `\\u${unit.toString(16).toUpperCase().padStart(4, '0')}`;
-    }
-  }
-  return end < text.length ? `${out}...` : out;
 }

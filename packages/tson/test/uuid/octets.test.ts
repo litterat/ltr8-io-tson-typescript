@@ -204,7 +204,7 @@ describe('a UUID read from the octets of its text', () => {
     [
       'beyond ASCII',
       utf8('é81d4fae'),
-      'expected a hexadecimal digit at index 0 in "\\u00C3\\u00A981d4fae"',
+      'expected a hexadecimal digit at index 0 in "\u00c3\u00a981d4fae"',
     ],
     [
       'a line of a log',
@@ -214,7 +214,7 @@ describe('a UUID read from the octets of its text', () => {
     [
       'no UTF-8',
       Uint8Array.from([0xff, 0x00]),
-      'expected a hexadecimal digit at index 0 in "\\u00FF\\u0000"',
+      'expected a hexadecimal digit at index 0 in "\u00ff\\u0000"',
     ],
   ])(
     'the message of a refusal of octets, %s, quotes each as the character of its value',

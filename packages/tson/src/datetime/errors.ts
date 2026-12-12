@@ -1,3 +1,4 @@
+import { quote } from './quoting.js';
 import type { Duration, OffsetDateTime, OffsetTime, Period, PlainDate } from './values.js';
 
 /**
@@ -255,17 +256,13 @@ export type DurationRefusal = SpanSyntaxRefusal | DurationConstraintRefusal;
 /** Why a period parser refused a text, as data, told apart as a {@link DurationRefusal} is. */
 export type PeriodRefusal = SpanSyntaxRefusal | PeriodConstraintRefusal;
 
-/** The UTF-16 units of the text a message quotes at most. */
-const QUOTED = 40;
-
 /**
  * Thrown when text is not a date, a time or a date-time of RFC 3339's form, or names one no
  * value holds. {@link reason} and {@link index} say what was wrong and where, and are the same
  * in every port of this library. {@link detail} and the message are for reading and may change:
- * the message quotes at most the first 40 characters of the text, and shows each one outside
- * printable ASCII, and `"` and `\`, as `\uXXXX`, so that no text can break, forge or reorder a
- * line of a log. Octets are quoted as the characters of their values, an octet past ASCII as
- * `\u0080` to `\u00FF`.
+ * the message quotes the text as every `ltr8-*` library does,
+ * its first 40 code points, escaping each control, format and separator character, a lone
+ * surrogate, `"` and `\`, so that no text can break, forge or reorder a line of a log.
  */
 export class DateTimeSyntaxError extends SyntaxError {
   override readonly name = 'DateTimeSyntaxError';
@@ -288,7 +285,7 @@ export class DateTimeSyntaxError extends SyntaxError {
   readonly detail: string;
 
   constructor(reason: DateTimeSyntaxReason, index: number, detail: string, text: string) {
-    super(`"${quote(text)}" ${detail}`);
+    super(`${quote(text)} ${detail}`);
     this.reason = reason;
     this.index = index;
     this.detail = detail;
@@ -322,7 +319,7 @@ export class SpanSyntaxError extends SyntaxError {
   readonly detail: string;
 
   constructor(reason: SpanSyntaxReason, index: number, detail: string, text: string) {
-    super(`"${quote(text)}" ${detail}`);
+    super(`${quote(text)} ${detail}`);
     this.reason = reason;
     this.index = index;
     this.detail = detail;
@@ -492,22 +489,4 @@ export function shown(text: string, index: number): string {
   return codePoint > 0x20 && codePoint < 0x7f
     ? `'${String.fromCodePoint(codePoint)}'`
     : `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`;
-}
-
-/**
- * Escapes by UTF-16 unit and not by code point, so that a lone surrogate, and the half of a pair
- * the 40th unit cuts, are written as what they are.
- */
-function quote(text: string): string {
-  const end = Math.min(text.length, QUOTED);
-  let out = '';
-  for (let i = 0; i < end; i++) {
-    const unit = text.charCodeAt(i);
-    if (unit >= 0x20 && unit <= 0x7e && unit !== 0x22 && unit !== 0x5c) {
-      out += text.charAt(i);
-    } else {
-      out += `\\u${unit.toString(16).toUpperCase().padStart(4, '0')}`;
-    }
-  }
-  return end < text.length ? `${out}...` : out;
 }

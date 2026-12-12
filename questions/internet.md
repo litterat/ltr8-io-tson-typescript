@@ -516,8 +516,9 @@ error` is false). **Before:** `-1` in each of those places but the mailbox's, wh
 
 - **Java:** `HostSyntaxException` and `IriSyntaxException` build their message as the quoted
   text followed by the detail, raw.
-- **Here:** every message is `not <a thing>: <words> at index N in "<text>"`, the text cut to 40
-  UTF-16 units with every character outside printable ASCII written `\uXXXX`. `HostSyntaxError`
+- **Here:** every message is `not <a thing>: <words> at index N in "<text>"`, the text quoted by
+  the rule every `ltr8-*` library shares (`quoting.ts`): its first 40 code points, each control,
+  format and separator character, a lone surrogate, `"` and `\` escaped. `HostSyntaxError`
   and `IriSyntaxError` also carry `detail`, the Java's sentence unescaped, and `text`.
 - **Why:** the port's rules require a message safe to log. TSON's diagnostics are built from `detail`,
   which is why TSON's messages did not change.

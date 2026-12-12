@@ -12,7 +12,7 @@
  */
 
 import { PunycodeSyntaxError, type PunycodeSyntaxRefusal } from './errors.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 const BASE = 36;
 const T_MIN = 1;

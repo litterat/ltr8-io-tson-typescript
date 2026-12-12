@@ -60,7 +60,9 @@ without network access. They are copies: do not edit them, and move the pin and 
 - **The number grammar is hand-written, one function per ABNF rule, and must not be a host regex.**
   The reference implementation states this explicitly for the benefit of ports: a grammar expressed
   as a regex is expressed in a dialect no other language shares. It is the number library's
-  (`src/number/`): no `RegExp` there, nor in `src/base/`.
+  (`src/number/`): no `RegExp` in its grammar, nor in `src/base/`. The one `RegExp` of each
+  library is `quoting.ts`'s property escape for a refused text's General_Category, which no host
+  answers otherwise and which is no grammar.
 - **The lexer decodes UTF-8 itself and is code-point addressed.** Never index a JS string by UTF-16
   unit to derive a column or an offset. Malformed UTF-8 is an error, never U+FFFD.
 

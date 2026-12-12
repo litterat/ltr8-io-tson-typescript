@@ -24,7 +24,7 @@ import {
   type UriTemplateSyntaxReason,
   type UriTemplateSyntaxRefusal,
 } from './errors.js';
-import { requireString } from './quote.js';
+import { requireString } from './text.js';
 
 /** A level of RFC 6570 section 1.2: what a template's expressions need of a processor. */
 export type UriTemplateLevel = 1 | 2 | 3 | 4;

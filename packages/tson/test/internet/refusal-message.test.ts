@@ -18,8 +18,9 @@ import {
 } from '../../src/internet/index.js';
 
 /**
- * A refusal's message can be logged whatever the text: it quotes at most the first 40 UTF-16
- * units, and shows each one outside printable ASCII, and the quote and backslash, as its escape.
+ * A refusal's message can be logged whatever the text: it quotes at most the first 40 code
+ * points, and shows each control, format and separator character, a lone surrogate, and the quote
+ * and backslash, as its escape.
  */
 function messageOf(parse: () => unknown): string {
   try {
@@ -77,7 +78,7 @@ describe('the message of a refusal', () => {
     [
       'a URI reference',
       () => parseUri('http://h/\u{1D7CF}'),
-      'not a URI reference: non ascii at index 9 in "http://h/\\uD835\\uDFCF"',
+      'not a URI reference: non ascii at index 9 in "http://h/\uD835\uDFCF"',
     ],
     [
       'an IRI reference',
@@ -102,7 +103,7 @@ describe('the message of a refusal', () => {
     [
       'a host name an option refuses',
       () => hostNameParser({ allowIdn: false }).parse('Bücher.example'),
-      '"B\\u00FCcher.example" is an internationalized host name, and only ASCII labels are admitted',
+      '"B\u00FCcher.example" is an internationalized host name, and only ASCII labels are admitted',
     ],
     [
       'a reference an option refuses',
@@ -118,15 +119,15 @@ describe('the message of a refusal', () => {
     },
   );
 
-  it('quotes at most 40 UTF-16 units, the half of a pair as the half it is', () => {
+  it('quotes at most 40 code points, and never cuts a pair', () => {
     expect(messageOf(() => parseMailbox('x'.repeat(40)))).toBe(
       `not a mailbox: expected '@' at index 40 in "${'x'.repeat(40)}"`,
     );
     expect(messageOf(() => parseMailbox('x'.repeat(41)))).toBe(
       `not a mailbox: expected '@' at index 41 in "${'x'.repeat(40)}..."`,
     );
-    expect(messageOf(() => parseMailbox(`${'x'.repeat(39)}\u{1D7CF}`))).toBe(
-      `not a mailbox: expected an atext character, '.' or '@' at index 39 in "${'x'.repeat(39)}\\uD835..."`,
+    expect(messageOf(() => parseMailbox(`${'x'.repeat(39)}\u{1D7CF}y`))).toBe(
+      `not a mailbox: expected an atext character, '.' or '@' at index 39 in "${'x'.repeat(39)}\u{1D7CF}..."`,
     );
   });
 
@@ -155,11 +156,11 @@ describe('the message of a refusal', () => {
     ['a reference parser', uriParser({ schemes: ['https'], allowFragment: false }).parse],
   ];
 
-  it.each(parsers)('of %s is printable ASCII and short, whatever the text', (_name, parse) => {
+  it.each(parsers)('of %s is log-safe and short, whatever the text', (_name, parse) => {
     for (const text of hostile) {
       for (const candidate of [text, `${text}@b`, `10.0.0.0/8${text}`, `http://h/#${text}`]) {
         const message = messageOf(() => parse(candidate));
-        expect(message).toMatch(/^[ -~]*$/u);
+        expect(message).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u);
         expect(message.length).toBeLessThan(400);
       }
     }
