@@ -293,12 +293,15 @@ export function parseMailbox(text: string): Mailbox {
   return SMTP.parse(text);
 }
 
-/** The mailbox as {@link parseMailbox} reads it, or `undefined`; throws nothing. */
+/**
+ * The mailbox as {@link parseMailbox} reads it, or `undefined`; throws nothing on a supported
+ * runtime.
+ */
 export function tryParseMailbox(text: string): Mailbox | undefined {
   return SMTP.tryParse(text);
 }
 
-/** Whether {@link parseMailbox} would return a mailbox; throws nothing. */
+/** Whether {@link parseMailbox} would return a mailbox; throws nothing on a supported runtime. */
 export function isValidMailbox(text: string): boolean {
   return SMTP.isValid(text);
 }

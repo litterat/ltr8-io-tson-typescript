@@ -18,9 +18,10 @@
  *
  * **One Unicode version judges.** Every property a verdict reads but NFC is of
  * `IDNA_UNICODE_VERSION`, the tables', and a code point a U-label holds is asked first whether
- * that version assigns it. NFC is the runtime's, so a label beyond ASCII is not judged on a
- * runtime whose Unicode data is older than the tables: every read of one, `tryParse...` and
- * `isValid...` among them, throws an `Error` saying so.
+ * that version assigns it. NFC is the runtime's, so a runtime whose Unicode data is older than the
+ * tables is not supported, the supported being Node 24, Chrome or Edge 143, Firefox 134, and
+ * Safari on macOS 15.4 or iOS 18.4. There a label beyond ASCII is not judged, and every read of
+ * one, `tryParse...` and `isValid...` among them, throws an `Error` saying so.
  */
 
 import { nfc } from '@ltr8/unicode-identifier';
@@ -467,14 +468,17 @@ export function parseHostName(text: string): HostName {
   return judged.unicode as HostName;
 }
 
-/** The name `text` spells as {@link parseHostName} reads it, or `undefined`; throws nothing. */
+/**
+ * The name `text` spells as {@link parseHostName} reads it, or `undefined`; throws nothing on a
+ * supported runtime.
+ */
 export function tryParseHostName(text: string): HostName | undefined {
   if (typeof text !== 'string') return undefined;
   const judged = judgeHostName(text);
   return isRefusal(judged) ? undefined : (judged.unicode as HostName);
 }
 
-/** Whether {@link parseHostName} would return a name; throws nothing. */
+/** Whether {@link parseHostName} would return a name; throws nothing on a supported runtime. */
 export function isValidHostName(text: string): boolean {
   return typeof text === 'string' && !isRefusal(judgeHostName(text));
 }

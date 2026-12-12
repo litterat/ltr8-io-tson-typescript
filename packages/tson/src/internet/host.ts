@@ -117,14 +117,17 @@ export function parseHost(text: string): Host {
   return judged;
 }
 
-/** The host `text` names as {@link parseHost} reads it, or `undefined`; throws nothing. */
+/**
+ * The host `text` names as {@link parseHost} reads it, or `undefined`; throws nothing on a
+ * supported runtime.
+ */
 export function tryParseHost(text: string): Host | undefined {
   if (typeof text !== 'string') return undefined;
   const judged = judgeHost(text);
   return isRefusal(judged) ? undefined : judged;
 }
 
-/** Whether {@link parseHost} would return a host; throws nothing. */
+/** Whether {@link parseHost} would return a host; throws nothing on a supported runtime. */
 export function isValidHost(text: string): boolean {
   return typeof text === 'string' && !isRefusal(judgeHost(text));
 }

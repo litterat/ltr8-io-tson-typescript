@@ -336,6 +336,12 @@ where the suite's confidence rests on it.
   a host whose Unicode data is older than 16.0: every read of one, `tryParseHostName` and
   `isValidHostName` among them, throws an `Error` saying so. The host's version is
   `@ltr8/unicode-identifier`'s `hostUnicodeVersion()`, asked once, at the first such label.
+- **An older host is not supported**, by the owner's ruling: the library cannot know every
+  behaviour of an earlier host, so the throw stands, `tryParse...` and `isValid...` included,
+  and the README states the runtimes supported, those of Unicode 16.0: Node 24, Chrome or Edge
+  143 (ICU 77), Firefox 134 (ICU 76), and Safari on macOS 15.4 or iOS 18.4, whose data is the
+  system's. The module's TSDoc says so, and each `tryParse...` and `isValid...` reading a host
+  name throws nothing on a supported runtime.
 - **Not of 16.0:** the joining type and the virama class the rules for ZWNJ and ZWJ read are
   `@ltr8/unicode-identifier`'s tables, of Unicode 18.0, read only for a code point the host
   assigns, the joining type's Transparent default read from the host's General_Category. A code

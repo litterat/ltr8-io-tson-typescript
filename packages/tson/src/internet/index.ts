@@ -19,8 +19,11 @@
  *
  * A host name is judged by IDNA2008 as it stands at one Unicode version,
  * {@link IDNA_UNICODE_VERSION}, whatever the runtime's own, for every property but NFC, which is
- * the runtime's. A label beyond ASCII is not judged on a runtime whose Unicode data is older than
- * that version: every read of one throws an `Error` saying so.
+ * the runtime's. The runtimes supported are those whose Unicode data is at least that version:
+ * Node 24, Chrome or Edge 143, Firefox 134, and Safari on macOS 15.4 or iOS 18.4, Safari taking
+ * its data from the system. On an older runtime a label beyond ASCII is not judged, and every
+ * read of one, `tryParse...` and `isValid...` among them, throws an `Error` saying so; nothing
+ * else is promised there.
  *
  * This is the whole surface, an explicit list.
  */
