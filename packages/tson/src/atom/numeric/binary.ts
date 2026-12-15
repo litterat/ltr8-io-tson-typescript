@@ -32,7 +32,7 @@ import {
 } from '../../core/errors.js';
 import type { BytesEncoding, BytesType } from '../../schema/meta/atoms-bytes.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The library's name for each alphabet the `encoding` selector names: `HEX` is RFC 4648's base16. */
 const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {

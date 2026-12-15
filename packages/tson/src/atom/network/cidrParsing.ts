@@ -58,7 +58,7 @@ import {
   tryParseIpv4Network,
   tryParseIpv6Network,
 } from '../../internet/index.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The network `text` spells in the family of that width, or `undefined` where it is none. */
 function tryParseNetwork(text: string, addressBits: 32 | 128): CidrNetwork | undefined {

@@ -21,7 +21,7 @@ import { compareRationals, rationalFormToRational, rationalText } from '../../nu
 import type { RationalType } from '../../schema/meta/atoms-numeric.js';
 import type { Rational } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `rational_type` instance -- `rational =>

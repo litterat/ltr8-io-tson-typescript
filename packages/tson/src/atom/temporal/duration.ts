@@ -39,7 +39,7 @@ import type { TsonDuration } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, coherent, limitOf, offGrid, offStep, spanBound } from './facets.js';
 import { writeDurationNanoseconds } from './host.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** 2^63 - 1: the widest nanosecond magnitude a duration carries (§5.4). */
 const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;

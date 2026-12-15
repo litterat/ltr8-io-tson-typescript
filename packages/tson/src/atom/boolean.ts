@@ -21,7 +21,7 @@
  */
 import { TsonAtomValidationError } from '../core/errors.js';
 import type { AtomToken, AtomType } from './contract.js';
-import { quote } from '../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 const MEMBERSHIP = 'one of (true, false)';
 

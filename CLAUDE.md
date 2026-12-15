@@ -31,8 +31,8 @@ port is written against:
   `resolver`, `vocabulary` and `identity`) and Class 2 (1168: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
-- `.references/hubs/ltr8-<name>` — the hub of each of the eight libraries under
-  `packages/tson/src/`, for its `conformance/cases/`: 31,418 stated cases that every port of a
+- `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under
+  `packages/tson/src/`, for its `conformance/cases/`: 21,848 stated cases that every port of a
   library answers alike. **Pinned**, each to a commit of its `main`. The contract of a suite is
   the section between the `common` markers of a hub's `conformance/cases/README.md`, and
   `packages/tson/test/hub/suite.ts` is that contract's reader.
@@ -51,9 +51,9 @@ without network access. They are copies: do not edit them, and move the pin and 
 ## Hard constraints
 
 - **The runtime dependencies of `@ltr8/tson` are `@ltr8/*` libraries and nothing else.** Any of
-  them may be one, without limit of number: `@ltr8/iregex` and `@ltr8/unicode-identifier` are, and
-  each library under `src/` becomes one once its package is published. No other runtime dependency
-  is added. Dev dependencies are fine.
+  them may be one, without limit of number: `@ltr8/iregex`, `@ltr8/unicode-identifier` and
+  `@ltr8/unicode-units` are, and each library under `src/` becomes one once its package is
+  published. No other runtime dependency is added. Dev dependencies are fine.
 - **Node 24+ and modern browsers.** No `DOM` lib in the type configuration, no Node built-ins in code
   that must run in a browser. Platform-specific pieces go behind conditional exports.
 - **Streaming is non-negotiable.** Memory is proportional to nesting depth. Nothing materialises a
@@ -178,26 +178,15 @@ weight:
   reference's, what is not done, and each question that waits on the owner or on the hub that
   manages its ports; `questions/README.md` what the seven share.
 
-- `src/unicode-units` is the library `ltr8-unicode-units`, the counterpart of the reference's
-  module of that name, held here as the seven are until it is published as
-  `@ltr8/unicode-units`: a text's length and its bounds in code points, UTF-8 bytes and UTF-16
-  units, UTF-8 judged and decoded without substitution, and refused text quoted by one rule whose
-  escape set is frozen. It is the bottom of the family: it imports nothing, and asks the host no
-  Unicode property, so it answers alike on every runtime. Its `index.ts` exports only the
-  questions its hub's cases ask of every port; the rest of a module is marked `@internal`. TSON's
-  atoms quote the text a refusal names through its `quote` and count a length through
-  `codePointLength`, the identity rules decode percent-encoded UTF-8 through it, and a diagnostic
-  restates a UTF-16 index in code points through its `codePointIndex`. The seven do not import it
-  yet. `questions/unicode-units.md` records its rulings.
-
-  Its `decodeUtf8` is the one exception, by the owner's ruling, to "no DOM API": it decodes
-  through the host's strict `TextDecoder` (the Encoding Standard's, not the DOM's, though
-  TypeScript declares it only in the DOM lib), many times faster than a scan on ASCII. The
-  exception is held narrow: the type is declared in `utf8.ts` as far as it is used, never by
-  adding a lib; the decoder is looked for on `globalThis`, and a host without one, or one that
-  cannot read the bytes, decodes by the library's own scan; and a refusal is always the scan's,
-  since `TextDecoder` names no reason and no position. A test holds the two paths to the same
-  answers. Nothing else in a library, and nothing in the lexer, uses a host decoder.
+- TSON depends on `@ltr8/unicode-units`, the library `ltr8-unicode-units`: a text's length and
+  its bounds in code points, UTF-8 bytes and UTF-16 units, UTF-8 judged and decoded without
+  substitution, and refused text quoted by one rule. Any module may import it, since it names
+  nothing of TSON. TSON's atoms quote the text a refusal names through its `quote` and count a
+  length through `codePointLength`, the identity rules decode percent-encoded UTF-8 through it,
+  and a diagnostic restates a UTF-16 index in code points through its `codePointIndex`. The
+  seven do not import it yet. Nothing in a library here, and nothing in the lexer, uses a host
+  decoder: the lexer decodes UTF-8 itself (above). `questions/unicode-units.md` records the
+  rulings TSON took it under.
 
 ## Conventions
 

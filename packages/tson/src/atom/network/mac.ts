@@ -25,7 +25,7 @@ import { tryParseEui48 } from '../../internet/index.js';
 import type { MacType } from '../../schema/meta/atoms-network.js';
 import type { MacAddress } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 function toLowercaseHexPair(byte: number): string {
   return byte.toString(16).padStart(2, '0');

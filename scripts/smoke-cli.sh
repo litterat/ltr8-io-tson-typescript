@@ -122,11 +122,11 @@ JS
 node check.mjs || fail "ESM import of the published package failed"
 node check.cjs || fail "CJS require of the published package failed"
 
-echo "==> two runtime dependencies, which have none"
+echo "==> three runtime dependencies, which have none"
 count="$(node -e "
 const l = require('./package-lock.json');
 console.log(Object.keys(l.packages).filter((k) => k.startsWith('node_modules/')).length);
 ")"
-[ "$count" -eq 4 ] || fail "installing pulled in $count packages, expected exactly 4 (the two own packages, @ltr8/iregex and @ltr8/unicode-identifier)"
+[ "$count" -eq 5 ] || fail "installing pulled in $count packages, expected exactly 5 (the two own packages, @ltr8/iregex, @ltr8/unicode-identifier and @ltr8/unicode-units)"
 
 echo "smoke-cli: OK"

@@ -30,7 +30,7 @@ import {
 import type { FloatFormat, FloatType } from '../../schema/meta/atoms-numeric.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { decimalOf } from './decimalMath.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 const FLOAT32_MIN_NORMAL = 2 ** -126;
 const FLOAT64_MIN_NORMAL = 2 ** -1022;

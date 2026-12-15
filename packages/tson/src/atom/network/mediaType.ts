@@ -38,7 +38,7 @@ import {
 } from '../../http/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** A media type, read: the value of a `!media_type` atom. */
 export interface MediaTypeValue {

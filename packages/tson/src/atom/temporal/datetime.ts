@@ -21,7 +21,7 @@ import type { PlainDateTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
 import { hostDateTime, libraryTime, readLibraryDateTime, writeDateTime } from './host.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `datetime_type` instance. `typeRef` names

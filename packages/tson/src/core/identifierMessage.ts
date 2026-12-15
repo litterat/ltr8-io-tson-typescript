@@ -1,5 +1,5 @@
 import { type Violation } from '@ltr8/unicode-identifier';
-import { codePointIndex } from '../unicode-units/index.js';
+import { codePointIndex } from '@ltr8/unicode-units';
 
 /**
  * The message of an identifier violation as a diagnostic states it: the character's place

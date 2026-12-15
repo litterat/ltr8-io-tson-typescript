@@ -33,7 +33,7 @@ import {
   type HostName,
 } from '../../internet/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The outcome of reading text under a grammar: the value, or why the text is not one. */
 export type Syntax<T> =

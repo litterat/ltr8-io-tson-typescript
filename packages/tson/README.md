@@ -3,8 +3,9 @@
 A TypeScript implementation of **TSON** (Typed Schema Object Notation) — a streaming parser, schema
 compiler and validator for a typed, human-readable data format.
 
-**Two runtime dependencies**, the I-Regexp library `@ltr8/iregex` and the Unicode identifier
-library `@ltr8/unicode-identifier`, which have none of their own. Node 24+ and modern browsers.
+**Three runtime dependencies**, the I-Regexp library `@ltr8/iregex`, the Unicode identifier
+library `@ltr8/unicode-identifier` and the Unicode units library `@ltr8/unicode-units`, which have
+none of their own. Node 24+ and modern browsers.
 
 ```bash
 npm install @ltr8/tson

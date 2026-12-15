@@ -44,7 +44,7 @@ import { isIriReference } from '../atom/network/uri.js';
 import { isUcscharCode } from '../atom/network/uriGrammar.js';
 import { parseHostText, type HostValue } from '../atom/network/host.js';
 import { nfc } from '@ltr8/unicode-identifier';
-import { decodeUtf8, Utf8SyntaxError } from '../unicode-units/index.js';
+import { decodeUtf8, Utf8SyntaxError } from '@ltr8/unicode-units';
 
 const UNRESERVED = new Set(
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split(''),

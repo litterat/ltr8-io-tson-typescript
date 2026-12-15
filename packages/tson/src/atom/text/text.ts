@@ -44,7 +44,7 @@ import type { AtomToken, AtomType } from '../contract.js';
 import { nfc, normalize } from '@ltr8/unicode-identifier';
 import { describeToken } from '../describeToken.js';
 import { parseRegex } from '../../pattern/index.js';
-import { codePointLength, quote } from '../../unicode-units/index.js';
+import { codePointLength, quote } from '@ltr8/unicode-units';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `text_type` instance -- `text =>

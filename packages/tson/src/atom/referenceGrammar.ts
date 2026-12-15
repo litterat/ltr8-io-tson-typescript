@@ -16,7 +16,7 @@
 import { TsonAtomParseError } from '../core/errors.js';
 import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
-import { quote } from '../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The `expected` fragment every failure of this grammar reports. */
 const A_REFERENCE = 'a reference';
