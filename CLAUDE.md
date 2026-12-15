@@ -32,7 +32,7 @@ port is written against:
   `main` turned this repo's CI red on an upstream commit with no change here.
 
 - `.references/hubs/ltr8-<name>` — the hub of each of the eight libraries under
-  `packages/tson/src/`, for its `conformance/cases/`: 31,418 stated cases that every port of a
+  `packages/tson/src/`, for its `conformance/cases/`: 31,518 stated cases that every port of a
   library answers alike. **Pinned**, each to a commit of its `main`. The contract of a suite is
   the section between the `common` markers of a hub's `conformance/cases/README.md`, and
   `packages/tson/test/hub/suite.ts` is that contract's reader.

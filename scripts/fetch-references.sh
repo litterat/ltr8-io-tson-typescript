@@ -76,7 +76,7 @@ fetch_pinned hubs/ltr8-datetime    "$HUB_ORG/ltr8-datetime"    "a0ccfe5180788112
 fetch_pinned hubs/ltr8-http        "$HUB_ORG/ltr8-http"        "3f2d80f2bc717524859a7a7ce462284cfd945083"
 fetch_pinned hubs/ltr8-jsonpointer "$HUB_ORG/ltr8-jsonpointer" "8b405e296c18b54246307014db9fd344c4cecba0"
 fetch_pinned hubs/ltr8-internet    "$HUB_ORG/ltr8-internet"    "8b520a537fcc159323e56a5eda123663646627c4"
-fetch_pinned hubs/ltr8-unicode-units "$HUB_ORG/ltr8-unicode-units" "6ca3ab2134523a0292abbdaa280d4042a9c070e3"
+fetch_pinned hubs/ltr8-unicode-units "$HUB_ORG/ltr8-unicode-units" "2a08164bdedf797da2d662dc1197bc589b77cb35"
 
 echo
 echo "References ready in .references/"

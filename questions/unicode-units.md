@@ -166,7 +166,7 @@ and what each does without it.
 - **A dependency of the seven** (the owner's ruling): each of the seven will depend on
   `@ltr8/unicode-units`, in place of its own copies (below). That is a pass across every
   language's ports, made by the hub's maintainers, not by this repository.
-- **The hub.** Its suite of 9,570 cases is merged into `ltr8-unicode-units`, and
+- **The hub.** Its suite of 9,670 cases is merged into `ltr8-unicode-units`, and
   `test/hub/unicode-units.test.ts` asks every case of every read here, at the commit
   `scripts/fetch-references.sh` pins.
 
