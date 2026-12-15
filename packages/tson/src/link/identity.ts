@@ -44,7 +44,7 @@ import { isIriReference } from '../atom/network/uri.js';
 import { isUcscharCode } from '../atom/network/uriGrammar.js';
 import { parseHostText, type HostValue } from '../atom/network/host.js';
 import { nfc } from '@ltr8/unicode-identifier';
-import { decodeUtf8, isValidUtf8 } from '../unicode-units/index.js';
+import { decodeUtf8, Utf8SyntaxError } from '../unicode-units/index.js';
 
 const UNRESERVED = new Set(
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split(''),
@@ -214,14 +214,17 @@ function readPath(reference: string, written: string): string {
       bytes.push(octetAt(reference, written, end));
       end += 3;
     }
-    const octets = Uint8Array.from(bytes);
-    if (!isValidUtf8(octets)) {
+    let decoded: string;
+    try {
+      decoded = decodeUtf8(Uint8Array.from(bytes));
+    } catch (error) {
+      if (!(error instanceof Utf8SyntaxError)) throw error;
       throw new TsonSchemaValidationError(
         `'${reference}' percent-encodes '${written.slice(i, end)}', which is not the UTF-8 of any ` +
           'character, so the reference has no IRI form',
       );
     }
-    for (const character of decodeUtf8(octets)) {
+    for (const character of decoded) {
       const codePoint = character.codePointAt(0) ?? 0;
       if (!isUcscharCode(codePoint) || isBidiFormatting(codePoint)) {
         throw new TsonSchemaValidationError(

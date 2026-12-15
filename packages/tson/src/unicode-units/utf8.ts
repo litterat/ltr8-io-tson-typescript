@@ -150,10 +150,10 @@ export function utf8SequenceLength(
 
 /**
  * Where the code point at `codePointIndex` of the text that `octets`, or their range from `from`
- * to `to`, encode starts, as an index of a byte of `octets`, or `to` for the index just past the range's last
- * code point. It is the index bytes take for a position stated in code points. `codePointIndex`
- * counts from `from`, and each maximal subpart that is not UTF-8 is a code point of its own, as
- * {@link codePointLength} counts them. Each call reads the range from `from`.
+ * to `to`, encode starts, as an index of a byte of `octets`, or `to` for the index just past the
+ * range's last code point. It is the index bytes take for a position stated in code points.
+ * `codePointIndex` counts from `from`, and each maximal subpart that is not UTF-8 is a code point
+ * of its own, as {@link codePointLength} counts them. Each call reads the range from `from`.
  *
  * @throws TypeError if `octets` is not a `Uint8Array`
  * @throws RangeError if `codePointIndex` is not an integer from 0 to the range's number of code

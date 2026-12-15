@@ -55,10 +55,11 @@ export function isLoneSurrogateAt(text: string, index: number): boolean {
 }
 
 /**
- * Where the code point at `codePointIndex` of `text`, or of its range from `from` to `to`, starts, as an index into
- * `text` in UTF-16 code units, or `to` for the index just past the range's last code point. It is
- * the index a string takes for a position stated in code points. `codePointIndex` counts from
- * `from`, and a lone surrogate is a code point of its own. Each call reads the range from `from`.
+ * Where the code point at `codePointIndex` of `text`, or of its range from `from` to `to`, starts,
+ * as an index into `text` in UTF-16 code units, or `to` for the index just past the range's last
+ * code point. It is the index a string takes for a position stated in code points.
+ * `codePointIndex` counts from `from`, and a lone surrogate is a code point of its own. Each call
+ * reads the range from `from`.
  *
  * @throws TypeError if `text` is not a string
  * @throws RangeError if `codePointIndex` is not an integer from 0 to the range's number of code
@@ -74,7 +75,8 @@ export function utf16Index(text: string, ...args: readonly number[]): number {
   if (index < 0) {
     throw new RangeError(
       `the code-point index ${String(codePointIndex)} is past the ` +
-        `${String(codePointCount(text, from, to))} code points from ${String(from)} to ${String(to)}`,
+        `${String(codePointCount(text, from, to))} code points ` +
+        `from ${String(from)} to ${String(to)}`,
     );
   }
   return index;
