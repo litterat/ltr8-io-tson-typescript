@@ -29,7 +29,7 @@ import {
   readNetworkText,
   validateNetwork,
 } from './cidrParsing.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 function malformed(typeRef: string, text: string): TsonAtomParseError {
   return new TsonAtomParseError(

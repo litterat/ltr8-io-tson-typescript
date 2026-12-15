@@ -41,7 +41,8 @@ suspension cannot be reintroduced locally.
 **No regex in the grammar.** The number grammar is hand-written, one function per ABNF rule. The
 reference states this explicitly for the benefit of ports.
 
-**Two runtime dependencies, `@ltr8/iregex` and `@ltr8/unicode-identifier`.** Not a third, for any reason.
+**The runtime dependencies are `@ltr8/*` libraries and nothing else**, as `CLAUDE.md` states:
+today `@ltr8/iregex`, `@ltr8/unicode-identifier` and `@ltr8/unicode-units`.
 
 # Tests
 

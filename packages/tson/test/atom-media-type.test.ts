@@ -10,7 +10,7 @@ import {
   parseMediaType,
   parseMediaTypeText,
 } from '../src/atom/network/index.js';
-import { quote } from '../src/unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 function refusal(text: string): string {
   try {

@@ -40,7 +40,7 @@ import {
   type HostnameValue,
   type Syntax,
 } from './hostName.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** An IPv4 or IPv6 address as a host, compared by its family and octets. */
 export interface HostAddressValue {

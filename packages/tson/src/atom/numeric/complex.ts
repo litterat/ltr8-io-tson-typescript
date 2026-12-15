@@ -26,7 +26,7 @@ import {
 import type { Complex, TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { heldExactly, writeDecimal } from './decimalMath.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 const ZERO: TsonDecimal = { unscaled: 0n, exponent: 0 };
 

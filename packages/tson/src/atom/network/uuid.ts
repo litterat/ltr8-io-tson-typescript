@@ -45,7 +45,7 @@ import {
 import type { Uuid } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { coherent } from '../temporal/facets.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * Where the text stopped being a UUID's. The index is of a character every one before which is

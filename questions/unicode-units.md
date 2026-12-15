@@ -1,21 +1,21 @@
 # unicode-units
 
-A proposed eighth library, `ltr8-unicode-units`: the Unicode functions that TSON and the seven
-libraries each write for themselves today, held once. The name is the owner's choice: the library
-counts and reads text in Unicode's units (code points, UTF-8 bytes, UTF-16 units), and the name
-leaves out what it does not do, such as graphemes, normalization, case and character properties,
-as `ltr8-unicode-identifier` beside it does those. It is at `packages/tson/src/unicode-units/`,
-held as the seven are. It was written without reading `ltr8-io-tson-java`'s version of the same
-library, then compared with it, and reviewed from the point of view of a developer using it for
-other work.
+The eighth library, `ltr8-unicode-units`, published as `@ltr8/unicode-units`, on which
+`@ltr8/tson` depends (`^1.0.0`): the Unicode functions that TSON and the seven libraries each
+wrote for themselves, held once. The name is the owner's choice: the library counts and reads
+text in Unicode's units (code points, UTF-8 bytes, UTF-16 units), and the name leaves out what it
+does not do, such as graphemes, normalization, case and character properties, as
+`ltr8-unicode-identifier` beside it does those. Its surface, its tests and its hub's cases are its
+own repository's; this file records the rulings TSON took it under, and what in TSON and the
+seven it could still replace.
 
-TSON takes it as the reference does: the atoms quote the text a refusal names through `quote`,
-where they quoted it whole and unescaped between single quotes, and count a length through
-`codePointLength`, as the coherence checks count an enum member's; the identity rules decode
-percent-encoded UTF-8 through `isValidUtf8` and `decodeUtf8`, in place of a decoder of their own.
-A fetched schema document reaches the lexer as its bytes, which refuses one that is not UTF-8
-([TSON-DATA] §7.1), so the reference's change to its schema sources needs none here; a test holds
-it. The seven may not import it under the port's rules as they stand.
+TSON takes it as the reference does: the atoms quote the text a refusal names through `quote`
+and count a length through `codePointLength`, as the coherence checks count an enum member's;
+the identity rules decode percent-encoded UTF-8 through `decodeUtf8`, refused by
+`Utf8SyntaxError`, in place of a decoder of their own; and `core/identifierMessage.ts` restates a
+UTF-16 index in code points through `codePointIndex`. A fetched schema document reaches the lexer
+as its bytes, which refuses one that is not UTF-8 ([TSON-DATA] §7.1), so the reference's change
+to its schema sources needs none here; a test holds it. The seven do not import it yet.
 
 ## The surface
 
@@ -24,29 +24,17 @@ is `from` (included) to `to` (excluded), defaulting to the whole input. A range 
 of the input is a `RangeError`, and an input of the wrong type a `TypeError`. No Unicode property
 of the host is read.
 
-The modules are the Java's classes, split by the unit they count in, with the Java's names
-beside each (the owner approved the split). A module exports plain functions whose names carry
-the unit, as the family's names do, rather than a namespace object; each reads through the
-internal `sequences.ts` alone, as the Java's classes read through its package-private
-`Sequences`, and none calls another's public function.
+At 1.0.0 the package exports, grouped by the unit each counts in:
 
-The library exports the shared questions and nothing else (the owner's ruling: for a library
-this stable, every export is a promise every port keeps).
+| Unit        | Exported                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code points | `codePointLength`, `isLongerThanCodePoints`, `isShorterThanCodePoints`, `codePointAt`, `codePointBefore`, `nextCodePointIndex`, `previousCodePointIndex`, `codePointIndex`            |
+| UTF-8       | `utf8Length`, `isLongerThanUtf8Bytes`, `isShorterThanUtf8Bytes`, `isValidUtf8`, `checkUtf8`, `decodeUtf8`, `utf8Refusal`, `utf8Index`, `Utf8SyntaxError`, `Utf8Reason`, `Utf8Refusal` |
+| UTF-16      | `utf16Length`, `loneSurrogateIndex`, `utf16Index`                                                                                                                                     |
+| Quoting     | `quote`, `escape`, `codePointName`                                                                                                                                                    |
 
-| Module          | Exported                                                                                                                                                                              | Java                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `codePoints.ts` | `codePointLength`, `isLongerThanCodePoints`, `isShorterThanCodePoints`, `codePointAt`, `codePointIndex`                                                                               | `CodePoints.length`, `isLongerThan`, `isShorterThan`, `at`, `index`                           |
-| `utf8.ts`       | `utf8Length`, `isLongerThanUtf8Bytes`, `isShorterThanUtf8Bytes`, `isValidUtf8`, `checkUtf8`, `decodeUtf8`, `utf8Refusal`, `utf8Index`, `Utf8SyntaxError`, `Utf8Reason`, `Utf8Refusal` | `Utf8.length`, `isLongerThan`, `isShorterThan`, `isValid`, `check`, `decode`, `read`, `index` |
-| `utf16.ts`      | `utf16Length`, `loneSurrogateIndex`, `utf16Index`                                                                                                                                     | `Utf16.length`, `loneSurrogateIndex`, `index`                                                 |
-| `quote.ts`      | `quote`                                                                                                                                                                               | `Quote.of`                                                                                    |
-
-Held unexported, each marked `@internal` in its module for the library's own use and its tests,
-until the owner decides whether a caller needs one as a shared question (below):
-`codePointBefore`, `nextCodePointIndex`, `previousCodePointIndex`, `codePointOfPair`,
-`utf16LengthOf`, `utf8LengthOf`, `MAX_CODE_POINT`, `isScalarValue` and the surrogate predicates;
-`isLoneSurrogateAt`; `tryDecodeUtf8`,
-`utf8SequenceLength`, `encodeUtf8`; `codePointName`, `QUOTE_BOUND`; `isAscii`,
-`asciiLowerCase`.
+A backward step, `codePointBefore` and `previousCodePointIndex`, takes `(text, index)` or
+`(text, from, index)`, the range's start before the index. TSON calls neither.
 
 The bounded checks take `(text, limit)` or `(text, from, to, limit)`, as
 `docs/length-limits.md` of `ltr8-io-standards` names them. Each settles from the length in UTF-16
@@ -110,16 +98,15 @@ Java side's changes on 2026-12-15:
   `utf8.ts` as far as it is used, the decoder is looked for on `globalThis` at each call, and a
   host without one, or a decoder that cannot read the bytes (a view of shared memory), falls
   back to the scan. A refusal is always the scan's, which alone names the reason and the index.
-  `utf8.test.ts` holds both paths to the same answers over every run of one or two bytes and
-  4,000 random runs, and the hub test asks every case of each path, as the hub's surface asks
-  of a port that falls back.
+  The library's own tests hold both paths to the same answers, and ask every hub case of each.
+  The exception is the package's: nothing in TSON uses a host decoder.
 - **The reason without an error** (the owner's ruling): the reference's `Utf8.read(octets, value,
 refusal)`, the family's refusal-function form, hands the reason, the index and the length to a
   function of the caller's and builds an exception only in `throwing()`. The TypeScript family's
   form of the same question is `<x>Refusal`, the refusal as frozen data or `undefined`, as
   `CLAUDE.md` states it, so here it is `utf8Refusal(octets, from?, to?)`, which `checkUtf8` and
   `decodeUtf8` throw the error made from, so the three cannot disagree;
-  `new Utf8SyntaxError(refusal, octets)` words its message.
+  `new Utf8SyntaxError(refusal)` words its message, which names no byte.
 - **A limit below zero is answered, not refused** (the owner's ruling). Every count is more
   than a negative `max`, and none is fewer than a `min` of zero or below, for code points and
   UTF-8 bytes, of strings and of bytes. A limit that is not a safe integer is still refused.
@@ -133,42 +120,41 @@ refusal)`, the family's refusal-function form, hands the reason, the index and t
   escapes are decoded, a library's own escapes counted as written, and resource limits in the
   input's bytes as written.
 
-## The internal functions, and who would call them
+## What else it could serve, and what is not exported
 
-TSON imports only exported questions. The callers of an internal function would be the copies
-TSON and the seven keep today, each replaced when it takes the library; these are those copies,
-and what each does without it.
+The copies TSON and the seven keep of a function the library has, each replaced when it takes
+the library, and what each does where the function is not exported.
 
-- **`codePointName`** (`U+XXXX`): `internet/text.ts`, `http/errors.ts` `codePoint`,
+- **`codePointName`** (`U+XXXX`), exported: `internet/text.ts`, `http/errors.ts` `codePoint`,
   `datetime/errors.ts` `shown`, `io/utf8.ts` `hexCodePoint`, and inline in `json/write.ts` and
-  `lexer/lexer.ts`, all for messages. Without it, each keeps a one-line formatter.
-- **`tryDecodeUtf8`, `utf8SequenceLength`**: `jsonpointer/scan.ts` steps through a pointer's
-  octets a sequence at a time, its own syntax checks between them. Without them, it asks the
-  exported `utf8Refusal` for the first sequence that is not UTF-8, as `link/identity.ts` asks
-  `isValidUtf8` before `decodeUtf8`.
-- **`encodeUtf8`**: `io/utf8.ts` `encodeUtf8`, for the writer and the identity hash. Without it,
-  TSON keeps its own: no `TextEncoder` type is declared without the DOM lib.
-- **Stepping by code point** (`codePointBefore`, `nextCodePointIndex`): `internet/idna.ts`, and
-  `> 0xffff ? 2 : 1` after `codePointAt` in `core/identifier.ts`, `core/restrictionUnit.ts`,
-  `internet/hostName.ts` and three times in `internet/uriTemplate.ts`. Without them, the step stays
-  inline beside the exported `codePointAt`.
-- **The surrogate predicates, `isLoneSurrogateAt`**: `lexer/lexer.ts`, `json/lexer.ts`,
-  `jsonpointer/scan.ts`, `json/write.ts` `isUnpairedSurrogate`, and inline in some twenty files.
-  Without them, the range checks stay inline; `loneSurrogateIndex` covers `internet/mailbox.ts`.
-- **`isAscii`, `asciiLowerCase`**: `http/chars.ts`, `internet/hostName.ts`, `internet/iri.ts`.
-  Without them, each keeps its loop.
+  `lexer/lexer.ts`, all for messages.
+- **`tryDecodeUtf8`, `utf8SequenceLength`**, internal: `jsonpointer/scan.ts` steps through a
+  pointer's octets a sequence at a time, its own syntax checks between them. Without them, it
+  asks the exported `utf8Refusal` for the first sequence that is not UTF-8.
+- **`encodeUtf8`**, internal: `io/utf8.ts` `encodeUtf8`, for the writer and the identity hash.
+  Without it, TSON keeps its own: no `TextEncoder` type is declared without the DOM lib.
+- **Stepping by code point** (`codePointBefore`, `nextCodePointIndex`, `previousCodePointIndex`),
+  exported: `internet/idna.ts`, and `> 0xffff ? 2 : 1` after `codePointAt` in
+  `core/identifier.ts`, `core/restrictionUnit.ts`, `internet/hostName.ts` and three times in
+  `internet/uriTemplate.ts`. A backward step's range comes before its index.
+- **The surrogate predicates, `isLoneSurrogateAt`**, internal: `lexer/lexer.ts`,
+  `json/lexer.ts`, `jsonpointer/scan.ts`, `json/write.ts` `isUnpairedSurrogate`, and inline in
+  some twenty files. Without them, the range checks stay inline; `loneSurrogateIndex` covers
+  `internet/mailbox.ts`.
+- **`isAscii`, `asciiLowerCase`**, internal: `http/chars.ts`, `internet/hostName.ts`,
+  `internet/iri.ts`. Without them, each keeps its loop.
 - **`QUOTE_BOUND`, `codePointOfPair`, `utf16LengthOf`, `utf8LengthOf`,
-  `MAX_CODE_POINT`, `isScalarValue`**: no caller outside the copies of `quoting.ts`, which `quote`
-  replaces whole.
+  `MAX_CODE_POINT`, `isScalarValue`**, internal: no caller outside the copies of `quoting.ts`,
+  which `quote` replaces whole.
 
 ## Decided, and done elsewhere
 
 - **A dependency of the seven** (the owner's ruling): each of the seven will depend on
   `@ltr8/unicode-units`, in place of its own copies (below). That is a pass across every
   language's ports, made by the hub's maintainers, not by this repository.
-- **The hub.** Its suite of 9,570 cases is merged into `ltr8-unicode-units`, and
-  `test/hub/unicode-units.test.ts` asks every case of every read here, at the commit
-  `scripts/fetch-references.sh` pins.
+- **The hub.** Its suite of cases is in `ltr8-unicode-units`, and the package's own
+  repository asks every case of every read. TSON does not fetch the hub: it takes the package
+  as published.
 
 ## A position in code points
 

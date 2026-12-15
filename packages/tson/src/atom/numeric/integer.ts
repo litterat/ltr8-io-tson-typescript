@@ -33,7 +33,7 @@ import {
   type IntegerType,
 } from '../../schema/meta/atoms-numeric.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The host representation an {@link IntegerType} instance's own `size` selects. See this module's own TSDoc. */
 export type IntegerHost = number | bigint;

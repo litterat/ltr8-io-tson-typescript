@@ -14,7 +14,7 @@ import type { RefBody } from '../schema/meta/bodies.js';
 import type { AtomToken, AtomType } from './contract.js';
 import { createIdentifierParser } from './text/identifier.js';
 import { parseReference } from './referenceGrammar.js';
-import { quote } from '../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * The grammar a name of a type is read by: the kernel's `type_name`, an `identifier`

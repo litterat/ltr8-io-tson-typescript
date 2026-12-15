@@ -26,7 +26,7 @@ import type { Ipv4Type } from '../../schema/meta/atoms-network.js';
 import type { Ipv4Address } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { checkNetworkAdmitted, parseNetworkList } from './cidrParsing.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * `IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet` (RFC 3986 §3.2.2). Returns

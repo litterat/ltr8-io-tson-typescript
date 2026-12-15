@@ -1,8 +1,9 @@
 # @ltr8/tson
 
 A TypeScript implementation of **TSON** (Typed Schema Object Notation), for Node 24+ and modern
-browsers, with **two runtime dependencies**, the I-Regexp library `@ltr8/iregex` and the Unicode
-identifier library `@ltr8/unicode-identifier`, which have none.
+browsers, with **three runtime dependencies**, the I-Regexp library `@ltr8/iregex`, the Unicode
+identifier library `@ltr8/unicode-identifier` and the Unicode units library `@ltr8/unicode-units`,
+which have none.
 
 > **Status: all three spec parts implemented, including the Part 3 JSON encoding; 1485/1485 shared
 > conformance subjects passing at the pinned suite commit, Class 1 and Class 2.** See

@@ -35,7 +35,7 @@ import {
 import type { IriType, UriType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import type { UriShape } from './uriGrammar.js';
-import { codePointLength, quote } from '../../unicode-units/index.js';
+import { codePointLength, quote } from '@ltr8/unicode-units';
 
 /**
  * Parses `text` as a reference under the grammar of `iri`, returning its shape. A character beyond

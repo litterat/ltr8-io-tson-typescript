@@ -112,7 +112,7 @@ import {
   compareRational,
 } from './atomComparators.js';
 import { decimalFractionDigits, decimalOf, decimalPrecision } from '../atom/numeric/decimalMath.js';
-import { codePointLength } from '../unicode-units/index.js';
+import { codePointLength } from '@ltr8/unicode-units';
 
 // ── integer_type ─────────────────────────────────────────────────────────────────────────────
 

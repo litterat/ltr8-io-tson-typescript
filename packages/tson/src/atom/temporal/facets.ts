@@ -9,7 +9,7 @@
  */
 
 import { TsonAtomValidationError, TsonInternalError } from '../../core/errors.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The bound a value broke, as the library names it. */
 export type Bound = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX';

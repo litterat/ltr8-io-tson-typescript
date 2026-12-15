@@ -15,7 +15,7 @@ import { TsonAtomValidationError } from '../../core/errors.js';
 import { compareDecimals, decimalText } from '../../number/index.js';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** `schema/meta`'s `Decimal` (`unscaledValue x 10^-scale`) as this package's own {@link TsonDecimal}. */
 export function decimalOf(bound: Decimal): TsonDecimal {

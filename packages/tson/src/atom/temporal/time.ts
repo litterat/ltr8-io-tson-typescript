@@ -29,7 +29,7 @@ import type { PlainTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
 import { hostTime, libraryTime, readLibraryTime, writeTime } from './host.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `time_type` instance. `typeRef` names the

@@ -24,7 +24,7 @@ import {
   isDecimalMultiple,
   writeDecimal,
 } from './decimalMath.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 export { writeDecimal };
 

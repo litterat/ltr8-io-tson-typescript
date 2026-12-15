@@ -31,7 +31,7 @@ import type { TsonPeriod } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { offStep, spanBound, type Bound } from './facets.js';
 import { writePeriodMonths } from './host.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /** The first bound `months` breaks, lower before upper, or undefined where each admits it. */
 function brokenBound(months: bigint, constraints: PeriodType): Bound | undefined {

@@ -20,7 +20,7 @@ import type { PlainDate } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf } from './facets.js';
 import { readDate, writeDate } from './host.js';
-import { quote } from '../../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `date_type` instance. `typeRef` names the

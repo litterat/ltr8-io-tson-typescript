@@ -1,5 +1,5 @@
 import { type Normalization } from '@ltr8/unicode-identifier';
-import { quote } from '../unicode-units/index.js';
+import { quote } from '@ltr8/unicode-units';
 
 /**
  * How a refusal names a token: the written text quoted by `quote`, and where the type's form

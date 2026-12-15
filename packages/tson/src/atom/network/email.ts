@@ -29,7 +29,7 @@ import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.j
 import { mailboxParser } from '../../internet/index.js';
 import type { EmailType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { codePointLength, quote } from '../../unicode-units/index.js';
+import { codePointLength, quote } from '@ltr8/unicode-units';
 
 /**
  * §5.5's `addr-spec`: RFC 5322's `dot-atom-text` on each side, with no length limit. The
