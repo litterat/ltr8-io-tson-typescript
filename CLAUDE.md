@@ -180,7 +180,7 @@ weight:
 
 - TSON depends on `@ltr8/unicode-units`, the library `ltr8-unicode-units`: a text's length and
   its bounds in code points, UTF-8 bytes and UTF-16 units, UTF-8 judged and decoded without
-  substitution, and refused text quoted by one rule. Any module may import it, since it names
+  substitution, and untrusted text quoted by one rule. Any module may import it, since it names
   nothing of TSON. TSON's atoms quote the text a refusal names through its `quote` and count a
   length through `codePointLength`, the identity rules decode percent-encoded UTF-8 through it,
   and a diagnostic restates a UTF-16 index in code points through its `codePointIndex`. The
