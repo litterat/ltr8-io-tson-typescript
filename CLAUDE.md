@@ -190,6 +190,15 @@ weight:
   restates a UTF-16 index in code points through its `codePointIndex`. The seven do not import it
   yet. `questions/unicode-units.md` records its rulings.
 
+  Its `decodeUtf8` is the one exception, by the owner's ruling, to "no DOM API": it decodes
+  through the host's strict `TextDecoder` (the Encoding Standard's, not the DOM's, though
+  TypeScript declares it only in the DOM lib), many times faster than a scan on ASCII. The
+  exception is held narrow: the type is declared in `utf8.ts` as far as it is used, never by
+  adding a lib; the decoder is looked for on `globalThis`, and a host without one, or one that
+  cannot read the bytes, decodes by the library's own scan; and a refusal is always the scan's,
+  since `TextDecoder` names no reason and no position. A test holds the two paths to the same
+  answers. Nothing else in a library, and nothing in the lexer, uses a host decoder.
+
 ## Conventions
 
 **TSDoc documents current contract only, no change history.** Never dates, "renamed from X", "ported

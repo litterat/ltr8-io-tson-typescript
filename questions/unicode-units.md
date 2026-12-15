@@ -100,6 +100,18 @@ Java side's changes on 2026-12-15:
   and default ignorables, which change with each Unicode version, so it belongs with
   `@ltr8/unicode-identifier`'s versioned tables (ltr8-io/ltr8-unicode-identifier#34). Until then
   TSON checks it itself.
+- **The host's decoder** (the owner's ruling, an exception to the family's "no DOM API"):
+  `decodeUtf8` decodes through the host's `TextDecoder` with `fatal` and `ignoreBOM`, which
+  refuses what Table 3-7 refuses and keeps a byte order mark, as the library's scan does. On
+  Node 24 it decodes 1 MB of ASCII in 0.15 ms where the scan takes 5.9 ms, and mixed text in
+  about half the time. The rule exists so that the compiler admits only what every engine has;
+  `TextDecoder` is the Encoding Standard's, present in every runtime this repository supports,
+  and declared only in TypeScript's DOM lib for want of a smaller one. So the type is declared in
+  `utf8.ts` as far as it is used, the decoder is looked for on `globalThis` at each call, and a
+  host without one, or a decoder that cannot read the bytes (a view of shared memory), falls
+  back to the scan. A refusal is always the scan's, which alone names the reason and the index.
+  `utf8.test.ts` holds both paths to the same answers over every run of one or two bytes and
+  4,000 random runs.
 - **The reason without an error** (the owner's ruling): the reference's `Utf8.read(octets, value,
 refusal)`, the family's refusal-function form, hands the reason, the index and the length to a
   function of the caller's and builds an exception only in `throwing()`. The TypeScript family's

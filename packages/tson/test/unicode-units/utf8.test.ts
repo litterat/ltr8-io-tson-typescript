@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   checkUtf8,
   codePointLength,
@@ -329,5 +329,62 @@ describe('encodeUtf8', () => {
       if (codePoint < 0xd800 || codePoint > 0xdfff) text += String.fromCodePoint(codePoint);
     }
     expect(decodeUtf8(encodeUtf8(text))).toBe(text);
+  });
+});
+
+describe('decodeUtf8 with and without the host decoder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** What decodeUtf8 answers of the bytes from `from`: the text, or the refusal thrown. */
+  function outcome(octets: Uint8Array, from: number): unknown {
+    try {
+      return { text: decodeUtf8(octets, from) };
+    } catch (error) {
+      if (!(error instanceof Utf8SyntaxError)) throw error;
+      return { reason: error.reason, index: error.index, length: error.length };
+    }
+  }
+
+  /** Every run of one or two bytes, and the random runs. */
+  function runs(): Uint8Array[] {
+    const out = octetRuns(4000, 21);
+    for (let a = 0; a < 256; a++) {
+      out.push(Uint8Array.of(a));
+      for (let b = 0x70; b < 0xd0; b++) out.push(Uint8Array.of(a, b));
+    }
+    return out;
+  }
+
+  const hosts: Record<string, unknown> = {
+    'no TextDecoder': undefined,
+    'a TextDecoder that takes no options': function (): never {
+      throw new RangeError('no such options');
+    },
+    'a TextDecoder that cannot read the bytes': class {
+      decode(): string {
+        throw new TypeError('shared memory');
+      }
+    },
+  };
+
+  for (const [name, host] of Object.entries(hosts)) {
+    it(`answers alike on a host with ${name}`, () => {
+      const all = runs();
+      const expected = all.map((octets) => outcome(octets, Math.floor(octets.length / 3)));
+      vi.stubGlobal('TextDecoder', host);
+      const answered = all.map((octets) => outcome(octets, Math.floor(octets.length / 3)));
+      expect(answered).toEqual(expected);
+    });
+  }
+
+  it('keeps a byte order mark, and reads a range of a view', () => {
+    const whole = Uint8Array.of(0x78, 0xef, 0xbb, 0xbf, 0x61, 0x79);
+    expect(decodeUtf8(whole.subarray(1, 5))).toBe('\uFEFFa');
+    expect(decodeUtf8(whole, 1, 5)).toBe('\uFEFFa');
+    vi.stubGlobal('TextDecoder', undefined);
+    expect(decodeUtf8(whole.subarray(1, 5))).toBe('\uFEFFa');
+    expect(decodeUtf8(whole, 1, 5)).toBe('\uFEFFa');
   });
 });

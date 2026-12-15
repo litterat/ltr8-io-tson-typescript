@@ -260,8 +260,69 @@ export function tryDecodeUtf8(
 /** UTF-16 units handed to `String.fromCharCode` at a time, well under any engine's limit. */
 const CHUNK = 0x2000;
 
-/** The text of a checked range, or the refusal of its first sequence that is not UTF-8. */
+/** The part of the host's `TextDecoder` this module uses. */
+interface HostDecoder {
+  decode(input: Uint8Array): string;
+}
+
+/** The host's `TextDecoder` constructor, as far as this module calls it. */
+type HostDecoderConstructor = new (
+  label: 'utf-8',
+  options: { readonly fatal: boolean; readonly ignoreBOM: boolean },
+) => HostDecoder;
+
+/** The constructor {@link hostDecoder} last found, and the decoder it made, if any. */
+let foundConstructor: unknown;
+let foundDecoder: HostDecoder | undefined;
+
+/**
+ * The host's strict UTF-8 decoder, or `undefined` where the host has none. The library's one use
+ * of an API beyond ECMAScript: the WHATWG Encoding Standard's `TextDecoder`, which Node, Deno,
+ * Bun, browsers and workers all provide, and which no ECMAScript engine need. It is declared here
+ * as far as it is used, since the library's type configuration takes no DOM lib, and looked for
+ * on `globalThis` at each call, so a host without one decodes by the library's own scan.
+ *
+ * `fatal` refuses what Unicode's Table 3-7 refuses, as the scan does, and `ignoreBOM` keeps a
+ * byte order mark, as the scan does.
+ */
+function hostDecoder(): HostDecoder | undefined {
+  const found = (globalThis as { readonly TextDecoder?: unknown }).TextDecoder;
+  if (found !== foundConstructor) {
+    foundConstructor = found;
+    foundDecoder = undefined;
+    if (typeof found === 'function') {
+      try {
+        foundDecoder = new (found as HostDecoderConstructor)('utf-8', {
+          fatal: true,
+          ignoreBOM: true,
+        });
+      } catch {
+        // A host whose decoder takes no such options decodes by the scan.
+      }
+    }
+  }
+  return foundDecoder;
+}
+
+/**
+ * The text of a checked range, or the refusal of its first sequence that is not UTF-8. The
+ * host's decoder reads it where there is one; where it refuses, or cannot read the bytes, as a
+ * view of shared memory, the library's scan reads them, which alone names why and where.
+ */
 function decode(octets: Uint8Array, from: number, to: number): string | Utf8Refusal {
+  const host = hostDecoder();
+  if (host !== undefined) {
+    try {
+      return host.decode(octets.subarray(from, to));
+    } catch {
+      // The scan below answers: the refusal, or the text where the host could not read it.
+    }
+  }
+  return scan(octets, from, to);
+}
+
+/** The text of a checked range by the library's own scan, or the refusal of its first fault. */
+function scan(octets: Uint8Array, from: number, to: number): string | Utf8Refusal {
   const units = new Uint16Array(to - from);
   let length = 0;
   for (let i = from; i < to;) {
