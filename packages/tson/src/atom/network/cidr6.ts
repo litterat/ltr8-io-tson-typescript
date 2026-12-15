@@ -29,11 +29,12 @@ import {
   readNetworkText,
   validateNetwork,
 } from './cidrParsing.js';
+import { quote } from '../../unicode-units/index.js';
 
 function malformed(typeRef: string, text: string): TsonAtomParseError {
   return new TsonAtomParseError(
     typeRef,
-    `'${text}' is not a valid IPv6 network -- expected RFC 4291 §2.3's CIDR notation, an RFC 4291 ` +
+    `${quote(text)} is not a valid IPv6 network -- expected RFC 4291 §2.3's CIDR notation, an RFC 4291 ` +
       `§2.2 address followed by '/' and a decimal prefix length (§5.5)`,
     'an IPv6 network in CIDR notation',
   );

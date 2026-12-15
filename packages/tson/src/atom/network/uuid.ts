@@ -45,6 +45,7 @@ import {
 import type { Uuid } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { coherent } from '../temporal/facets.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * Where the text stopped being a UUID's. The index is of a character every one before which is
@@ -71,7 +72,7 @@ function parse(typeRef: string, text: string): UuidText {
   }
   throw new TsonAtomParseError(
     typeRef,
-    `'${text}' is not a valid UUID -- expected RFC 9562's 8-4-4-4-12 hex-and-hyphen form (§5.5): ${fault(refused)}`,
+    `${quote(text)} is not a valid UUID -- expected RFC 9562's 8-4-4-4-12 hex-and-hyphen form (§5.5): ${fault(refused)}`,
     'a UUID',
   );
 }
@@ -90,7 +91,7 @@ function mismatch(
       : `is version ${String(found)}`;
   return new TsonAtomValidationError(
     typeRef,
-    `'${text}' ${why}, expected version ${expected.toString()}`,
+    `${quote(text)} ${why}, expected version ${expected.toString()}`,
     `version ${expected.toString()}`,
   );
 }

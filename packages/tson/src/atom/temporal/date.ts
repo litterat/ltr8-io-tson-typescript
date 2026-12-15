@@ -20,6 +20,7 @@ import type { PlainDate } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf } from './facets.js';
 import { readDate, writeDate } from './host.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `date_type` instance. `typeRef` names the
@@ -39,7 +40,7 @@ export function createDateParser(typeRef: string, constraints: DateType): AtomTy
     if (value === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid date -- expected RFC 3339 full-date, YYYY-MM-DD (§5.4)`,
+        `${quote(text)} is not a valid date -- expected RFC 3339 full-date, YYYY-MM-DD (§5.4)`,
         'an RFC 3339 full-date',
       );
     }

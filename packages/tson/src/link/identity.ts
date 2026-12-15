@@ -44,6 +44,7 @@ import { isIriReference } from '../atom/network/uri.js';
 import { isUcscharCode } from '../atom/network/uriGrammar.js';
 import { parseHostText, type HostValue } from '../atom/network/host.js';
 import { nfc } from '@ltr8/unicode-identifier';
+import { decodeUtf8, Utf8SyntaxError } from '../unicode-units/index.js';
 
 const UNRESERVED = new Set(
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'.split(''),
@@ -157,49 +158,6 @@ function hexValue(code: number): number {
   return -1;
 }
 
-/**
- * The code points of `bytes` read as UTF-8, or `undefined` when they are not the UTF-8 of any
- * character: a bad lead or continuation byte, a truncated sequence, an overlong form, a surrogate,
- * or a value past U+10FFFF.
- */
-function decodeUtf8(bytes: readonly number[]): number[] | undefined {
-  const codePoints: number[] = [];
-  let i = 0;
-  while (i < bytes.length) {
-    const first = bytes[i] ?? 0;
-    let continuations: number;
-    let codePoint: number;
-    if (first < 0x80) {
-      continuations = 0;
-      codePoint = first;
-    } else if ((first & 0xe0) === 0xc0) {
-      continuations = 1;
-      codePoint = first & 0x1f;
-    } else if ((first & 0xf0) === 0xe0) {
-      continuations = 2;
-      codePoint = first & 0x0f;
-    } else if ((first & 0xf8) === 0xf0) {
-      continuations = 3;
-      codePoint = first & 0x07;
-    } else {
-      return undefined;
-    }
-    for (let k = 1; k <= continuations; k++) {
-      const next = bytes[i + k];
-      if (next === undefined || (next & 0xc0) !== 0x80) return undefined;
-      codePoint = (codePoint << 6) | (next & 0x3f);
-    }
-    const shortest =
-      continuations === 0 ? 0 : continuations === 1 ? 0x80 : continuations === 2 ? 0x800 : 0x10000;
-    if (codePoint < shortest) return undefined;
-    if (codePoint >= 0xd800 && codePoint <= 0xdfff) return undefined;
-    if (codePoint > 0x10ffff) return undefined;
-    codePoints.push(codePoint);
-    i += continuations + 1;
-  }
-  return codePoints;
-}
-
 /** RFC 3987 §4.1's bidi formatting characters, which an IRI MUST NOT hold. */
 function isBidiFormatting(codePoint: number): boolean {
   return (
@@ -256,21 +214,25 @@ function readPath(reference: string, written: string): string {
       bytes.push(octetAt(reference, written, end));
       end += 3;
     }
-    const decoded = decodeUtf8(bytes);
-    if (decoded === undefined) {
+    let decoded: string;
+    try {
+      decoded = decodeUtf8(Uint8Array.from(bytes));
+    } catch (error) {
+      if (!(error instanceof Utf8SyntaxError)) throw error;
       throw new TsonSchemaValidationError(
         `'${reference}' percent-encodes '${written.slice(i, end)}', which is not the UTF-8 of any ` +
           'character, so the reference has no IRI form',
       );
     }
-    for (const codePoint of decoded) {
+    for (const character of decoded) {
+      const codePoint = character.codePointAt(0) ?? 0;
       if (!isUcscharCode(codePoint) || isBidiFormatting(codePoint)) {
         throw new TsonSchemaValidationError(
           `'${reference}' percent-encodes U+${hexOf(codePoint)}, which an IRI cannot hold as ` +
             'itself, so the reference has no IRI form',
         );
       }
-      path += String.fromCodePoint(codePoint);
+      path += character;
     }
     i = end;
   }

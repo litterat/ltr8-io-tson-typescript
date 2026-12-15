@@ -31,6 +31,7 @@ import type { TsonPeriod } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { offStep, spanBound, type Bound } from './facets.js';
 import { writePeriodMonths } from './host.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** The first bound `months` breaks, lower before upper, or undefined where each admits it. */
 function brokenBound(months: bigint, constraints: PeriodType): Bound | undefined {
@@ -86,7 +87,7 @@ export function createPeriodParser(
     if (refused.reason === 'MONTHS_RANGE') {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is a period of a number of months outside -2147483648 to 2147483647, the ` +
+        `${quote(text)} is a period of a number of months outside -2147483648 to 2147483647, the ` +
           'range a period carries -- a span this long is a quantity in a unit a schema names ' +
           '(§5.4)',
         '>= -P2147483648M and <= P2147483647M',
@@ -94,7 +95,7 @@ export function createPeriodParser(
     }
     throw new TsonAtomParseError(
       typeRef,
-      `'${text}' is not a valid period -- expected P with a Y component, an M component, or ` +
+      `${quote(text)} is not a valid period -- expected P with a Y component, an M component, or ` +
         'both in that order, and no D, W, T part or fraction (§5.4)',
       'a period',
     );

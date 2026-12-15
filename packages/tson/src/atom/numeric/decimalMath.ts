@@ -15,6 +15,7 @@ import { TsonAtomValidationError } from '../../core/errors.js';
 import { compareDecimals, decimalText } from '../../number/index.js';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** `schema/meta`'s `Decimal` (`unscaledValue x 10^-scale`) as this package's own {@link TsonDecimal}. */
 export function decimalOf(bound: Decimal): TsonDecimal {
@@ -47,7 +48,7 @@ export function heldExactly<T>(typeRef: string, text: string, read: () => T): T 
 export function doesNotFit(typeRef: string, text: string, cause: unknown): TsonAtomValidationError {
   return new TsonAtomValidationError(
     typeRef,
-    `'${text}' does not fit in a decimal this processor holds: its scale is outside -2^31 to 2^31 - 1`,
+    `${quote(text)} does not fit in a decimal this processor holds: its scale is outside -2^31 to 2^31 - 1`,
     'a value whose scale is within -2^31 to 2^31 - 1',
     { cause },
   );

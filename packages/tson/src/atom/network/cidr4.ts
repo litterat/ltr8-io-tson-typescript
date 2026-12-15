@@ -32,11 +32,12 @@ import {
   readNetworkText,
   validateNetwork,
 } from './cidrParsing.js';
+import { quote } from '../../unicode-units/index.js';
 
 function malformed(typeRef: string, text: string): TsonAtomParseError {
   return new TsonAtomParseError(
     typeRef,
-    `'${text}' is not a valid IPv4 network -- expected RFC 4632's CIDR notation, a dotted-quad ` +
+    `${quote(text)} is not a valid IPv4 network -- expected RFC 4632's CIDR notation, a dotted-quad ` +
       `address followed by '/' and a decimal prefix length (§5.5)`,
     'an IPv4 network in CIDR notation',
   );

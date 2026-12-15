@@ -38,6 +38,7 @@ import {
 } from '../../http/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** A media type, read: the value of a `!media_type` atom. */
 export interface MediaTypeValue {
@@ -97,7 +98,7 @@ function outside(
     case 'ALLOW_PARAMETERS':
       return new TsonAtomValidationError(
         typeRef,
-        `'${text}' carries parameters, and this type admits a media type without them ` +
+        `${quote(text)} carries parameters, and this type admits a media type without them ` +
           '(allow_parameters: false)',
         'a media type without parameters',
       );
@@ -105,7 +106,7 @@ function outside(
       const types = (facets.types ?? []).join(', ');
       return new TsonAtomValidationError(
         typeRef,
-        `'${text}' has the type '${mediaType.type}', which is not one of [${types}]`,
+        `${quote(text)} has the type ${quote(mediaType.type)}, which is not one of [${types}]`,
         `a media type of type ${types}`,
       );
     }
@@ -113,7 +114,7 @@ function outside(
       const suffixes = (facets.suffixes ?? []).join(', ');
       return new TsonAtomValidationError(
         typeRef,
-        `'${text}' has the subtype '${mediaType.subtype}', which is none of [${suffixes}] and ` +
+        `${quote(text)} has the subtype ${quote(mediaType.subtype)}, which is none of [${suffixes}] and ` +
           'has none of them as its suffix',
         `a media type with the suffix ${suffixes}`,
       );
@@ -159,7 +160,7 @@ function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => M
       throw 'reason' in refused
         ? new TsonAtomParseError(
             typeRef,
-            `'${text}' is not a media type: it ${refused.detail}`,
+            `${quote(text)} is not a media type: it ${refused.detail}`,
             'a media type',
           )
         : outside(typeRef, text, facets, refused.constraint, refused.mediaType);

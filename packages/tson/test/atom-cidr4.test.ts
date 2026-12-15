@@ -92,7 +92,7 @@ describe('§5.5 !cidr4 -- a prefix outside the family range is a validation erro
       expect(error).toBeInstanceOf(TsonAtomValidationError);
       expect((error as TsonAtomValidationError).expected).toBe('>= 0 and <= 32');
       expect((error as TsonAtomValidationError).message).toContain(
-        `'${text}' has prefix length ${text.slice(9)}, outside the family range 0-32`,
+        `"${text}" has prefix length ${text.slice(9)}, outside the family range 0-32`,
       );
     }
   });

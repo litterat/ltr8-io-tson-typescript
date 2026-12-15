@@ -172,12 +172,12 @@ describe('hostname: the AtomType (§5.5)', () => {
 describe('hostname: what a refusal says, which is the library reading the name', () => {
   it('names the lower-case, composed spelling as the fix, and no other fold', () => {
     expect(refusal(`BÜCHER.example`)).toBe(
-      `'BÜCHER.example' is not a host name: it has the label "BÜCHER", which holds the ` +
+      `"BÜCHER.example" is not a host name: it has the label "BÜCHER", which holds the ` +
         `uppercase U+00DC, and a host name has no uppercase beyond ASCII -- write "${BUECHER}.example"`,
     );
     // A fullwidth letter lower-cases to itself, so there is no host name to offer.
     expect(refusal('ａ.example')).toBe(
-      '\'ａ.example\' is not a host name: it has the label "ａ", which holds U+FF41, ' +
+      '"ａ.example" is not a host name: it has the label "ａ", which holds U+FF41, ' +
         'which IDNA2008 does not permit in a host name (RFC 5892)',
     );
   });

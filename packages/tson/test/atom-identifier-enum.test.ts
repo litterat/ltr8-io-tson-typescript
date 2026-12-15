@@ -53,7 +53,7 @@ describe('createTextParser -- the value is the token in the type’s form (§5.5
   it('names the token as written and then as read when the form changed it (§5.5)', () => {
     const error = failure(() => createTextParser('charset', folded).read(token('Latin-1')));
     expect(error).toBeInstanceOf(TsonAtomValidationError);
-    expect(error.message).toContain("'Latin-1' (read as 'latin-1' under NFKC_CASEFOLD)");
+    expect(error.message).toContain('"Latin-1" (read as "latin-1" under NFKC_CASEFOLD)');
   });
 
   it('counts lengths of the value by code point, not UTF-16 unit', () => {
@@ -130,7 +130,7 @@ describe('createIdentifierParser (§5.5, §7.7)', () => {
     const error = failure(() =>
       createIdentifierParser('header_name', HEADER_NAME).read(token('9LIVES')),
     );
-    expect(error.message).toContain("'9LIVES' (read as '9lives' under NFKC_CASEFOLD)");
+    expect(error.message).toContain('"9LIVES" (read as "9lives" under NFKC_CASEFOLD)');
   });
 });
 
@@ -152,7 +152,7 @@ describe('createEnumParser -- matched in the label type’s form (§7.4)', () =>
       createEnumParser('safe_header', body, 'NFKC_CASEFOLD').read(token('X-Trace')),
     );
     expect(error).toBeInstanceOf(TsonAtomValidationError);
-    expect(error.message).toContain("'X-Trace' (read as 'x-trace' under NFKC_CASEFOLD)");
+    expect(error.message).toContain('"X-Trace" (read as "x-trace" under NFKC_CASEFOLD)');
   });
 
   it('matches exactly under NONE, and in NFC under every form (§5.5)', () => {

@@ -1,4 +1,5 @@
 import { type Violation } from '@ltr8/unicode-identifier';
+import { codePointIndex } from '../unicode-units/index.js';
 
 /**
  * The message of an identifier violation as a diagnostic states it: the character's place
@@ -15,8 +16,7 @@ import { type Violation } from '@ltr8/unicode-identifier';
 export function identifierMessage(text: string, violation: Violation): string {
   const { index, message } = violation;
   if (index === undefined) return message;
-  let ordinal = 0;
-  for (let i = 0; i < index; ordinal++) i += (text.codePointAt(i) ?? 0) > 0xffff ? 2 : 1;
+  const ordinal = codePointIndex(text, index);
   if (ordinal === index) return message;
   // The message quotes the text before it states the index, so the search starts after it: a
   // name may itself hold these words.

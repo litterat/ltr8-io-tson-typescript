@@ -25,6 +25,7 @@ import { tryParseEui48 } from '../../internet/index.js';
 import type { MacType } from '../../schema/meta/atoms-network.js';
 import type { MacAddress } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { quote } from '../../unicode-units/index.js';
 
 function toLowercaseHexPair(byte: number): string {
   return byte.toString(16).padStart(2, '0');
@@ -46,7 +47,7 @@ export function createMacParser(typeRef: string, _constraints: MacType): AtomTyp
     if (octets === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid MAC address -- expected RFC 9542's EUI-48 form, six hex octets ` +
+        `${quote(text)} is not a valid MAC address -- expected RFC 9542's EUI-48 form, six hex octets ` +
           `separated consistently by ':' or by '-' (§5.5)`,
         'an EUI-48 MAC address',
       );

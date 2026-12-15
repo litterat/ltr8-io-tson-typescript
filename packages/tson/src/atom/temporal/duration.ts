@@ -39,6 +39,7 @@ import type { TsonDuration } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, coherent, limitOf, offGrid, offStep, spanBound } from './facets.js';
 import { writeDurationNanoseconds } from './host.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** 2^63 - 1: the widest nanosecond magnitude a duration carries (§5.4). */
 const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;
@@ -75,7 +76,7 @@ export function createDurationParser(
   function notOfTheForm(text: string): TsonAtomParseError {
     return new TsonAtomParseError(
       typeRef,
-      `'${text}' is not a valid duration -- expected the RFC 3339 Appendix A dur-date/dur-time/` +
+      `${quote(text)} is not a valid duration -- expected the RFC 3339 Appendix A dur-date/dur-time/` +
         'dur-week form without a Y or month-M component (a month is a period, a minute is PT1M), ' +
         'the week form standing alone, uppercase designators only, and at least one designator ' +
         'present (§5.4)',
@@ -94,7 +95,7 @@ export function createDurationParser(
     if (refused.reason === 'MAGNITUDE') {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is longer than ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds, the widest ` +
+        `${quote(text)} is longer than ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds, the widest ` +
           'magnitude a duration carries -- a span this long is a calendar span (a period) or a ' +
           'quantity in a unit a schema names (§5.4)',
         `a magnitude of at most ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds`,

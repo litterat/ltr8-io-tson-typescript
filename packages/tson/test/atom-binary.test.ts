@@ -115,84 +115,84 @@ describe('§5.3 bytes -- the words of a refusal', () => {
     [
       BASE64,
       'TWE',
-      `${parse}|'TWE' is not a valid base64 encoding -- length must be a multiple of 4 once padded (RFC 4648, §5.3)|a base64 encoding`,
+      `${parse}|"TWE" is not a valid base64 encoding -- length must be a multiple of 4 once padded (RFC 4648, §5.3)|a base64 encoding`,
     ],
     [
       BASE64,
       'TW$=',
-      `${parse}|'TW$=' is not a valid base64 encoding -- '$' is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
+      `${parse}|"TW$=" is not a valid base64 encoding -- "$" is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
     ],
     // A `=` out of place is named as a character, whether or not padding could end there.
     [
       BASE64,
       'TW=A',
-      `${parse}|'TW=A' is not a valid base64 encoding -- '=' is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
+      `${parse}|"TW=A" is not a valid base64 encoding -- "=" is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
     ],
     [
       BASE64,
       'TQ==TWFu',
-      `${parse}|'TQ==TWFu' is not a valid base64 encoding -- '=' is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
+      `${parse}|"TQ==TWFu" is not a valid base64 encoding -- "=" is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
     ],
     // A run of more than two `=` ending the text is named for its length, before any character.
     [
       BASE64,
       'T===',
-      `${parse}|'T===' is not a valid base64 encoding -- 3 trailing padding characters is not a legal count (RFC 4648)|a base64 encoding`,
+      `${parse}|"T===" is not a valid base64 encoding -- 3 trailing padding characters is not a legal count (RFC 4648)|a base64 encoding`,
     ],
     [
       BASE64,
       'TW$=====',
-      `${parse}|'TW$=====' is not a valid base64 encoding -- 5 trailing padding characters is not a legal count (RFC 4648)|a base64 encoding`,
+      `${parse}|"TW$=====" is not a valid base64 encoding -- 5 trailing padding characters is not a legal count (RFC 4648)|a base64 encoding`,
     ],
     [
       BASE64URL,
       '+/==',
-      `${parse}|'+/==' is not a valid base64url encoding -- '+' is not in the base64url alphabet (RFC 4648)|a base64url encoding`,
+      `${parse}|"+/==" is not a valid base64url encoding -- "+" is not in the base64url alphabet (RFC 4648)|a base64url encoding`,
     ],
     [
       BASE64URL,
       '-_==-_-_',
-      `${parse}|'-_==-_-_' is not a valid base64url encoding -- '=' is not in the base64url alphabet (RFC 4648)|a base64url encoding`,
+      `${parse}|"-_==-_-_" is not a valid base64url encoding -- "=" is not in the base64url alphabet (RFC 4648)|a base64url encoding`,
     ],
     [
       BASE32,
       'MY=====',
-      `${parse}|'MY=====' is not a valid base32 encoding -- length must be a multiple of 8 once padded (RFC 4648 §6, §5.3)|a base32 encoding`,
+      `${parse}|"MY=====" is not a valid base32 encoding -- length must be a multiple of 8 once padded (RFC 4648 §6, §5.3)|a base32 encoding`,
     ],
     [
       BASE32,
       'MZXW6Y==',
-      `${parse}|'MZXW6Y==' is not a valid base32 encoding -- 2 padding characters is not a legal count (RFC 4648 §6)|a base32 encoding`,
+      `${parse}|"MZXW6Y==" is not a valid base32 encoding -- 2 padding characters is not a legal count (RFC 4648 §6)|a base32 encoding`,
     ],
     [
       BASE32,
       '========',
-      `${parse}|'========' is not a valid base32 encoding -- 8 padding characters is not a legal count (RFC 4648 §6)|a base32 encoding`,
+      `${parse}|"========" is not a valid base32 encoding -- 8 padding characters is not a legal count (RFC 4648 §6)|a base32 encoding`,
     ],
     [
       BASE32,
       'my======',
-      `${parse}|'my======' is not a valid base32 encoding -- 'm' is not in the base32 alphabet (RFC 4648 §6)|a base32 encoding`,
+      `${parse}|"my======" is not a valid base32 encoding -- "m" is not in the base32 alphabet (RFC 4648 §6)|a base32 encoding`,
     ],
     [
       BASE32,
       'MZ=W6YTB',
-      `${parse}|'MZ=W6YTB' is not a valid base32 encoding -- '=' is not in the base32 alphabet (RFC 4648 §6)|a base32 encoding`,
+      `${parse}|"MZ=W6YTB" is not a valid base32 encoding -- "=" is not in the base32 alphabet (RFC 4648 §6)|a base32 encoding`,
     ],
     [
       HEX,
       'abc',
-      `${parse}|'abc' is not valid hex (RFC 4648 §8, §5.3) -- an odd number of hex digits can't encode a whole number of bytes|a hex encoding`,
+      `${parse}|"abc" is not valid hex (RFC 4648 §8, §5.3) -- an odd number of hex digits can't encode a whole number of bytes|a hex encoding`,
     ],
     [
       HEX,
       'zz',
-      `${parse}|'zz' is not valid hex (RFC 4648 §8, §5.3) -- contains a character outside 0-9/a-f/A-F|a hex encoding`,
+      `${parse}|"zz" is not valid hex (RFC 4648 §8, §5.3) -- contains a character outside 0-9/a-f/A-F|a hex encoding`,
     ],
     [
       HEX,
       'ab==',
-      `${parse}|'ab==' is not valid hex (RFC 4648 §8, §5.3) -- contains a character outside 0-9/a-f/A-F|a hex encoding`,
+      `${parse}|"ab==" is not valid hex (RFC 4648 §8, §5.3) -- contains a character outside 0-9/a-f/A-F|a hex encoding`,
     ],
   ] as const)('%j refuses %j', (constraints, text, expected) => {
     expect(refusal(constraints, text)).toBe(expected);
@@ -201,7 +201,7 @@ describe('§5.3 bytes -- the words of a refusal', () => {
   it('a text that is not of the alphabet is refused as such, whatever its count', () => {
     const one: BytesType = { kind: 'bytes_type', encoding: 'BASE64', length: 1n };
     expect(refusal(one, 'TW$=')).toBe(
-      `${parse}|'TW$=' is not a valid base64 encoding -- '$' is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
+      `${parse}|"TW$=" is not a valid base64 encoding -- "$" is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
     );
   });
 });
@@ -217,14 +217,14 @@ describe('§5.3 bytes -- the length facets count octets', () => {
       maxLength: 4n,
     };
     expect(refusal(bounded, 'de')).toBe(
-      `${validation}|'de' decodes to 1 bytes, less than the minimum 2|at least 2 bytes`,
+      `${validation}|"de" decodes to 1 bytes, less than the minimum 2|at least 2 bytes`,
     );
     expect(refusal(bounded, 'deadbeef00')).toBe(
-      `${validation}|'deadbeef00' decodes to 5 bytes, more than the maximum 4|at most 4 bytes`,
+      `${validation}|"deadbeef00" decodes to 5 bytes, more than the maximum 4|at most 4 bytes`,
     );
     const exact: BytesType = { kind: 'bytes_type', encoding: 'BASE64', length: 2n };
     expect(refusal(exact, 'TWFu')).toBe(
-      `${validation}|'TWFu' decodes to 3 bytes, not the required 2|exactly 2 bytes`,
+      `${validation}|"TWFu" decodes to 3 bytes, not the required 2|exactly 2 bytes`,
     );
     expect(createBinaryParser('t', exact).read(token('TWE='))).toEqual(
       new Uint8Array([0x4d, 0x61]),
@@ -251,7 +251,7 @@ describe('§5.3 bytes -- the length facets count octets', () => {
     expect(refusal(atMost, 'TWFu')).toBe('accepted');
     const atLeast: BytesType = { kind: 'bytes_type', encoding: 'BASE64', minLength: huge };
     expect(refusal(atLeast, 'TWFu')).toBe(
-      `${validation}|'TWFu' decodes to 3 bytes, less than the minimum 9223372036854775807|at least 9223372036854775807 bytes`,
+      `${validation}|"TWFu" decodes to 3 bytes, less than the minimum 9223372036854775807|at least 9223372036854775807 bytes`,
     );
     const between: BytesType = {
       kind: 'bytes_type',

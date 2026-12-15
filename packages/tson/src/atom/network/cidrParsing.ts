@@ -58,6 +58,7 @@ import {
   tryParseIpv4Network,
   tryParseIpv6Network,
 } from '../../internet/index.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** The network `text` spells in the family of that width, or `undefined` where it is none. */
 function tryParseNetwork(text: string, addressBits: 32 | 128): CidrNetwork | undefined {
@@ -107,7 +108,7 @@ export function readNetworkText(
     if (wellFormed) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' has prefix length ${text.slice(refused.index)}, outside the family range 0-${String(addressBits)}`,
+        `${quote(text)} has prefix length ${text.slice(refused.index)}, outside the family range 0-${String(addressBits)}`,
         `>= 0 and <= ${String(addressBits)}`,
       );
     }
@@ -132,7 +133,7 @@ export function validateNetwork(
   if (!networkHostBitsAreZero(network)) {
     throw new TsonAtomValidationError(
       typeRef,
-      `'${text}' has nonzero host bits under prefix length ${String(prefixLength)} -- the value ` +
+      `${quote(text)} has nonzero host bits under prefix length ${String(prefixLength)} -- the value ` +
         `is a network, so every bit beyond the prefix must be zero`,
       'zero host bits beyond the prefix',
     );
@@ -140,14 +141,14 @@ export function validateNetwork(
   if (minPrefix !== undefined && prefixLength < minPrefix) {
     throw new TsonAtomValidationError(
       typeRef,
-      `'${text}' has prefix length ${String(prefixLength)}, less than the minimum ${String(minPrefix)}`,
+      `${quote(text)} has prefix length ${String(prefixLength)}, less than the minimum ${String(minPrefix)}`,
       `>= ${String(minPrefix)}`,
     );
   }
   if (maxPrefix !== undefined && prefixLength > maxPrefix) {
     throw new TsonAtomValidationError(
       typeRef,
-      `'${text}' has prefix length ${String(prefixLength)}, more than the maximum ${String(maxPrefix)}`,
+      `${quote(text)} has prefix length ${String(prefixLength)}, more than the maximum ${String(maxPrefix)}`,
       `<= ${String(maxPrefix)}`,
     );
   }
@@ -210,7 +211,7 @@ export function checkNetworkAdmitted(
   if (within !== undefined && !within.some((network) => networkContains(network, candidate))) {
     throw new TsonAtomValidationError(
       typeRef,
-      `'${text}' lies inside none of the declared 'within' networks (§5.5)`,
+      `${quote(text)} lies inside none of the declared 'within' networks (§5.5)`,
       "inside at least one declared 'within' network",
     );
   }
@@ -224,7 +225,7 @@ export function checkNetworkAdmitted(
   ) {
     throw new TsonAtomValidationError(
       typeRef,
-      `'${text}' lies inside a declared 'excluding' network (§5.5)`,
+      `${quote(text)} lies inside a declared 'excluding' network (§5.5)`,
       "outside every declared 'excluding' network",
     );
   }

@@ -16,6 +16,7 @@
 import { TsonAtomParseError } from '../core/errors.js';
 import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
+import { quote } from '../unicode-units/index.js';
 
 /** The `expected` fragment every failure of this grammar reports. */
 const A_REFERENCE = 'a reference';
@@ -52,7 +53,7 @@ export function parseReference(text: string): string {
   if (detail !== undefined) {
     throw new TsonAtomParseError(
       'reference',
-      `'${text}' is no reference -- ${detail}`,
+      `${quote(text)} is no reference -- ${detail}`,
       A_REFERENCE,
     );
   }
@@ -72,11 +73,11 @@ function malformed(text: string): string | undefined {
     );
   }
   if (text.endsWith('!') && isSiblingField(text.slice(0, -1))) {
-    return `'${text}' is a dependent type, which is schema grammar and no value: a reference is a name`;
+    return `${quote(text)} is a dependent type, which is schema grammar and no value: a reference is a name`;
   }
   const segments = text.split('.');
   if (segments.includes('')) {
-    return `'${text}' has an empty segment -- each segment between the dots is a name`;
+    return `${quote(text)} has an empty segment -- each segment between the dots is a name`;
   }
   // Only the first segment is judged here: it names an entry of the root namespace, an identifier
   // (§7.7), and a further segment is a name of the family of what it enters ([TSON-SCHEMA] §5.12),
@@ -84,5 +85,5 @@ function malformed(text: string): string | undefined {
   const first = segments[0] ?? '';
   return isIdentifierText(first)
     ? undefined
-    : `'${first}' is no name: a name is an identifier (§7.7)`;
+    : `${quote(first)} is no name: a name is an identifier (§7.7)`;
 }

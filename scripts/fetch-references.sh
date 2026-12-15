@@ -64,7 +64,7 @@ fetch_pinned() {
 fetch_pinned ltr8-io-tson-java       "$JAVA_REPO"  "$JAVA_PIN"
 fetch_pinned ltr8-io-tson-test-suite "$SUITE_REPO" "$SUITE_PIN"
 
-# The hubs of the seven libraries under packages/tson/src/, each for its conformance/cases/: the
+# The hubs of the eight libraries under packages/tson/src/, each for its conformance/cases/: the
 # stated cases every port of the library answers alike. Pinned as the corpus is, and for its
 # reason. `packages/tson/test/hub/` reads them from here, or from where LTR8_HUBS or
 # LTR8_HUB_<NAME> says.
@@ -76,6 +76,7 @@ fetch_pinned hubs/ltr8-datetime    "$HUB_ORG/ltr8-datetime"    "a0ccfe5180788112
 fetch_pinned hubs/ltr8-http        "$HUB_ORG/ltr8-http"        "3f2d80f2bc717524859a7a7ce462284cfd945083"
 fetch_pinned hubs/ltr8-jsonpointer "$HUB_ORG/ltr8-jsonpointer" "8b405e296c18b54246307014db9fd344c4cecba0"
 fetch_pinned hubs/ltr8-internet    "$HUB_ORG/ltr8-internet"    "8b520a537fcc159323e56a5eda123663646627c4"
+fetch_pinned hubs/ltr8-unicode-units "$HUB_ORG/ltr8-unicode-units" "6ca3ab2134523a0292abbdaa280d4042a9c070e3"
 
 echo
 echo "References ready in .references/"

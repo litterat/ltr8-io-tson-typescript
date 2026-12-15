@@ -21,6 +21,7 @@
  */
 import { TsonAtomValidationError } from '../core/errors.js';
 import type { AtomToken, AtomType } from './contract.js';
+import { quote } from '../unicode-units/index.js';
 
 const MEMBERSHIP = 'one of (true, false)';
 
@@ -41,7 +42,7 @@ export function createBooleanParser(): AtomType<boolean> {
         default:
           throw new TsonAtomValidationError(
             'boolean',
-            `'${token.text}' is not a member of 'boolean' -- expected ${MEMBERSHIP}`,
+            `${quote(token.text)} is not a member of 'boolean' -- expected ${MEMBERSHIP}`,
             MEMBERSHIP,
           );
       }
