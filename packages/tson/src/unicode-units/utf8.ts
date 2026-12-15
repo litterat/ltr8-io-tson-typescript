@@ -1,4 +1,5 @@
 import {
+  checkIndex,
   checkOctets,
   checkString,
   firstRefusedAt,
@@ -9,6 +10,8 @@ import {
   rangeAndLimit,
   refusedReason,
   sequenceAt,
+  octetOfCodePoint,
+  rangeAndIndex,
   sequenceLength,
   utf8Count,
 } from './sequences.js';
@@ -143,6 +146,38 @@ export function utf8SequenceLength(
   }
   const sequence = sequenceAt(octets, index, to);
   return sequence < 0 ? 0 : sequence & 7;
+}
+
+/**
+ * Where the code point at `codePointIndex` of the text that `octets`, or their range from `from`
+ * to `to`, encode starts, as an index of a byte of `octets`, or `to` for the index just past the range's last
+ * code point. It is the index bytes take for a position stated in code points. `codePointIndex`
+ * counts from `from`, and each maximal subpart that is not UTF-8 is a code point of its own, as
+ * {@link codePointLength} counts them. Each call reads the range from `from`.
+ *
+ * @throws TypeError if `octets` is not a `Uint8Array`
+ * @throws RangeError if `codePointIndex` is not an integer from 0 to the range's number of code
+ *   points, or `from` and `to` are not a range of the bytes
+ */
+export function utf8Index(octets: Uint8Array, codePointIndex: number): number;
+export function utf8Index(
+  octets: Uint8Array,
+  from: number,
+  to: number,
+  codePointIndex: number,
+): number;
+export function utf8Index(octets: Uint8Array, ...args: readonly number[]): number {
+  checkOctets(octets, 0, 0);
+  const [from, to, codePointIndex] = rangeAndIndex(octets, args);
+  checkIndex(codePointIndex, 0, Number.MAX_SAFE_INTEGER, 'code-point');
+  const index = octetOfCodePoint(octets, from, to, codePointIndex);
+  if (index < 0) {
+    throw new RangeError(
+      `the code-point index ${String(codePointIndex)} is past the code points of the bytes ` +
+        `from ${String(from)} to ${String(to)}`,
+    );
+  }
+  return index;
 }
 
 /**

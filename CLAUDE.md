@@ -31,8 +31,8 @@ port is written against:
   `resolver`, `vocabulary` and `identity`) and Class 2 (1168: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
-- `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under
-  `packages/tson/src/`, for its `conformance/cases/`: 21,848 stated cases that every port of a
+- `.references/hubs/ltr8-<name>` — the hub of each of the eight libraries under
+  `packages/tson/src/`, for its `conformance/cases/`: 31,418 stated cases that every port of a
   library answers alike. **Pinned**, each to a commit of its `main`. The contract of a suite is
   the section between the `common` markers of a hub's `conformance/cases/README.md`, and
   `packages/tson/test/hub/suite.ts` is that contract's reader.
@@ -186,8 +186,9 @@ weight:
   Unicode property, so it answers alike on every runtime. Its `index.ts` exports only the
   questions its hub's cases ask of every port; the rest of a module is marked `@internal`. TSON's
   atoms quote the text a refusal names through its `quote` and count a length through
-  `codePointLength`, and the identity rules decode percent-encoded UTF-8 through it. The seven do
-  not import it yet. `questions/unicode-units.md` records its rulings.
+  `codePointLength`, the identity rules decode percent-encoded UTF-8 through it, and a diagnostic
+  restates a UTF-16 index in code points through its `codePointIndex`. The seven do not import it
+  yet. `questions/unicode-units.md` records its rulings.
 
 ## Conventions
 

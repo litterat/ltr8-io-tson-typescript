@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  codePointIndex,
   codePointLength,
   isLongerThanCodePoints,
   isLongerThanUtf8Bytes,
   isShorterThanCodePoints,
   isShorterThanUtf8Bytes,
+  utf16Index,
+  utf8Index,
   utf8Length,
 } from '../../src/unicode-units/index.js';
-import { codePointToUtf16Index, utf16ToCodePointIndex } from '../../src/unicode-units/utf16.js';
 import { encodeUtf8 } from '../../src/unicode-units/utf8.js';
 import { texts } from './helpers.js';
 
@@ -122,24 +124,50 @@ describe('limits below zero', () => {
   });
 });
 
-describe('utf16ToCodePointIndex and codePointToUtf16Index', () => {
-  it('convert an index each way', () => {
+describe('codePointIndex, utf16Index and utf8Index', () => {
+  it('convert an index each way, of a string and of its UTF-8', () => {
     for (const text of texts(200, 6)) {
       const points = Array.from(text);
+      const octets = encodeUtf8(text);
       let units = 0;
+      let bytes = 0;
       for (let n = 0; n <= points.length; n++) {
-        expect(codePointToUtf16Index(text, n)).toBe(units);
-        expect(utf16ToCodePointIndex(text, units)).toBe(n);
-        units += points[n]?.length ?? 0;
+        expect(utf16Index(text, n)).toBe(units);
+        expect(codePointIndex(text, units)).toBe(n);
+        expect(utf8Index(octets, n)).toBe(bytes);
+        expect(codePointIndex(octets, bytes)).toBe(n);
+        const point = points[n] ?? '';
+        for (let k = 1; k < point.length; k++) expect(codePointIndex(text, units + k)).toBe(n);
+        const width = bytesOf(point);
+        for (let k = 1; k < width; k++) expect(codePointIndex(octets, bytes + k)).toBe(n);
+        units += point.length;
+        bytes += width;
       }
-      expect(() => codePointToUtf16Index(text, points.length + 1)).toThrow(RangeError);
+      expect(() => utf16Index(text, points.length + 1)).toThrow(RangeError);
+      expect(() => utf8Index(octets, points.length + 1)).toThrow(RangeError);
+      expect(() => codePointIndex(text, text.length + 1)).toThrow(RangeError);
+      expect(() => codePointIndex(octets, octets.length + 1)).toThrow(RangeError);
     }
   });
 
-  it('count a pair cut by the index as its high half alone', () => {
-    expect(utf16ToCodePointIndex('a\u{1F600}b', 2)).toBe(2);
-    expect(utf16ToCodePointIndex('a\u{1F600}b', 3)).toBe(2);
-    expect(() => utf16ToCodePointIndex('ab', 3)).toThrow(RangeError);
-    expect(() => codePointToUtf16Index('ab', -1)).toThrow(RangeError);
+  it('answer an index inside a character with its start, and a fault first with 0', () => {
+    expect(codePointIndex('a\u{1F600}b', 2)).toBe(1);
+    expect(codePointIndex('\u{1F600}', 1)).toBe(0);
+    expect(codePointIndex('\uDC00a', 1)).toBe(1);
+    expect(codePointIndex(Uint8Array.of(0x80, 0x41), 0)).toBe(0);
+    expect(codePointIndex(Uint8Array.of(0xe2, 0x82, 0x41), 1)).toBe(0);
+    expect(codePointIndex(Uint8Array.of(0xe2, 0x82, 0x41), 2)).toBe(1);
+    expect(utf8Index(Uint8Array.of(0xe2, 0x82, 0x41), 1)).toBe(2);
+    expect(codePointIndex(Uint8Array.of(0xed, 0xa0, 0x80), 2)).toBe(2);
+  });
+
+  it('count a range from its start, and index the whole text', () => {
+    const text = 'x\u{1F600}y\u{1F600}z';
+    expect(utf16Index(text, 1, text.length, 1)).toBe(3);
+    expect(codePointIndex(text, 1, text.length, 4)).toBe(2);
+    expect(codePointIndex(text, 1, 4, 2)).toBe(0);
+    expect(() => codePointIndex(text, 1, text.length, 0)).toThrow(RangeError);
+    expect(() => utf16Index(text, -1)).toThrow(RangeError);
+    expect(() => utf16Index(text, 0.5)).toThrow(RangeError);
   });
 });

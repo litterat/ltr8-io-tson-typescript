@@ -33,18 +33,18 @@ internal `sequences.ts` alone, as the Java's classes read through its package-pr
 The library exports the shared questions and nothing else (the owner's ruling: for a library
 this stable, every export is a promise every port keeps).
 
-| Module          | Exported                                                                                                                                                                 | Java                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `codePoints.ts` | `codePointLength`, `isLongerThanCodePoints`, `isShorterThanCodePoints`, `codePointAt`                                                                                    | `CodePoints.length`, `isLongerThan`, `isShorterThan`, `at`                           |
-| `utf8.ts`       | `utf8Length`, `isLongerThanUtf8Bytes`, `isShorterThanUtf8Bytes`, `isValidUtf8`, `checkUtf8`, `decodeUtf8`, `utf8Refusal`, `Utf8SyntaxError`, `Utf8Reason`, `Utf8Refusal` | `Utf8.length`, `isLongerThan`, `isShorterThan`, `isValid`, `check`, `decode`, `read` |
-| `utf16.ts`      | `utf16Length`, `loneSurrogateIndex`                                                                                                                                      | `Utf16.length`, `loneSurrogateIndex`                                                 |
-| `quote.ts`      | `quote`                                                                                                                                                                  | `Quote.of`                                                                           |
+| Module          | Exported                                                                                                                                                                              | Java                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `codePoints.ts` | `codePointLength`, `isLongerThanCodePoints`, `isShorterThanCodePoints`, `codePointAt`, `codePointIndex`                                                                               | `CodePoints.length`, `isLongerThan`, `isShorterThan`, `at`, `index`                           |
+| `utf8.ts`       | `utf8Length`, `isLongerThanUtf8Bytes`, `isShorterThanUtf8Bytes`, `isValidUtf8`, `checkUtf8`, `decodeUtf8`, `utf8Refusal`, `utf8Index`, `Utf8SyntaxError`, `Utf8Reason`, `Utf8Refusal` | `Utf8.length`, `isLongerThan`, `isShorterThan`, `isValid`, `check`, `decode`, `read`, `index` |
+| `utf16.ts`      | `utf16Length`, `loneSurrogateIndex`, `utf16Index`                                                                                                                                     | `Utf16.length`, `loneSurrogateIndex`, `index`                                                 |
+| `quote.ts`      | `quote`                                                                                                                                                                               | `Quote.of`                                                                                    |
 
 Held unexported, each marked `@internal` in its module for the library's own use and its tests,
 until the owner decides whether a caller needs one as a shared question (below):
 `codePointBefore`, `nextCodePointIndex`, `previousCodePointIndex`, `codePointOfPair`,
 `utf16LengthOf`, `utf8LengthOf`, `MAX_CODE_POINT`, `isScalarValue` and the surrogate predicates;
-`isLoneSurrogateAt`, `utf16ToCodePointIndex`, `codePointToUtf16Index`; `tryDecodeUtf8`,
+`isLoneSurrogateAt`; `tryDecodeUtf8`,
 `utf8SequenceLength`, `encodeUtf8`; `codePointName`, `QUOTE_BOUND`; `isAscii`,
 `asciiLowerCase`.
 
@@ -126,11 +126,6 @@ TSON imports only exported questions. The callers of an internal function would 
 TSON and the seven keep today, each replaced when it takes the library; these are those copies,
 and what each does without it.
 
-- **`utf16ToCodePointIndex`**: `core/identifierMessage.ts` restates the UTF-16 index of an
-  `@ltr8/unicode-identifier` violation as a code-point index for a diagnostic, since every
-  position TSON reports is a code point's; and `test/hub/suite.ts` `codePointIndex` does the same
-  for every hub's refusal index. Without it, each keeps its loop over `codePointAt`. The likeliest
-  candidate for a question.
 - **`codePointName`** (`U+XXXX`): `internet/text.ts`, `http/errors.ts` `codePoint`,
   `datetime/errors.ts` `shown`, `io/utf8.ts` `hexCodePoint`, and inline in `json/write.ts` and
   `lexer/lexer.ts`, all for messages. Without it, each keeps a one-line formatter.
@@ -149,7 +144,7 @@ and what each does without it.
   Without them, the range checks stay inline; `loneSurrogateIndex` covers `internet/mailbox.ts`.
 - **`isAscii`, `asciiLowerCase`**: `http/chars.ts`, `internet/hostName.ts`, `internet/iri.ts`.
   Without them, each keeps its loop.
-- **`QUOTE_BOUND`, `codePointToUtf16Index`, `codePointOfPair`, `utf16LengthOf`, `utf8LengthOf`,
+- **`QUOTE_BOUND`, `codePointOfPair`, `utf16LengthOf`, `utf8LengthOf`,
   `MAX_CODE_POINT`, `isScalarValue`**: no caller outside the copies of `quoting.ts`, which `quote`
   replaces whole.
 
@@ -158,21 +153,38 @@ and what each does without it.
 - **A dependency of the seven** (the owner's ruling): each of the seven will depend on
   `@ltr8/unicode-units`, in place of its own copies (below). That is a pass across every
   language's ports, made by the hub's maintainers, not by this repository.
-- **The hub.** Its suite of 8,341 cases is merged into `ltr8-unicode-units`. The Java and this
-  library each answer all of it; no test here reads it until this repository pins it.
+- **The hub.** Its suite of 9,570 cases is merged into `ltr8-unicode-units`, and
+  `test/hub/unicode-units.test.ts` asks every case of every read here, at the commit
+  `scripts/fetch-references.sh` pins.
 
-## Open with the owner
+## A position in code points
 
-1. **A text's position in code points.** TSON states every position in code points, and two
-   places here restate a UTF-16 index as one by a loop of their own: `core/identifierMessage.ts`
-   and `test/hub/suite.ts`. `codePointLength(text, 0, index)` is that restatement, so the
-   proposal is to use it there and keep `utf16ToCodePointIndex` internal, with no new question.
+A string's index is the host's unit, UTF-16 here and in Java, octets in Go and Rust, code points
+in Python, and two ports state different numbers for one place once a character outside the
+Basic Multilingual Plane precedes it. The owner's ruling, which the hub's cases hold:
+
+- **An API's index stays in the host's unit**, so a caller can cut its own string with it.
+- **What a person reads states code points**: a message, a diagnostic, a position in a document.
+- **Converting between the two is this library's question**, both ways, of a string and of
+  UTF-8 octets: `utf16Index`, `utf8Index` and `codePointIndex`, each with a range form
+  `(text, from, to, index)` whose unit index is into the whole text and whose code-point index
+  counts from `from`, as the bounds take their limit.
+- **An index inside a character answers that character's start**: between a pair's halves,
+  the pair's; within a UTF-8 sequence or a maximal subpart, its first octet's. It is never
+  refused, because the conversion is asked while a fault is being reported, and a refusal there
+  would replace that fault with another. A fault at the very start answers 0.
+- **An index below 0 or past the end** is the one refusal, a `RangeError`.
+
+`core/identifierMessage.ts` restates an identifier violation's UTF-16 index through
+`codePointIndex`. The hub reader (`test/hub/suite.ts`) keeps its own conversion, which refuses an
+index inside a character: there it checks the index a library reports, where such an index is a
+fault of the library that rounding would hide.
 
 ## Asked for, and left out
 
 The review asked for these, and nothing in the family needs them yet: truncating a text to a
 limit without splitting a pair; incremental decoding, or how many trailing bytes are an
-incomplete sequence; a configurable quotation bound; `ArrayBuffer` input; position conversion
+incomplete sequence; a configurable quotation bound; `ArrayBuffer` input; index conversion
 faster than reading from the start (each call is linear); `asciiUpperCase` and an ASCII
 case-insensitive comparison.
 
@@ -187,7 +199,7 @@ Counted on `main` at 7ffc4f1. "Inline" means the arithmetic is written where it 
 | `codePointLength`                                 | replaced in TSON; `http/chars.ts` `codePointCount`; `codePoints` in `uuid/errors.ts` and `bytes/rfc4648.ts`                                                    |
 | `utf8Length`                                      | `internet/mailbox.ts` `utf8Octets`; `ltr8-bytes-typescript`'s `utf8Size`                                                                                       |
 | the bounded checks                                | `utf8-length.ts` of the number, internet, http, datetime and jsonpointer ports, identical                                                                      |
-| `utf16ToCodePointIndex`                           | `core/identifierMessage.ts`                                                                                                                                    |
+| `codePointIndex`                                  | replaced in `core/identifierMessage.ts`; `test/hub/suite.ts` keeps its own, which refuses                                                                      |
 | `encodeUtf8`                                      | `io/utf8.ts`                                                                                                                                                   |
 | `decodeUtf8`, `utf8Refusal`, `utf8SequenceLength` | replaced in `link/identity.ts`; `jsonpointer/scan.ts` `decodeUtf8` and `sequenceLength`                                                                        |
 | `loneSurrogateIndex`, `isLoneSurrogateAt`         | `jsonpointer/scan.ts`; `json/write.ts` `isUnpairedSurrogate`; `internet/mailbox.ts` `nonAscii`                                                                 |

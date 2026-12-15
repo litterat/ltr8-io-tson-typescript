@@ -7,11 +7,12 @@
  *
  * - **Code points**: a text's length in code points, of a string or of UTF-8 bytes, and whether
  *   it is longer or shorter than a limit, reading no more than the answer needs; the code point at
- *   an index.
+ *   an index; and the code-point index of an index a string or bytes take, the position a person
+ *   is told.
  * - **UTF-8**: a string's length in UTF-8 bytes and its bounds; bytes judged and decoded strictly,
- *   refused with a reason and never replaced.
+ *   refused with a reason and never replaced; and where a code point starts in UTF-8 bytes.
  * - **UTF-16**: the length in UTF-16 units of the text UTF-8 bytes encode, and where a string's
- *   first unpaired surrogate is.
+ *   first unpaired surrogate is; and where a code point starts in a string.
  * - **Quoting**: untrusted text, or bytes, made safe and short for an error message.
  *
  * Bytes are counted as a replacing decoder such as `TextDecoder` counts them, each maximal
@@ -20,12 +21,13 @@
  */
 export {
   codePointAt,
+  codePointIndex,
   codePointLength,
   isLongerThanCodePoints,
   isShorterThanCodePoints,
 } from './codePoints.js';
 export { quote } from './quote.js';
-export { loneSurrogateIndex, utf16Length } from './utf16.js';
+export { loneSurrogateIndex, utf16Index, utf16Length } from './utf16.js';
 export {
   Utf8SyntaxError,
   checkUtf8,
@@ -33,6 +35,7 @@ export {
   isLongerThanUtf8Bytes,
   isShorterThanUtf8Bytes,
   isValidUtf8,
+  utf8Index,
   utf8Length,
   utf8Refusal,
   type Utf8Reason,

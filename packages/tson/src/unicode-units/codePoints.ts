@@ -1,7 +1,10 @@
 import {
   checkCodePoint,
+  checkIndex,
   checkRange,
   codePointCount,
+  codePointOfOctet,
+  codePointOfUnit,
   decodedCount,
   hasMergedOctets,
   hasPairs,
@@ -10,6 +13,7 @@ import {
   isLowSurrogate,
   isSurrogate,
   pair,
+  rangeAndIndex,
   rangeAndLimit,
 } from './sequences.js';
 
@@ -156,6 +160,40 @@ export function isShorterThanCodePoints(
   return typeof text === 'string'
     ? hasPairs(text, from, to, wanted)
     : hasMergedOctets(text, from, to, wanted);
+}
+
+/**
+ * The code-point index of the character that the index `index` of `text`, or of its range from
+ * `from` to `to`, falls in: of a string, an index in UTF-16 code units; of bytes, an index of a byte of their UTF-8.
+ * `index` is into the whole text, from `from` to `to`, `to` answering the range's number of code
+ * points; the answer counts from `from`. It is the position a person is told, for an index a
+ * string or bytes take.
+ *
+ * An index inside a character answers that character's index: between the halves of a surrogate
+ * pair, the pair's; at a byte after the first of a sequence, the sequence's. So an index stated
+ * where a fault is found is worded as the character it falls in, and never refused. A lone
+ * surrogate is a code point of its own, and so is each maximal subpart of bytes that is not
+ * UTF-8, as {@link codePointLength} counts them.
+ *
+ * @throws TypeError if `text` is neither a string nor a `Uint8Array`
+ * @throws RangeError if `index` is not an integer from `from` to `to`, or `from` and `to` are not
+ *   a range of the text
+ */
+export function codePointIndex(text: string | Uint8Array, index: number): number;
+export function codePointIndex(
+  text: string | Uint8Array,
+  from: number,
+  to: number,
+  index: number,
+): number;
+export function codePointIndex(text: string | Uint8Array, ...args: readonly number[]): number {
+  const [from, to, index] = rangeAndIndex(text, args);
+  if (typeof text === 'string') {
+    checkIndex(index, from, to, 'UTF-16');
+    return codePointOfUnit(text, from, to, index);
+  }
+  checkIndex(index, from, to, 'octet');
+  return codePointOfOctet(text, from, to, index);
 }
 
 /**

@@ -90,6 +90,23 @@ export function rangeAndLimit(
   return [from ?? 0, to ?? 0, limit];
 }
 
+/**
+ * The range and the index of a conversion's arguments, `(index)` or `(from, to, index)`, the
+ * range checked. The index is the conversion's to check, against what it counts.
+ */
+export function rangeAndIndex(
+  text: string | Uint8Array,
+  args: readonly number[],
+): readonly [number, number, number] {
+  if (args.length !== 1 && args.length !== 3) {
+    throw new RangeError('expected an index, or from, to and an index');
+  }
+  const [from, to, index] =
+    args.length === 1 ? [0, text.length, args[0]] : [args[0], args[1], args[2]];
+  checkRange(text, from ?? Number.NaN, to ?? Number.NaN);
+  return [from ?? 0, to ?? 0, index ?? Number.NaN];
+}
+
 /*
  * Strings. A text of `n` UTF-16 units holds `ceil(n / 2)` to `n` code points and `n` to `3n`
  * UTF-8 bytes, so a bounded scan settles from `n` alone where it can, and otherwise reads only
@@ -106,6 +123,40 @@ export function codePointCount(text: string, from: number, to: number): number {
     }
   }
   return length;
+}
+
+/**
+ * Refuses an index that is not an integer from `least` to `most`: below the start or past the
+ * end of what it counts, the one refusal of a conversion between units.
+ */
+export function checkIndex(index: number, least: number, most: number, unit: string): void {
+  if (!(Number.isInteger(index) && index >= least && index <= most)) {
+    throw new RangeError(
+      `the ${unit} index ${String(index)} is outside ${String(least)} to ${String(most)}`,
+    );
+  }
+}
+
+/**
+ * The index at which the code point `count` code points after `from` starts in a checked range,
+ * `to` where that is its end, or -1 where the range holds fewer.
+ */
+export function unitOfCodePoint(text: string, from: number, to: number, count: number): number {
+  let i = from;
+  for (let n = 0; n < count; n++) {
+    if (i >= to) return -1;
+    i += isPairAt(text, i, to) ? 2 : 1;
+  }
+  return i;
+}
+
+/**
+ * The code points of a checked range from `from` to the start of the one that the index `index`,
+ * from `from` to `to`, falls in: between a pair's halves, the pair's.
+ */
+export function codePointOfUnit(text: string, from: number, to: number, index: number): number {
+  const start = index > from && isPairAt(text, index - 1, to) ? index - 1 : index;
+  return codePointCount(text, from, start);
 }
 
 /**
@@ -265,6 +316,48 @@ export function decodedCount(octets: Uint8Array, from: number, to: number, units
     i += sequenceLength(sequence);
   }
   return length;
+}
+
+/** The length of the sequence, or of the maximal subpart that is not UTF-8, at `index`. */
+function stepAt(octets: Uint8Array, index: number, to: number): number {
+  return (octets[index] ?? 0) < 0x80 ? 1 : sequenceLength(sequenceAt(octets, index, to));
+}
+
+/**
+ * The index of the first byte of the code point `count` code points after `from` in a checked
+ * range of bytes, each maximal subpart that is not UTF-8 counting one, `to` where that is its end,
+ * or -1 where the range holds fewer.
+ */
+export function octetOfCodePoint(
+  octets: Uint8Array,
+  from: number,
+  to: number,
+  count: number,
+): number {
+  let i = from;
+  for (let n = 0; n < count; n++) {
+    if (i >= to) return -1;
+    i += stepAt(octets, i, to);
+  }
+  return i;
+}
+
+/**
+ * The code points of a checked range of bytes from `from` to the start of the sequence, or the
+ * maximal subpart that is not UTF-8, that the index `index`, from `from` to `to`, falls in.
+ */
+export function codePointOfOctet(
+  octets: Uint8Array,
+  from: number,
+  to: number,
+  index: number,
+): number {
+  let n = 0;
+  for (let i = from; i < to; n++) {
+    i += stepAt(octets, i, to);
+    if (index < i) return n;
+  }
+  return n;
 }
 
 /**

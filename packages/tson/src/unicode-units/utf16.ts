@@ -1,12 +1,15 @@
 import {
+  checkIndex,
   checkOctets,
   checkRange,
+  checkString,
   codePointCount,
   decodedCount,
   isHighSurrogate,
   isLowSurrogate,
-  isPairAt,
   loneSurrogateAt,
+  rangeAndIndex,
+  unitOfCodePoint,
 } from './sequences.js';
 
 /**
@@ -52,42 +55,27 @@ export function isLoneSurrogateAt(text: string, index: number): boolean {
 }
 
 /**
- * The index `utf16Index`, counted in UTF-16 code units, as a count of code points: the number
- * of code points before it. An index between the two halves of a surrogate pair counts the high
- * half as a code point of its own, as `codePointLength(text, 0, utf16Index)` does.
+ * Where the code point at `codePointIndex` of `text`, or of its range from `from` to `to`, starts, as an index into
+ * `text` in UTF-16 code units, or `to` for the index just past the range's last code point. It is
+ * the index a string takes for a position stated in code points. `codePointIndex` counts from
+ * `from`, and a lone surrogate is a code point of its own. Each call reads the range from `from`.
  *
- * @throws RangeError if `utf16Index` is not an integer from 0 to the text's length
- *
- * @internal Not exported from the library: no question every port answers alike.
+ * @throws TypeError if `text` is not a string
+ * @throws RangeError if `codePointIndex` is not an integer from 0 to the range's number of code
+ *   points, or `from` and `to` are not a range of the text
  */
-export function utf16ToCodePointIndex(text: string, utf16Index: number): number {
-  checkRange(text, 0, utf16Index);
-  return codePointCount(text, 0, utf16Index);
-}
-
-/**
- * The index `codePointIndex`, counted in code points, as an index in UTF-16 code units: where
- * that code point starts, or the text's length for the index just past its last code point.
- * Each call reads the text from its start.
- *
- * @throws RangeError if `codePointIndex` is not an integer from 0 to the text's number of code
- *   points
- *
- * @internal Not exported from the library: no question every port answers alike.
- */
-export function codePointToUtf16Index(text: string, codePointIndex: number): number {
-  checkRange(text, 0, 0);
-  if (!(Number.isInteger(codePointIndex) && codePointIndex >= 0)) {
-    throw new RangeError(`${String(codePointIndex)} is not an index`);
+export function utf16Index(text: string, codePointIndex: number): number;
+export function utf16Index(text: string, from: number, to: number, codePointIndex: number): number;
+export function utf16Index(text: string, ...args: readonly number[]): number {
+  checkString(text, 0, 0);
+  const [from, to, codePointIndex] = rangeAndIndex(text, args);
+  checkIndex(codePointIndex, 0, Number.MAX_SAFE_INTEGER, 'code-point');
+  const index = unitOfCodePoint(text, from, to, codePointIndex);
+  if (index < 0) {
+    throw new RangeError(
+      `the code-point index ${String(codePointIndex)} is past the ` +
+        `${String(codePointCount(text, from, to))} code points from ${String(from)} to ${String(to)}`,
+    );
   }
-  let i = 0;
-  for (let n = 0; n < codePointIndex; n++) {
-    if (i >= text.length) {
-      throw new RangeError(
-        `code point ${String(codePointIndex)} is past the end of a text of ${String(n)}`,
-      );
-    }
-    i += isPairAt(text, i, text.length) ? 2 : 1;
-  }
-  return i;
+  return index;
 }
