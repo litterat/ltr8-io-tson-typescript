@@ -34,5 +34,7 @@ export {
   isShorterThanUtf8Bytes,
   isValidUtf8,
   utf8Length,
+  utf8Refusal,
   type Utf8Reason,
+  type Utf8Refusal,
 } from './utf8.js';

@@ -147,12 +147,13 @@ export function utf8SequenceLength(
 
 /**
  * Why `octets` from `from` to `to` are not UTF-8, or `undefined` if they are: the refusal
- * {@link decodeUtf8} would throw, returned instead of thrown.
+ * {@link decodeUtf8} and {@link checkUtf8} throw, answered as frozen data and making no error, so
+ * a caller that wants the reason reads it without catching. Its `index` is into `octets`, and its
+ * `length` is the refused sequence's maximal subpart. `new Utf8SyntaxError(refusal, octets)` is
+ * the error a raising read throws for it, message included.
  *
  * @throws TypeError if `octets` is not a `Uint8Array`
  * @throws RangeError if `from` and `to` are not a range of the bytes
- *
- * @internal Not exported from the library: no question every port answers alike.
  */
 export function utf8Refusal(
   octets: Uint8Array,

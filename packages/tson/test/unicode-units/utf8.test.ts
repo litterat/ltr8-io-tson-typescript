@@ -7,15 +7,11 @@ import {
   isShorterThanCodePoints,
   isValidUtf8,
   utf16Length,
+  utf8Refusal,
   type Utf8Reason,
   Utf8SyntaxError,
 } from '../../src/unicode-units/index.js';
-import {
-  encodeUtf8,
-  tryDecodeUtf8,
-  utf8Refusal,
-  utf8SequenceLength,
-} from '../../src/unicode-units/utf8.js';
+import { encodeUtf8, tryDecodeUtf8, utf8SequenceLength } from '../../src/unicode-units/utf8.js';
 import { random } from './helpers.js';
 
 /** Bytes near UTF-8: whole sequences, and single bytes of any value, so that most are not. */
@@ -190,6 +186,40 @@ describe('decoding', () => {
     const error = new Utf8SyntaxError({ reason: 'TRUNCATED', index: 4, length: 2 });
     expect(error).toMatchObject({ reason: 'TRUNCATED', index: 4, length: 2 });
     expect(error.message).toContain('index 4');
+  });
+});
+
+describe('utf8Refusal', () => {
+  /** The error a raising read throws, or `undefined` where it reads the bytes. */
+  function thrown(read: () => unknown): Utf8SyntaxError | undefined {
+    try {
+      read();
+      return undefined;
+    } catch (error) {
+      if (error instanceof Utf8SyntaxError) return error;
+      throw error;
+    }
+  }
+
+  it('answers what checkUtf8 and decodeUtf8 throw, as data, and throws nothing', () => {
+    for (const octets of octetRuns(3000, 14)) {
+      const from = Math.floor(octets.length / 3);
+      const refusal = utf8Refusal(octets, from);
+      for (const error of [
+        thrown(() => {
+          checkUtf8(octets, from);
+        }),
+        thrown(() => decodeUtf8(octets, from)),
+      ]) {
+        if (refusal === undefined) {
+          expect(error).toBeUndefined();
+          continue;
+        }
+        expect(Object.isFrozen(refusal)).toBe(true);
+        expect(error).toMatchObject(refusal);
+        expect(error?.message).toBe(new Utf8SyntaxError(refusal, octets).message);
+      }
+    }
   });
 });
 

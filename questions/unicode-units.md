@@ -33,19 +33,19 @@ internal `sequences.ts` alone, as the Java's classes read through its package-pr
 The library exports the shared questions and nothing else (the owner's ruling: for a library
 this stable, every export is a promise every port keeps).
 
-| Module          | Exported                                                                                                                                   | Java                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `codePoints.ts` | `codePointLength`, `isLongerThanCodePoints`, `isShorterThanCodePoints`, `codePointAt`                                                      | `CodePoints.length`, `isLongerThan`, `isShorterThan`, `at`                   |
-| `utf8.ts`       | `utf8Length`, `isLongerThanUtf8Bytes`, `isShorterThanUtf8Bytes`, `isValidUtf8`, `checkUtf8`, `decodeUtf8`, `Utf8SyntaxError`, `Utf8Reason` | `Utf8.length`, `isLongerThan`, `isShorterThan`, `isValid`, `check`, `decode` |
-| `utf16.ts`      | `utf16Length`, `loneSurrogateIndex`                                                                                                        | `Utf16.length`, `loneSurrogateIndex`                                         |
-| `quote.ts`      | `quote`                                                                                                                                    | `Quote.of`                                                                   |
+| Module          | Exported                                                                                                                                                                 | Java                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `codePoints.ts` | `codePointLength`, `isLongerThanCodePoints`, `isShorterThanCodePoints`, `codePointAt`                                                                                    | `CodePoints.length`, `isLongerThan`, `isShorterThan`, `at`                           |
+| `utf8.ts`       | `utf8Length`, `isLongerThanUtf8Bytes`, `isShorterThanUtf8Bytes`, `isValidUtf8`, `checkUtf8`, `decodeUtf8`, `utf8Refusal`, `Utf8SyntaxError`, `Utf8Reason`, `Utf8Refusal` | `Utf8.length`, `isLongerThan`, `isShorterThan`, `isValid`, `check`, `decode`, `read` |
+| `utf16.ts`      | `utf16Length`, `loneSurrogateIndex`                                                                                                                                      | `Utf16.length`, `loneSurrogateIndex`                                                 |
+| `quote.ts`      | `quote`                                                                                                                                                                  | `Quote.of`                                                                           |
 
 Held unexported, each marked `@internal` in its module for the library's own use and its tests,
 until the owner decides whether a caller needs one as a shared question (below):
 `codePointBefore`, `nextCodePointIndex`, `previousCodePointIndex`, `codePointOfPair`,
 `utf16LengthOf`, `utf8LengthOf`, `MAX_CODE_POINT`, `isScalarValue` and the surrogate predicates;
 `isLoneSurrogateAt`, `utf16ToCodePointIndex`, `codePointToUtf16Index`; `tryDecodeUtf8`,
-`utf8Refusal`, `utf8SequenceLength`, `encodeUtf8`; `codePointName`, `QUOTE_BOUND`; `isAscii`,
+`utf8SequenceLength`, `encodeUtf8`; `codePointName`, `QUOTE_BOUND`; `isAscii`,
 `asciiLowerCase`.
 
 The bounded checks take `(text, limit)` or `(text, from, to, limit)`, as
@@ -100,6 +100,13 @@ Java side's changes on 2026-12-15:
   and default ignorables, which change with each Unicode version, so it belongs with
   `@ltr8/unicode-identifier`'s versioned tables (ltr8-io/ltr8-unicode-identifier#34). Until then
   TSON checks it itself.
+- **The reason without an error** (the owner's ruling): the reference's `Utf8.read(octets, value,
+refusal)`, the family's refusal-function form, hands the reason, the index and the length to a
+  function of the caller's and builds an exception only in `throwing()`. The TypeScript family's
+  form of the same question is `<x>Refusal`, the refusal as frozen data or `undefined`, as
+  `CLAUDE.md` states it, so here it is `utf8Refusal(octets, from?, to?)`, which `checkUtf8` and
+  `decodeUtf8` throw the error made from, so the three cannot disagree;
+  `new Utf8SyntaxError(refusal, octets)` words its message.
 - **A limit below zero is answered, not refused** (the owner's ruling). Every count is more
   than a negative `max`, and none is fewer than a `min` of zero or below, for code points and
   UTF-8 bytes, of strings and of bytes. A limit that is not a safe integer is still refused.
@@ -127,10 +134,10 @@ and what each does without it.
 - **`codePointName`** (`U+XXXX`): `internet/text.ts`, `http/errors.ts` `codePoint`,
   `datetime/errors.ts` `shown`, `io/utf8.ts` `hexCodePoint`, and inline in `json/write.ts` and
   `lexer/lexer.ts`, all for messages. Without it, each keeps a one-line formatter.
-- **`utf8Refusal`, `tryDecodeUtf8`, `utf8SequenceLength`**: `jsonpointer/scan.ts` steps through a
-  pointer's octets a sequence at a time, its own syntax checks between them. Without them, it
-  asks `isValidUtf8` or catches `Utf8SyntaxError`, whose `index` and `length` carry what the
-  refusal does, as `link/identity.ts` now asks `isValidUtf8` before `decodeUtf8`.
+- **`tryDecodeUtf8`, `utf8SequenceLength`**: `jsonpointer/scan.ts` steps through a pointer's
+  octets a sequence at a time, its own syntax checks between them. Without them, it asks the
+  exported `utf8Refusal` for the first sequence that is not UTF-8, as `link/identity.ts` asks
+  `isValidUtf8` before `decodeUtf8`.
 - **`encodeUtf8`**: `io/utf8.ts` `encodeUtf8`, for the writer and the identity hash. Without it,
   TSON keeps its own: no `TextEncoder` type is declared without the DOM lib.
 - **Stepping by code point** (`codePointBefore`, `nextCodePointIndex`): `internet/idna.ts`, and
