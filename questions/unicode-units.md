@@ -153,13 +153,20 @@ and what each does without it.
   `MAX_CODE_POINT`, `isScalarValue`**: no caller outside the copies of `quoting.ts`, which `quote`
   replaces whole.
 
+## Decided, and done elsewhere
+
+- **A dependency of the seven** (the owner's ruling): each of the seven will depend on
+  `@ltr8/unicode-units`, in place of its own copies (below). That is a pass across every
+  language's ports, made by the hub's maintainers, not by this repository.
+- **The hub.** Its suite of 8,341 cases is merged into `ltr8-unicode-units`. The Java and this
+  library each answer all of it; no test here reads it until this repository pins it.
+
 ## Open with the owner
 
-1. **A dependency of the seven.** Each would depend on `@ltr8/unicode-units`, and `CLAUDE.md`'s
-   Layering would say so.
-2. **The hub.** Its conformance suite is written, uncommitted, in `ltr8-unicode-units`, 8,341
-   cases that the Java and this library each answer in full. Committing it, and pinning this
-   repository's reader to it, wait on the owner.
+1. **A text's position in code points.** TSON states every position in code points, and two
+   places here restate a UTF-16 index as one by a loop of their own: `core/identifierMessage.ts`
+   and `test/hub/suite.ts`. `codePointLength(text, 0, index)` is that restatement, so the
+   proposal is to use it there and keep `utf16ToCodePointIndex` internal, with no new question.
 
 ## Asked for, and left out
 
