@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import {
   checkUtf8,
   codePointIndex,
@@ -35,7 +37,8 @@ import {
  * answers the format: of a string, of its UTF-8 octets, or of octets, each whole and again as a
  * range of a larger text or a view of a larger array, the range's start added to every index
  * that counts the host's unit, and UTF-8 judged by every read: raising, checking, answering
- * whether and answering the refusal as data.
+ * whether and answering the refusal as data. Each case is asked on the host's decoder and on the
+ * library's own scan.
  */
 
 const HUB = 'ltr8-unicode-units';
@@ -328,4 +331,20 @@ function judge(c: HubCase): readonly string[] {
   return out;
 }
 
-describeHubSuite(HUB, FORMATS, judge);
+/**
+ * Each case asked twice: on this host, whose `TextDecoder` decodes, and again with none, so that
+ * `decodeUtf8` reads by the library's own scan. The hub asks the suite of both paths of a port
+ * that falls back.
+ */
+function judgeBothPaths(c: HubCase): readonly string[] {
+  const out = [...judge(c)];
+  vi.stubGlobal('TextDecoder', undefined);
+  try {
+    out.push(...judge(c).map((difference) => `with no TextDecoder: ${difference}`));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  return out;
+}
+
+describeHubSuite(HUB, FORMATS, judgeBothPaths);

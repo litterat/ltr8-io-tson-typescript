@@ -111,7 +111,8 @@ Java side's changes on 2026-12-15:
   host without one, or a decoder that cannot read the bytes (a view of shared memory), falls
   back to the scan. A refusal is always the scan's, which alone names the reason and the index.
   `utf8.test.ts` holds both paths to the same answers over every run of one or two bytes and
-  4,000 random runs.
+  4,000 random runs, and the hub test asks every case of each path, as the hub's surface asks
+  of a port that falls back.
 - **The reason without an error** (the owner's ruling): the reference's `Utf8.read(octets, value,
 refusal)`, the family's refusal-function form, hands the reason, the index and the length to a
   function of the caller's and builds an exception only in `throwing()`. The TypeScript family's
