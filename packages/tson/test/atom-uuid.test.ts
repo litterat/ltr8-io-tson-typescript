@@ -126,7 +126,7 @@ describe('§5.5 !uuid -- version constraint (no built-in instance sets it, but i
   it('says which version the UUID has and which was expected', () => {
     const parser = createUuidParser('uuid', { kind: 'uuid_type', version: 1n });
     expect(validationRefusal(parser, v4)).toEqual({
-      message: `'${v4}' is version 4, expected version 1`,
+      message: `"${v4}" is version 4, expected version 1`,
       expected: 'version 1',
     });
   });
@@ -154,7 +154,7 @@ describe('§5.5 !uuid -- version admits only the variant in which a UUID has a v
   it('a UUID of another variant has no version and is refused in those words', () => {
     const parser = createUuidParser('uuid', { kind: 'uuid_type', version: 4n });
     expect(validationRefusal(parser, ncs)).toEqual({
-      message: `'${ncs}' is not of RFC 9562's variant and has no version, expected version 4`,
+      message: `"${ncs}" is not of RFC 9562's variant and has no version, expected version 4`,
       expected: 'version 4',
     });
   });
@@ -176,8 +176,8 @@ describe('§5.5 !uuid -- version admits only the variant in which a UUID has a v
       validationRefusal(createUuidParser('uuid', { kind: 'uuid_type', version: 15n }), max)
         ?.message,
     ]).toEqual([
-      `'${nil}' is not of RFC 9562's variant and has no version, expected version 0`,
-      `'${max}' is not of RFC 9562's variant and has no version, expected version 15`,
+      `"${nil}" is not of RFC 9562's variant and has no version, expected version 0`,
+      `"${max}" is not of RFC 9562's variant and has no version, expected version 15`,
     ]);
   });
 

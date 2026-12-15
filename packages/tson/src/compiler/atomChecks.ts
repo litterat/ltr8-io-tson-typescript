@@ -112,6 +112,7 @@ import {
   compareRational,
 } from './atomComparators.js';
 import { decimalFractionDigits, decimalOf, decimalPrecision } from '../atom/numeric/decimalMath.js';
+import { codePointLength } from '../unicode-units/index.js';
 
 // ── integer_type ─────────────────────────────────────────────────────────────────────────────
 
@@ -726,7 +727,7 @@ function textMemberCoherence(
   for (const written of t.members) {
     // Judged as the value it is, in the type's form (§5.5).
     const member = normalize(t.normalization, written);
-    const codePoints = BigInt(Array.from(member).length);
+    const codePoints = BigInt(codePointLength(member));
     if (fixedLength !== undefined && codePoints !== fixedLength) {
       out.push(
         `members includes '${member}', ${codePoints.toString()} characters, and length is ${fixedLength.toString()}`,

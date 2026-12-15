@@ -34,8 +34,8 @@ import {
 } from '../../internet/index.js';
 import type { IriType, UriType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { codePointLength } from '../text/codePointLength.js';
 import type { UriShape } from './uriGrammar.js';
+import { codePointLength, quote } from '../../unicode-units/index.js';
 
 /**
  * Parses `text` as a reference under the grammar of `iri`, returning its shape. A character beyond
@@ -59,13 +59,13 @@ export function parseReference(text: string, iri: boolean, typeRef: string): Uri
     const code = text.codePointAt(refused.index) ?? 0;
     throw new TsonAtomParseError(
       typeRef,
-      `'${text}' has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
+      `${quote(text)} has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
       'a URI',
     );
   }
   throw new TsonAtomParseError(
     typeRef,
-    `'${text}' is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}'s ${family}-reference grammar, §5.5)`,
+    `${quote(text)} is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}'s ${family}-reference grammar, §5.5)`,
     iri ? 'an IRI' : 'a URI',
   );
 }
@@ -97,7 +97,7 @@ export function createUriParser(typeRef: string, constraints: UriType | IriType)
     if (!constraints.allowRelative && parsed.scheme === undefined) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is a relative reference, and the type requires a scheme`,
+        `${quote(text)} is a relative reference, and the type requires a scheme`,
         absolute,
       );
     }
@@ -105,21 +105,21 @@ export function createUriParser(typeRef: string, constraints: UriType | IriType)
     if (constraints.length !== undefined && length !== constraints.length) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is ${length.toString()} characters, expected exactly ${constraints.length.toString()}`,
+        `${quote(text)} is ${length.toString()} characters, expected exactly ${constraints.length.toString()}`,
         `exactly ${constraints.length.toString()} characters`,
       );
     }
     if (constraints.minLength !== undefined && length < constraints.minLength) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is ${length.toString()} characters, less than the minimum ${constraints.minLength.toString()}`,
+        `${quote(text)} is ${length.toString()} characters, less than the minimum ${constraints.minLength.toString()}`,
         `at least ${constraints.minLength.toString()} characters`,
       );
     }
     if (constraints.maxLength !== undefined && length > constraints.maxLength) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is ${length.toString()} characters, more than the maximum ${constraints.maxLength.toString()}`,
+        `${quote(text)} is ${length.toString()} characters, more than the maximum ${constraints.maxLength.toString()}`,
         `at most ${constraints.maxLength.toString()} characters`,
       );
     }
@@ -132,8 +132,8 @@ export function createUriParser(typeRef: string, constraints: UriType | IriType)
         throw new TsonAtomValidationError(
           typeRef,
           parsed.scheme === undefined
-            ? `'${text}' has no scheme, and the type admits ${admitted}`
-            : `'${text}' has scheme '${parsed.scheme}', and the type admits ${admitted}`,
+            ? `${quote(text)} has no scheme, and the type admits ${admitted}`
+            : `${quote(text)} has scheme ${quote(parsed.scheme)}, and the type admits ${admitted}`,
           admitted,
         );
       }
@@ -141,7 +141,7 @@ export function createUriParser(typeRef: string, constraints: UriType | IriType)
     if (!constraints.allowFragment && parsed.fragment) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' has a fragment, which the type refuses`,
+        `${quote(text)} has a fragment, which the type refuses`,
         'no fragment',
       );
     }

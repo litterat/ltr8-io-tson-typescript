@@ -9,6 +9,7 @@
  */
 
 import { TsonAtomValidationError, TsonInternalError } from '../../core/errors.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** The bound a value broke, as the library names it. */
 export type Bound = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX';
@@ -101,7 +102,7 @@ export function chronologicalBound(
 ): TsonAtomValidationError {
   return new TsonAtomValidationError(
     typeRef,
-    `'${text}' ${CHRONOLOGICAL[bound]}${limit}`,
+    `${quote(text)} ${CHRONOLOGICAL[bound]}${limit}`,
     `${RELATION[bound]}${limit}`,
   );
 }
@@ -115,7 +116,7 @@ export function spanBound(
 ): TsonAtomValidationError {
   return new TsonAtomValidationError(
     typeRef,
-    `'${text}' ${SPAN[bound]}${limit}`,
+    `${quote(text)} ${SPAN[bound]}${limit}`,
     `${RELATION[bound]}${limit}`,
   );
 }
@@ -124,7 +125,7 @@ export function spanBound(
 export function offStep(typeRef: string, text: string, step: string): TsonAtomValidationError {
   return new TsonAtomValidationError(
     typeRef,
-    `'${text}' is not a multiple of ${step}`,
+    `${quote(text)} is not a multiple of ${step}`,
     `a multiple of ${step}`,
   );
 }
@@ -143,7 +144,7 @@ export function offGrid(
   const digits = fractionDigits.toString();
   return new TsonAtomValidationError(
     typeRef,
-    `'${text}' is not a whole number of 10^-${digits} seconds${cite}`,
+    `${quote(text)} is not a whole number of 10^-${digits} seconds${cite}`,
     `on the fraction-digits-${digits} grid`,
   );
 }

@@ -26,6 +26,7 @@ import {
 import type { Complex, TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { heldExactly, writeDecimal } from './decimalMath.js';
+import { quote } from '../../unicode-units/index.js';
 
 const ZERO: TsonDecimal = { unscaled: 0n, exponent: 0 };
 
@@ -57,7 +58,7 @@ export function createComplexParser(typeRef: string): AtomType<Complex> {
     if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'FLOAT')) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid complex number -- only complex, integer, and float forms are accepted (§5.6)`,
+        `${quote(text)} is not a valid complex number -- only complex, integer, and float forms are accepted (§5.6)`,
         'a complex, integer or float form',
       );
     }

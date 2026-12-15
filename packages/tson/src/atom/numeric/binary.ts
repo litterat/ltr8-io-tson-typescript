@@ -32,6 +32,7 @@ import {
 } from '../../core/errors.js';
 import type { BytesEncoding, BytesType } from '../../schema/meta/atoms-bytes.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** The library's name for each alphabet the `encoding` selector names: `HEX` is RFC 4648's base16. */
 const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
@@ -98,7 +99,7 @@ function base64Fault(text: string, scheme: string, refused: BytesSyntaxRefusal):
     return `${String(padding)} trailing padding characters is not a legal count (RFC 4648)`;
   }
   const character = refused.reason === 'CHARACTER' ? characterAt(text, refused) : '=';
-  return `'${character}' is not in the ${scheme} alphabet (RFC 4648)`;
+  return `${quote(character)} is not in the ${scheme} alphabet (RFC 4648)`;
 }
 
 /** The character a refusal names, whole where it is beyond the Basic Multilingual Plane. */
@@ -115,7 +116,7 @@ function base32Fault(text: string, refused: BytesSyntaxRefusal): string {
     case 'PADDING':
       return `${String(text.length - (refused.index ?? text.length))} padding characters is not a legal count (RFC 4648 §6)`;
     case 'CHARACTER':
-      return `'${characterAt(text, refused)}' is not in the base32 alphabet (RFC 4648 §6)`;
+      return `${quote(characterAt(text, refused))} is not in the base32 alphabet (RFC 4648 §6)`;
     case 'TRAILING':
       throw new TsonInternalError('base32 has no character after its padding to refuse');
   }
@@ -133,20 +134,20 @@ function syntax(
       const scheme = encoding === 'BASE64' ? 'base64' : 'base64url';
       return new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid ${scheme} encoding -- ${base64Fault(text, scheme, refused)}`,
+        `${quote(text)} is not a valid ${scheme} encoding -- ${base64Fault(text, scheme, refused)}`,
         `a ${scheme} encoding`,
       );
     }
     case 'BASE32':
       return new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid base32 encoding -- ${base32Fault(text, refused)}`,
+        `${quote(text)} is not a valid base32 encoding -- ${base32Fault(text, refused)}`,
         'a base32 encoding',
       );
     case 'HEX':
       return new TsonAtomParseError(
         typeRef,
-        `'${text}' is not valid hex (RFC 4648 §8, §5.3) -- ${
+        `${quote(text)} is not valid hex (RFC 4648 §8, §5.3) -- ${
           refused.reason === 'LENGTH'
             ? "an odd number of hex digits can't encode a whole number of bytes"
             : 'contains a character outside 0-9/a-f/A-F'
@@ -166,7 +167,7 @@ function length(
   text: string,
   refused: BytesConstraintRefusal,
 ): TsonAtomValidationError {
-  const decodes = `'${text}' decodes to ${String(refused.count)} bytes, `;
+  const decodes = `${quote(text)} decodes to ${String(refused.count)} bytes, `;
   const outside = (
     facet: bigint | undefined,
     relation: string,

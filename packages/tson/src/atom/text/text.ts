@@ -44,6 +44,7 @@ import type { AtomToken, AtomType } from '../contract.js';
 import { nfc, normalize } from '@ltr8/unicode-identifier';
 import { describeToken } from '../describeToken.js';
 import { parseRegex } from '../../pattern/index.js';
+import { codePointLength, quote } from '../../unicode-units/index.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `text_type` instance -- `text =>
@@ -96,7 +97,7 @@ export function createTextFacets(
       constraints.minLength !== undefined ||
       constraints.maxLength !== undefined
     ) {
-      const length = BigInt(Array.from(value).length);
+      const length = BigInt(codePointLength(value));
       if (constraints.length !== undefined && length !== constraints.length) {
         throw new TsonAtomValidationError(
           typeRef,
@@ -144,7 +145,7 @@ export function createMembershipCheck(
   if (members === undefined) return undefined;
   const values = new Set(members.map((member) => nfc(normalize(form, member))));
   const membership = `one of (${members.join(', ')})`;
-  return (text: string, subject = `'${text}'`): void => {
+  return (text: string, subject = quote(text)): void => {
     if (!values.has(nfc(text))) {
       throw new TsonAtomValidationError(
         typeRef,
@@ -175,7 +176,7 @@ export function createPatternCheck(
 ): ((text: string, subject?: string) => void) | undefined {
   if (pattern === undefined) return undefined;
   const regex = parseRegex(pattern);
-  return (text: string, subject = `'${text}'`): void => {
+  return (text: string, subject = quote(text)): void => {
     if (!regex.matches(text)) {
       throw new TsonAtomValidationError(
         typeRef,

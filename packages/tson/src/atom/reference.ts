@@ -14,6 +14,7 @@ import type { RefBody } from '../schema/meta/bodies.js';
 import type { AtomToken, AtomType } from './contract.js';
 import { createIdentifierParser } from './text/identifier.js';
 import { parseReference } from './referenceGrammar.js';
+import { quote } from '../unicode-units/index.js';
 
 /**
  * The grammar a name of a type is read by: the kernel's `type_name`, an `identifier`
@@ -45,7 +46,7 @@ export function createQualifiedNameParser(typeRef: string): AtomType<string> {
         if (part.length === 0) {
           throw new TsonAtomParseError(
             typeRef,
-            `'${token.text}' is no qualified name -- each segment between the dots is an identifier, and one is empty (§5.12)`,
+            `${quote(token.text)} is no qualified name -- each segment between the dots is an identifier, and one is empty (§5.12)`,
             QUALIFIED_NAME,
           );
         }
@@ -55,7 +56,7 @@ export function createQualifiedNameParser(typeRef: string): AtomType<string> {
           if (!(error instanceof TsonAtomParseError)) throw error;
           throw new TsonAtomParseError(
             typeRef,
-            `'${token.text}' is no qualified name -- each segment between the dots is an identifier, and '${part}' is not: ${error.message} (§5.12)`,
+            `${quote(token.text)} is no qualified name -- each segment between the dots is an identifier, and ${quote(part)} is not: ${error.message} (§5.12)`,
             QUALIFIED_NAME,
           );
         }
@@ -95,7 +96,7 @@ function readName(segment: AtomType<string>, text: string, typeRef: string): str
     if (part.length === 0) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is no qualified name -- each segment between the dots is an identifier, and one is empty (§5.12)`,
+        `${quote(text)} is no qualified name -- each segment between the dots is an identifier, and one is empty (§5.12)`,
         QUALIFIED_NAME,
       );
     }
@@ -105,7 +106,7 @@ function readName(segment: AtomType<string>, text: string, typeRef: string): str
       if (!(error instanceof TsonAtomParseError)) throw error;
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is no qualified name -- each segment between the dots is an identifier, and '${part}' is not: ${error.message} (§5.12)`,
+        `${quote(text)} is no qualified name -- each segment between the dots is an identifier, and ${quote(part)} is not: ${error.message} (§5.12)`,
         QUALIFIED_NAME,
       );
     }
@@ -136,14 +137,14 @@ function createTypeNameParser(
       if (entry === undefined) {
         throw new TsonAtomValidationError(
           typeRef,
-          `'${canonical}' names no type this schema closes -- no entry of this closure bears that name; one of ${listing}`,
+          `${quote(canonical)} names no type this schema closes -- no entry of this closure bears that name; one of ${listing}`,
           `one of (${shown.join(', ')})`,
         );
       }
       if (members.includes(entry)) return canonical;
       throw new TsonAtomValidationError(
         typeRef,
-        `'${canonical}' is not a member of this kind -- expected the name of a type whose value IS-A '${reference.of.name}', ` +
+        `${quote(canonical)} is not a member of this kind -- expected the name of a type whose value IS-A '${reference.of.name}', ` +
           `${members.length === 0 ? 'and the kind has no members' : `one of ${listing}`} (§4.2)`,
         members.length === 0
           ? 'no value (the kind has no members)'

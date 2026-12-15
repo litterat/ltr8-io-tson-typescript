@@ -178,6 +178,17 @@ weight:
   reference's, what is not done, and each question that waits on the owner or on the hub that
   manages its ports; `questions/README.md` what the seven share.
 
+- `src/unicode-units` is the library `ltr8-unicode-units`, the counterpart of the reference's
+  module of that name, held here as the seven are until it is published as
+  `@ltr8/unicode-units`: a text's length and its bounds in code points, UTF-8 bytes and UTF-16
+  units, UTF-8 judged and decoded without substitution, and refused text quoted by one rule whose
+  escape set is frozen. It is the bottom of the family: it imports nothing, and asks the host no
+  Unicode property, so it answers alike on every runtime. Its `index.ts` exports only the
+  questions its hub's cases ask of every port; the rest of a module is marked `@internal`. TSON's
+  atoms quote the text a refusal names through its `quote` and count a length through
+  `codePointLength`, and the identity rules decode percent-encoded UTF-8 through it. The seven do
+  not import it yet. `questions/unicode-units.md` records its rulings.
+
 ## Conventions
 
 **TSDoc documents current contract only, no change history.** Never dates, "renamed from X", "ported

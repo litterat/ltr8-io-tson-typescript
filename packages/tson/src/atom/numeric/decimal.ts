@@ -24,6 +24,7 @@ import {
   isDecimalMultiple,
   writeDecimal,
 } from './decimalMath.js';
+import { quote } from '../../unicode-units/index.js';
 
 export { writeDecimal };
 
@@ -42,7 +43,7 @@ export function createDecimalParser(
     if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'FLOAT')) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid exact number -- only integer and float forms are accepted (§5.6); !number does not accept based-integer or the special values`,
+        `${quote(text)} is not a valid exact number -- only integer and float forms are accepted (§5.6); !number does not accept based-integer or the special values`,
         'an integer or float form',
       );
     }
@@ -69,7 +70,7 @@ export function createDecimalParser(
       const bound = writeDecimal(decimalOf(min));
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is less than the minimum ${bound}`,
+        `${quote(text)} is less than the minimum ${bound}`,
         `>= ${bound}`,
       );
     }
@@ -77,7 +78,7 @@ export function createDecimalParser(
       const bound = writeDecimal(decimalOf(exclusiveMin));
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' must be strictly greater than ${bound}`,
+        `${quote(text)} must be strictly greater than ${bound}`,
         `> ${bound}`,
       );
     }
@@ -85,7 +86,7 @@ export function createDecimalParser(
       const bound = writeDecimal(decimalOf(max));
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is greater than the maximum ${bound}`,
+        `${quote(text)} is greater than the maximum ${bound}`,
         `<= ${bound}`,
       );
     }
@@ -93,7 +94,7 @@ export function createDecimalParser(
       const bound = writeDecimal(decimalOf(exclusiveMax));
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' must be strictly less than ${bound}`,
+        `${quote(text)} must be strictly less than ${bound}`,
         `< ${bound}`,
       );
     }
@@ -101,7 +102,7 @@ export function createDecimalParser(
       const of = writeDecimal(decimalOf(multipleOf));
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is not a multiple of ${of}`,
+        `${quote(text)} is not a multiple of ${of}`,
         `a multiple of ${of}`,
       );
     }
@@ -109,7 +110,7 @@ export function createDecimalParser(
       const limit = String(totalDigits);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' has more than the maximum ${limit} total significant digits`,
+        `${quote(text)} has more than the maximum ${limit} total significant digits`,
         `at most ${limit} total significant digits`,
       );
     }
@@ -117,7 +118,7 @@ export function createDecimalParser(
       const limit = String(fractionDigits);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' has more than the maximum ${limit} digits after the decimal point`,
+        `${quote(text)} has more than the maximum ${limit} digits after the decimal point`,
         `at most ${limit} digits after the decimal point`,
       );
     }
@@ -127,7 +128,7 @@ export function createDecimalParser(
         const membership = `one of (${members.map((member) => writeDecimal(decimalOf(member))).join(', ')})`;
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' is not a member of the sparse set -- expected ${membership}`,
+          `${quote(text)} is not a member of the sparse set -- expected ${membership}`,
           membership,
         );
       }

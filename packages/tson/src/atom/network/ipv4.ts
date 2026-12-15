@@ -26,6 +26,7 @@ import type { Ipv4Type } from '../../schema/meta/atoms-network.js';
 import type { Ipv4Address } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { checkNetworkAdmitted, parseNetworkList } from './cidrParsing.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * `IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet` (RFC 3986 §3.2.2). Returns
@@ -56,7 +57,7 @@ export function createIpv4Parser(typeRef: string, constraints: Ipv4Type): AtomTy
     if (address === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid IPv4 address -- expected RFC 3986's dotted-quad IPv4address ` +
+        `${quote(text)} is not a valid IPv4 address -- expected RFC 3986's dotted-quad IPv4address ` +
           `production, no leading zeros or non-canonical forms (§5.5)`,
         'an IPv4 address',
       );

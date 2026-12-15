@@ -113,6 +113,12 @@ export default defineConfig(
                 'jsonpointer/ is a library, RFC 6901: a JSON Pointer read and written; it must import nothing outside itself.',
             },
             {
+              target: './packages/tson/src/unicode-units/**',
+              from: './packages/tson/src/!(unicode-units)/**',
+              message:
+                'unicode-units/ is a library, text counted in Unicode units; it must import nothing outside itself.',
+            },
+            {
               target: './packages/tson/src/internet/**',
               from: './packages/tson/src/!(internet)/**',
               message:
@@ -182,6 +188,7 @@ export default defineConfig(
       'packages/tson/src/number/**',
       'packages/tson/src/internet/**',
       'packages/tson/src/jsonpointer/**',
+      'packages/tson/src/unicode-units/**',
     ],
     rules: {
       'no-restricted-imports': [
@@ -226,6 +233,11 @@ export default defineConfig(
                 'Import jsonpointer/ through jsonpointer/index.js: it is the surface of a library, and the files behind it are its own.',
             },
             {
+              group: ['**/unicode-units/*', '!**/unicode-units/index.js'],
+              message:
+                'Import unicode-units/ through unicode-units/index.js: it is the surface of a library, and the files behind it are its own.',
+            },
+            {
               group: ['**/internet/*', '!**/internet/index.js'],
               message:
                 'Import internet/ through internet/index.js: it is the surface of a library, and the files behind it are its own.',
@@ -244,6 +256,7 @@ export default defineConfig(
       'packages/tson/src/http/**',
       'packages/tson/src/number/**',
       'packages/tson/src/jsonpointer/**',
+      'packages/tson/src/unicode-units/**',
     ],
     rules: {
       'no-restricted-imports': [

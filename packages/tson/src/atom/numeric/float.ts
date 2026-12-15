@@ -30,6 +30,7 @@ import {
 import type { FloatFormat, FloatType } from '../../schema/meta/atoms-numeric.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { decimalOf } from './decimalMath.js';
+import { quote } from '../../unicode-units/index.js';
 
 const FLOAT32_MIN_NORMAL = 2 ** -126;
 const FLOAT64_MIN_NORMAL = 2 ** -1022;
@@ -40,7 +41,7 @@ function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: stri
     if (form.kind === 'BASED_INTEGER') {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' (a based-integer/hex/octal/binary whole number) is not accepted here -- only integer, float, hex-float, and special-value forms are (§5.6)`,
+        `${quote(text)} (a based-integer/hex/octal/binary whole number) is not accepted here -- only integer, float, hex-float, and special-value forms are (§5.6)`,
         'an integer, float, hex-float or special-value form',
       );
     }
@@ -58,7 +59,7 @@ function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: stri
   }
   throw new TsonAtomParseError(
     typeRef,
-    `'${text}' does not match integer, float, hex-float, or special-value (§5.6)`,
+    `${quote(text)} does not match integer, float, hex-float, or special-value (§5.6)`,
     'an integer, float, hex-float or special-value form',
   );
 }
@@ -96,7 +97,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
       if (!constraints.allowNan) {
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' is NaN, not permitted (allow_nan: false)`,
+          `${quote(text)} is NaN, not permitted (allow_nan: false)`,
           'not NaN',
         );
       }
@@ -106,7 +107,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
       if (!constraints.allowInfinity) {
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' is infinite, not permitted (allow_infinity: false)`,
+          `${quote(text)} is infinite, not permitted (allow_infinity: false)`,
           'a finite value',
         );
       }
@@ -115,14 +116,14 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
     if (!constraints.allowNegativeZero && Object.is(value, -0)) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is negative zero, not permitted (allow_negative_zero: false)`,
+        `${quote(text)} is negative zero, not permitted (allow_negative_zero: false)`,
         'not negative zero',
       );
     }
     if (!constraints.allowSubnormal && isSubnormal(value, constraints.format)) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is a subnormal value, not permitted (allow_subnormal: false)`,
+        `${quote(text)} is a subnormal value, not permitted (allow_subnormal: false)`,
         'not a subnormal value',
       );
     }
@@ -132,7 +133,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
         const b = String(bound);
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' is less than the minimum ${b}`,
+          `${quote(text)} is less than the minimum ${b}`,
           `>= ${b}`,
         );
       }
@@ -143,7 +144,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
         const b = String(bound);
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' must be strictly greater than ${b}`,
+          `${quote(text)} must be strictly greater than ${b}`,
           `> ${b}`,
         );
       }
@@ -154,7 +155,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
         const b = String(bound);
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' is greater than the maximum ${b}`,
+          `${quote(text)} is greater than the maximum ${b}`,
           `<= ${b}`,
         );
       }
@@ -165,7 +166,7 @@ export function createFloatParser(typeRef: string, constraints: FloatType): Atom
         const b = String(bound);
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' must be strictly less than ${b}`,
+          `${quote(text)} must be strictly less than ${b}`,
           `< ${b}`,
         );
       }

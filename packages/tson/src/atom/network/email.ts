@@ -25,11 +25,11 @@
  * `regex.ts` it hands back the text itself rather than a parsed structure.
  */
 
-import { codePointLength } from '../text/codePointLength.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { mailboxParser } from '../../internet/index.js';
 import type { EmailType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { codePointLength, quote } from '../../unicode-units/index.js';
 
 /**
  * §5.5's `addr-spec`: RFC 5322's `dot-atom-text` on each side, with no length limit. The
@@ -48,7 +48,7 @@ export function createEmailParser(typeRef: string, constraints: EmailType): Atom
     if (!ADDR_SPEC.isValid(text)) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid email address -- expected RFC 5322's dot-atom form, ` +
+        `${quote(text)} is not a valid email address -- expected RFC 5322's dot-atom form, ` +
           `local@domain (quoted local parts, domain literals and comments are not accepted; ` +
           `see this module's own TSDoc)`,
         'an RFC 5322 dot-atom address',
@@ -63,21 +63,21 @@ export function createEmailParser(typeRef: string, constraints: EmailType): Atom
     if (constraints.length !== undefined && length !== constraints.length) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is ${length.toString()} characters, expected exactly ${constraints.length.toString()}`,
+        `${quote(text)} is ${length.toString()} characters, expected exactly ${constraints.length.toString()}`,
         `exactly ${constraints.length.toString()} characters`,
       );
     }
     if (constraints.minLength !== undefined && length < constraints.minLength) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is ${length.toString()} characters, less than the minimum ${constraints.minLength.toString()}`,
+        `${quote(text)} is ${length.toString()} characters, less than the minimum ${constraints.minLength.toString()}`,
         `at least ${constraints.minLength.toString()} characters`,
       );
     }
     if (constraints.maxLength !== undefined && length > constraints.maxLength) {
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is ${length.toString()} characters, more than the maximum ${constraints.maxLength.toString()}`,
+        `${quote(text)} is ${length.toString()} characters, more than the maximum ${constraints.maxLength.toString()}`,
         `at most ${constraints.maxLength.toString()} characters`,
       );
     }

@@ -33,6 +33,7 @@ import type { Ipv6Type } from '../../schema/meta/atoms-network.js';
 import type { Ipv6Address } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { checkNetworkAdmitted, parseNetworkList } from './cidrParsing.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * RFC 4291 §2.2's full text representation. Returns the 16 address bytes, or `undefined` if
@@ -57,7 +58,7 @@ export function createIpv6Parser(typeRef: string, constraints: Ipv6Type): AtomTy
     if (address === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid IPv6 address -- expected RFC 4291 §2.2's text representation (§5.5)`,
+        `${quote(text)} is not a valid IPv6 address -- expected RFC 4291 §2.2's text representation (§5.5)`,
         'an IPv6 address',
       );
     }

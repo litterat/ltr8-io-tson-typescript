@@ -33,6 +33,7 @@ import {
   type IntegerType,
 } from '../../schema/meta/atoms-numeric.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** The host representation an {@link IntegerType} instance's own `size` selects. See this module's own TSDoc. */
 export type IntegerHost = number | bigint;
@@ -82,7 +83,7 @@ export function createIntegerParser(
     if (form === undefined || (form.kind !== 'INTEGER' && form.kind !== 'BASED_INTEGER')) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid integer -- only integer and based-integer forms are accepted (§5.6)`,
+        `${quote(text)} is not a valid integer -- only integer and based-integer forms are accepted (§5.6)`,
         'an integer or based-integer form',
       );
     }
@@ -97,7 +98,7 @@ export function createIntegerParser(
       const [floor, ceiling] = rangeOf(size);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is out of range for a ${describeSize(size)} integer [${floor}, ${ceiling}]`,
+        `${quote(text)} is out of range for a ${describeSize(size)} integer [${floor}, ${ceiling}]`,
         `>= ${floor} and <= ${ceiling}`,
       );
     }
@@ -105,7 +106,7 @@ export function createIntegerParser(
       const bound = String(min);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is less than the minimum ${bound}`,
+        `${quote(text)} is less than the minimum ${bound}`,
         `>= ${bound}`,
       );
     }
@@ -113,7 +114,7 @@ export function createIntegerParser(
       const bound = String(exclusiveMin);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' must be strictly greater than ${bound}`,
+        `${quote(text)} must be strictly greater than ${bound}`,
         `> ${bound}`,
       );
     }
@@ -121,7 +122,7 @@ export function createIntegerParser(
       const bound = String(max);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is greater than the maximum ${bound}`,
+        `${quote(text)} is greater than the maximum ${bound}`,
         `<= ${bound}`,
       );
     }
@@ -129,7 +130,7 @@ export function createIntegerParser(
       const bound = String(exclusiveMax);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' must be strictly less than ${bound}`,
+        `${quote(text)} must be strictly less than ${bound}`,
         `< ${bound}`,
       );
     }
@@ -137,7 +138,7 @@ export function createIntegerParser(
       const of = String(multipleOf);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is not a multiple of ${of}`,
+        `${quote(text)} is not a multiple of ${of}`,
         `a multiple of ${of}`,
       );
     }
@@ -145,7 +146,7 @@ export function createIntegerParser(
       const membership = `one of (${members.map(String).join(', ')})`;
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is not a member of the sparse set -- expected ${membership}`,
+        `${quote(text)} is not a member of the sparse set -- expected ${membership}`,
         membership,
       );
     }

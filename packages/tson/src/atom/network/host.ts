@@ -40,6 +40,7 @@ import {
   type HostnameValue,
   type Syntax,
 } from './hostName.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** An IPv4 or IPv6 address as a host, compared by its family and octets. */
 export interface HostAddressValue {
@@ -109,7 +110,7 @@ export function parseHost(text: string, typeRef = 'host'): HostValue {
   if (!parsed.ok) {
     throw new TsonAtomParseError(
       typeRef,
-      `'${text}' is not a host: it ${parsed.reason}`,
+      `${quote(text)} is not a host: it ${parsed.reason}`,
       'a host name, an IPv4 address or an IPv6 address',
     );
   }

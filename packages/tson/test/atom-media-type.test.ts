@@ -10,6 +10,7 @@ import {
   parseMediaType,
   parseMediaTypeText,
 } from '../src/atom/network/index.js';
+import { quote } from '../src/unicode-units/index.js';
 
 function refusal(text: string): string {
   try {
@@ -63,7 +64,7 @@ describe('media_type: RFC 6838 type/subtype ([TSON-DATA] §5.5)', () => {
     const pair = '😀';
     // 127 characters, the last of two UTF-16 units: refused for the character, not the length.
     expect(refusal(`text/${'a'.repeat(126)}${pair}`)).toBe(
-      `'text/${'a'.repeat(126)}${pair}' is not a media type: it has U+1F600 in its subtype, ` +
+      `"text/${'a'.repeat(35)}..." is not a media type: it has U+1F600 in its subtype, ` +
         'and a subtype is letters, digits and ! # $ & - ^ _ . + (RFC 6838 §4.2)',
     );
     expect(refusal(`${'a'.repeat(126)}${pair}/html`)).toContain('has U+1F600 in its type');
@@ -198,70 +199,70 @@ describe('media_type: each refusal, by its class, its message and its expected',
       {},
       'texthtml',
       'TsonAtomParseError',
-      "'texthtml' is not a media type: it has no '/', and a media type is a type and a subtype",
+      `"texthtml" is not a media type: it has no '/', and a media type is a type and a subtype`,
       'a media type',
     ],
     [
       {},
       'text/*',
       'TsonAtomParseError',
-      "'text/*' is not a media type: it is a media range, Accept's pattern over media types, and not a media type",
+      `"text/*" is not a media type: it is a media range, Accept's pattern over media types, and not a media type`,
       'a media type',
     ],
     [
       {},
       'text/hétml',
       'TsonAtomParseError',
-      "'text/hétml' is not a media type: it has U+00E9 in its subtype, and a subtype is letters, digits and ! # $ & - ^ _ . + (RFC 6838 §4.2)",
+      `"text/hétml" is not a media type: it has U+00E9 in its subtype, and a subtype is letters, digits and ! # $ & - ^ _ . + (RFC 6838 §4.2)`,
       'a media type',
     ],
     [
       {},
       'text/html;a=1;A=2',
       'TsonAtomParseError',
-      '\'text/html;a=1;A=2\' is not a media type: it has the parameter "a" twice, and parameters are a map',
+      '"text/html;a=1;A=2" is not a media type: it has the parameter "a" twice, and parameters are a map',
       'a media type',
     ],
     [
       {},
       'text/plain;charset=utf-8',
       'TsonAtomValidationError',
-      "'text/plain;charset=utf-8' carries parameters, and this type admits a media type without them (allow_parameters: false)",
+      `"text/plain;charset=utf-8" carries parameters, and this type admits a media type without them (allow_parameters: false)`,
       'a media type without parameters',
     ],
     [
       types,
       'Image/PNG',
       'TsonAtomValidationError',
-      "'Image/PNG' has the type 'image', which is not one of [Application, text]",
+      `"Image/PNG" has the type "image", which is not one of [Application, text]`,
       'a media type of type Application, text',
     ],
     [
       suffixes,
       'Application/LD+YAML',
       'TsonAtomValidationError',
-      "'Application/LD+YAML' has the subtype 'ld+yaml', which is none of [JSON, xml] and has none of them as its suffix",
+      `"Application/LD+YAML" has the subtype "ld+yaml", which is none of [JSON, xml] and has none of them as its suffix`,
       'a media type with the suffix JSON, xml',
     ],
     [
       all,
       'text/plain;a=b',
       'TsonAtomValidationError',
-      "'text/plain;a=b' carries parameters, and this type admits a media type without them (allow_parameters: false)",
+      `"text/plain;a=b" carries parameters, and this type admits a media type without them (allow_parameters: false)`,
       'a media type without parameters',
     ],
     [
       all,
       'text/json',
       'TsonAtomValidationError',
-      "'text/json' has the type 'text', which is not one of [application]",
+      `"text/json" has the type "text", which is not one of [application]`,
       'a media type of type application',
     ],
     [
       all,
       'application/xml',
       'TsonAtomValidationError',
-      "'application/xml' has the subtype 'xml', which is none of [json] and has none of them as its suffix",
+      `"application/xml" has the subtype "xml", which is none of [json] and has none of them as its suffix`,
       'a media type with the suffix json',
     ],
   ];
@@ -318,7 +319,7 @@ describe('media_type: a character refused is quoted as it is written', () => {
   it.each(quoted)('%j: it %s', (text, sentence) => {
     expect(refused(text, { allowParameters: true })).toEqual([
       'TsonAtomParseError',
-      `'${text}' is not a media type: it ${sentence}`,
+      `${quote(text)} is not a media type: it ${sentence}`,
       'a media type',
     ]);
     const syntax = parseMediaTypeText(text);
@@ -355,7 +356,7 @@ describe('media_type: a facet the coherence check refuses', () => {
   it('quotes a list as it was written', () => {
     expect(refused('text/html', { types: ['Image', 'audio'] })).toEqual([
       'TsonAtomValidationError',
-      "'text/html' has the type 'text', which is not one of [Image, audio]",
+      `"text/html" has the type "text", which is not one of [Image, audio]`,
       'a media type of type Image, audio',
     ]);
   });

@@ -21,6 +21,7 @@ import type { PlainDateTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
 import { hostDateTime, libraryTime, readLibraryDateTime, writeDateTime } from './host.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `datetime_type` instance. `typeRef` names
@@ -55,7 +56,7 @@ export function createDateTimeParser(
     if (dateTime === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid datetime -- expected RFC 3339 date-time, ` +
+        `${quote(text)} is not a valid datetime -- expected RFC 3339 date-time, ` +
           'YYYY-MM-DDTHH:MM:SS[.fraction](Z|+HH:MM) (§5.4)',
         'an RFC 3339 date-time',
       );

@@ -29,6 +29,7 @@ import type { PlainTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
 import { hostTime, libraryTime, readLibraryTime, writeTime } from './host.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `time_type` instance. `typeRef` names the
@@ -55,7 +56,7 @@ export function createTimeParser(typeRef: string, constraints: TimeType): AtomTy
     if (time === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid time -- expected RFC 3339 full-time, ` +
+        `${quote(text)} is not a valid time -- expected RFC 3339 full-time, ` +
           'HH:MM:SS[.fraction](Z|+HH:MM) (§5.4)',
         'an RFC 3339 full-time',
       );

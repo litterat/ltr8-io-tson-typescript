@@ -21,6 +21,7 @@ import { compareRationals, rationalFormToRational, rationalText } from '../../nu
 import type { RationalType } from '../../schema/meta/atoms-numeric.js';
 import type { Rational } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { quote } from '../../unicode-units/index.js';
 
 /**
  * Builds the `AtomType` for one fully-parameterised `rational_type` instance -- `rational =>
@@ -37,7 +38,7 @@ export function createRationalParser(
     if (form === undefined) {
       throw new TsonAtomParseError(
         typeRef,
-        `'${text}' is not a valid rational -- expected numerator/denominator, e.g. "2/3" (§7.6)`,
+        `${quote(text)} is not a valid rational -- expected numerator/denominator, e.g. "2/3" (§7.6)`,
         'a rational form',
       );
     }
@@ -52,7 +53,7 @@ export function createRationalParser(
       const bound = rationalText(min);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is less than the minimum ${bound}`,
+        `${quote(text)} is less than the minimum ${bound}`,
         `>= ${bound}`,
       );
     }
@@ -60,7 +61,7 @@ export function createRationalParser(
       const bound = rationalText(exclusiveMin);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' must be strictly greater than ${bound}`,
+        `${quote(text)} must be strictly greater than ${bound}`,
         `> ${bound}`,
       );
     }
@@ -68,7 +69,7 @@ export function createRationalParser(
       const bound = rationalText(max);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' is greater than the maximum ${bound}`,
+        `${quote(text)} is greater than the maximum ${bound}`,
         `<= ${bound}`,
       );
     }
@@ -76,7 +77,7 @@ export function createRationalParser(
       const bound = rationalText(exclusiveMax);
       throw new TsonAtomValidationError(
         typeRef,
-        `'${text}' must be strictly less than ${bound}`,
+        `${quote(text)} must be strictly less than ${bound}`,
         `< ${bound}`,
       );
     }
@@ -89,7 +90,7 @@ export function createRationalParser(
         const of = rationalText(multipleOf);
         throw new TsonAtomValidationError(
           typeRef,
-          `'${text}' is not a multiple of ${of}`,
+          `${quote(text)} is not a multiple of ${of}`,
           `a multiple of ${of}`,
         );
       }

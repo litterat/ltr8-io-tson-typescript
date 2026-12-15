@@ -33,6 +33,7 @@ import {
   type HostName,
 } from '../../internet/index.js';
 import type { AtomToken, AtomType } from '../contract.js';
+import { quote } from '../../unicode-units/index.js';
 
 /** The outcome of reading text under a grammar: the value, or why the text is not one. */
 export type Syntax<T> =
@@ -121,14 +122,14 @@ export function parseHostname(
   if (!parsed.ok) {
     throw new TsonAtomParseError(
       typeRef,
-      `'${text}' is not a host name: it ${parsed.reason}`,
+      `${quote(text)} is not a host name: it ${parsed.reason}`,
       'a host name',
     );
   }
   if (facets.allowIdn === false && parsed.value.isIdn) {
     throw new TsonAtomValidationError(
       typeRef,
-      `'${text}' is an internationalized host name, and this type admits only names of ASCII ` +
+      `${quote(text)} is an internationalized host name, and this type admits only names of ASCII ` +
         'labels (allow_idn: false)',
       'a host name with no internationalized label',
     );

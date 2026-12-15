@@ -317,7 +317,7 @@ describe('a non-conforming document is rejected with a located, named diagnostic
     expect(result.diagnostics).toEqual([
       {
         code: 'ATOM_CONSTRAINT_VIOLATION',
-        message: "'' is 0 characters, less than the minimum 1",
+        message: '"" is 0 characters, less than the minimum 1',
         path: '/label',
         schemaId: 'catalog.tn',
         schemaPointer: '/reading/label',
@@ -332,7 +332,7 @@ describe('a non-conforming document is rejected with a located, named diagnostic
       {
         code: 'ATOM_CONSTRAINT_VIOLATION',
         message:
-          "'99999999999' is out of range for a signed 32-bit integer [-2147483648, 2147483647]",
+          '"99999999999" is out of range for a signed 32-bit integer [-2147483648, 2147483647]',
         path: '/site/elevation',
         schemaId: 'catalog.tn',
         schemaPointer: '/reading/site/elevation',
