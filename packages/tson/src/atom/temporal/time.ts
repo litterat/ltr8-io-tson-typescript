@@ -23,7 +23,7 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import { timeParser, timeText } from '../../datetime/index.js';
+import { timeParser, timeText } from '@ltr8/datetime';
 import type { TimeType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';

@@ -93,9 +93,28 @@ import {
   profileIncoherence,
 } from '@ltr8/unicode-identifier';
 import { identifierMessage } from '../core/identifierMessage.js';
-import { isMediaTypeName } from '../http/index.js';
-import type { CidrNetwork } from '../internet/index.js';
-import { parseRegex } from '../pattern/index.js';
+import { isMediaTypeName } from '@ltr8/http';
+import type { CidrNetwork } from '@ltr8/internet';
+import {
+  IRegexConstraintError,
+  IRegexLimitError,
+  parseRegex,
+  PATTERN_MAX_LENGTH,
+} from '../pattern/index.js';
+import { libraryLimitRefusal } from '../core/limits.js';
+
+/**
+ * TRIAL: a pattern the library declines for a bound of its own -- its length ceiling, or one of
+ * its three limits -- is §8.1's refused outcome, never a finding that the schema is invalid.
+ */
+function refusedPattern(error: unknown, facet: string): void {
+  if (error instanceof IRegexLimitError) {
+    throw libraryLimitRefusal('iregex', error.limit, error.bound, facet);
+  }
+  if (error instanceof IRegexConstraintError) {
+    throw libraryLimitRefusal('iregex', error.constraint, error.bound ?? PATTERN_MAX_LENGTH, facet);
+  }
+}
 import {
   checkNonNegative,
   checkOrdered,
@@ -774,6 +793,7 @@ function textCoherence(t: TextConstraints): string[] {
     try {
       pattern = parseRegex(t.pattern);
     } catch (error) {
+      refusedPattern(error, 'pattern');
       const why = error instanceof Error ? error.message : String(error);
       out.push(`pattern '${t.pattern}' is not a valid I-Regexp pattern (RFC 9485): ${why}`);
     }
@@ -869,6 +889,7 @@ function regexMemberSyntaxCoherence(members: readonly string[] | undefined): str
     try {
       parseRegex(member);
     } catch (error) {
+      refusedPattern(error, 'members');
       const why = error instanceof Error ? error.message : String(error);
       out.push(
         `members includes '${member}', which is not a valid I-Regexp pattern (RFC 9485): ${why}`,

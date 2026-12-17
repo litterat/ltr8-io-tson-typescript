@@ -12,7 +12,7 @@
  */
 
 import { TsonAtomValidationError } from '../../core/errors.js';
-import { compareDecimals, decimalText } from '../../number/index.js';
+import { compareDecimals, decimalText } from '@ltr8/number';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
 import { quote } from '@ltr8/unicode-units';

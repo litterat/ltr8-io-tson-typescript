@@ -24,7 +24,7 @@ import {
   type BytesEncoding as Alphabet,
   type BytesParser,
   type BytesSyntaxRefusal,
-} from '../../bytes/index.js';
+} from '@ltr8/bytes';
 import {
   TsonAtomParseError,
   TsonAtomValidationError,
@@ -33,6 +33,7 @@ import {
 import type { BytesEncoding, BytesType } from '../../schema/meta/atoms-bytes.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { quote } from '@ltr8/unicode-units';
+import { libraryLimitRefusal } from '../../core/limits.js';
 
 /** The library's name for each alphabet the `encoding` selector names: `HEX` is RFC 4648's base16. */
 const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
@@ -48,8 +49,23 @@ const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
  * facets, so the option judges every count, and its coherence with the others, as the facet does.
  */
 function octets(facet: bigint): number {
-  return Number(facet);
+  return Number(facet > BigInt(MOST_OCTETS) ? BigInt(MOST_OCTETS) : facet);
 }
+
+/**
+ * TRIAL: the most octets the bytes library reads, its ceiling for `maxLength`; it reads 16 MiB
+ * where it is given neither `maxLength` nor `length`, and exports neither figure. A facet above it
+ * is held to it, which admits every text the library reads.
+ */
+const MOST_OCTETS = 134_217_728;
+
+/** What reads a text's form in each alphabet, of any count of octets the library reads. */
+const FORMS: Readonly<Record<BytesEncoding, BytesParser>> = {
+  BASE64: bytesParser('BASE64', { maxLength: MOST_OCTETS }),
+  BASE64URL: bytesParser('BASE64URL', { maxLength: MOST_OCTETS }),
+  BASE32: bytesParser('BASE32', { maxLength: MOST_OCTETS }),
+  HEX: bytesParser('BASE16', { maxLength: MOST_OCTETS }),
+};
 
 /**
  * The library's parser of the constraints' alphabet and length facets.
@@ -63,7 +79,11 @@ function parserOf(typeRef: string, constraints: BytesType): BytesParser {
     return bytesParser(ALPHABET[constraints.encoding], {
       ...(length === undefined ? {} : { length: octets(length) }),
       ...(minLength === undefined ? {} : { minLength: octets(minLength) }),
-      ...(maxLength === undefined ? {} : { maxLength: octets(maxLength) }),
+      ...(maxLength === undefined
+        ? length === undefined
+          ? { maxLength: MOST_OCTETS }
+          : {}
+        : { maxLength: octets(maxLength) }),
     });
   } catch (e) {
     if (!(e instanceof RangeError)) throw e;
@@ -165,7 +185,7 @@ function length(
   typeRef: string,
   constraints: BytesType,
   text: string,
-  refused: BytesConstraintRefusal,
+  refused: Pick<BytesConstraintRefusal, 'constraint' | 'count'>,
 ): TsonAtomValidationError {
   const decodes = `${quote(text)} decodes to ${String(refused.count)} bytes, `;
   const outside = (
@@ -206,16 +226,26 @@ export function createBinaryParser(typeRef: string, constraints: BytesType): Ato
   return {
     read(token: AtomToken) {
       const text = token.text;
-      const octets = parser.tryParse(text);
-      if (octets !== undefined) return octets;
-      // The library is asked why only once it has refused, and makes no error of its own.
-      const refused = parser.refusal(text);
-      if (refused === undefined) {
-        throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
+      // The form is judged before the count: the library judges the count first, from the
+      // text's size, and TSON names a text not of the alphabet as such whatever its count.
+      const form = FORMS[constraints.encoding];
+      const octets = form.tryParse(text);
+      if (octets === undefined) {
+        // The library is asked why only once it has refused, and makes no error of its own.
+        const refused = form.refusal(text);
+        if (refused === undefined) {
+          throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
+        }
+        if ('constraint' in refused) {
+          throw libraryLimitRefusal('bytes', refused.constraint, MOST_OCTETS, typeRef);
+        }
+        throw syntax(typeRef, constraints.encoding, text, refused);
       }
-      throw 'reason' in refused
-        ? syntax(typeRef, constraints.encoding, text, refused)
-        : length(typeRef, constraints, text, refused);
+      const broken = parser.violation(octets);
+      if (broken !== undefined) {
+        throw length(typeRef, constraints, text, { constraint: broken, count: octets.length });
+      }
+      return octets;
     },
     write(value) {
       return bytesText(value, parser.encoding);

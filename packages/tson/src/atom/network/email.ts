@@ -26,7 +26,7 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { mailboxParser } from '../../internet/index.js';
+import { mailboxParser } from '@ltr8/internet';
 import type { EmailType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { codePointLength, quote } from '@ltr8/unicode-units';

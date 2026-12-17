@@ -316,3 +316,22 @@ export function waitDepthLimitRefusal(limit: number, entry: string): TsonLimitRe
     { limit: WAIT_DEPTH_LIMIT, configuredThreshold: limit },
   );
 }
+
+/**
+ * TRIAL ONLY: the refusal an atom throws where a library it reads through refuses a text for a
+ * bound of the library's own -- a default `maxLength` TSON did not set, or a `...Limit` refusal --
+ * which no §9.1 limit names. It is §8.1's refused outcome, not a validity error.
+ */
+export function libraryLimitRefusal(
+  library: string,
+  limit: string,
+  bound: number | bigint,
+  typeRef: string,
+): TsonLimitRefusedError {
+  const threshold = typeof bound === 'bigint' ? Number(bound) : bound;
+  return new TsonLimitRefusedError(
+    `'${typeRef}': the text passes the ${library} library's ${limit} limit of ` +
+      `${String(bound)}, a bound of the library's own and no §9.1 limit (§9.1)`,
+    { limit: `library:${library}.${limit}`, configuredThreshold: threshold },
+  );
+}

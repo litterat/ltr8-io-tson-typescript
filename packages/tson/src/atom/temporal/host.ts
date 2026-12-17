@@ -30,7 +30,7 @@ import {
   tryParseTime,
   type OffsetDateTime,
   type OffsetTime,
-} from '../../datetime/index.js';
+} from '@ltr8/datetime';
 import type { PlainDate, PlainDateTime, PlainTime } from '../../value/types.js';
 
 const NANOS_PER_SECOND = 1_000_000_000;

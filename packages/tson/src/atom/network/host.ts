@@ -31,7 +31,7 @@ import {
   type HostName,
   type Ipv4Address,
   type Ipv6Address,
-} from '../../internet/index.js';
+} from '@ltr8/internet';
 import type { AtomToken, AtomType } from '../contract.js';
 import {
   hostnameValue,

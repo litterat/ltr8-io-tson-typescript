@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBaseType, type BaseToken } from '../src/base/baseTypeResolver.js';
-import type { BasedIntegerForm, IntegerForm } from '../src/number/index.js';
+import type { BasedIntegerForm, IntegerForm } from '@ltr8/number';
 
 // Base type resolution (§4): the fixed order of §4.5 -- boolean, number, string.
 

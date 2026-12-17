@@ -24,14 +24,16 @@ import {
   TsonAtomValidationError,
   TsonInternalError,
 } from '../../core/errors.js';
-import {
-  iriComponents,
-  iriRefusal,
-  isValidIri,
-  tryParseIri,
-  tryParseUri,
-  uriRefusal,
-} from '../../internet/index.js';
+import { iriComponents, iriParser, uriParser } from '@ltr8/internet';
+import { libraryLimitRefusal } from '../../core/limits.js';
+
+/**
+ * TRIAL: the longest text the internet library reads as a reference, its ceiling for
+ * `maxLength`; it reads 8,192 code points where it is given none, and exports neither figure.
+ */
+const REFERENCE_MAX_LENGTH = 65_536;
+const IRI = iriParser({ maxLength: REFERENCE_MAX_LENGTH });
+const URI = uriParser({ maxLength: REFERENCE_MAX_LENGTH });
 import type { IriType, UriType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import type { UriShape } from './uriGrammar.js';
@@ -44,16 +46,19 @@ import { codePointLength, quote } from '@ltr8/unicode-units';
  */
 export function parseReference(text: string, iri: boolean, typeRef: string): UriShape {
   const family = iri ? 'IRI' : 'URI';
-  const reference = iri ? tryParseIri(text) : tryParseUri(text);
+  const reference = iri ? IRI.tryParse(text) : URI.tryParse(text);
   if (reference !== undefined) {
     const components = iriComponents(reference);
     const fragment = components.fragment !== undefined;
     return components.scheme === undefined ? { fragment } : { scheme: components.scheme, fragment };
   }
   // The library is asked why only once it has refused, and makes no error of its own.
-  const refused = iri ? iriRefusal(text) : uriRefusal(text);
+  const refused = iri ? IRI.refusal(text) : URI.refusal(text);
   if (refused === undefined) {
     throw new TsonInternalError(`'${typeRef}': a text refused as a reference has no refusal`);
+  }
+  if ('constraint' in refused) {
+    throw libraryLimitRefusal('internet', refused.constraint, REFERENCE_MAX_LENGTH, typeRef);
   }
   if (refused.reason === 'NON_ASCII') {
     const code = text.codePointAt(refused.index) ?? 0;
@@ -75,7 +80,7 @@ export function parseReference(text: string, iri: boolean, typeRef: string): Uri
  * §3.3), which may be relative and may carry characters beyond US-ASCII.
  */
 export function isIriReference(text: string): boolean {
-  return isValidIri(text);
+  return IRI.isValid(text);
 }
 
 /**

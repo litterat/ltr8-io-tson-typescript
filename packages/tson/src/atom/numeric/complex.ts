@@ -18,11 +18,7 @@
 
 import { TsonAtomParseError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import {
-  complexFormToComplex,
-  numberFormToBigInt,
-  numberFormToDecimal,
-} from '../../number/index.js';
+import { complexFormToComplex, numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import type { Complex, TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { heldExactly, writeDecimal } from './decimalMath.js';

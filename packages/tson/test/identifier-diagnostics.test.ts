@@ -43,7 +43,7 @@ describe('identifierMessage restates a string index as a code point index', () =
   };
 
   it('leaves a message alone where the two indices are one', () => {
-    expect(message('a!')).toBe(identifierViolation(profile, 'a!')?.message);
+    expect(message('a!')).toBe("'a!': U+0021 at index 1 cannot appear in an identifier");
     expect(message('')).toBe('an identifier may not be empty');
   });
 

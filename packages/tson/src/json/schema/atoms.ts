@@ -59,12 +59,8 @@ import { doesNotFit } from '../../atom/numeric/decimalMath.js';
 import { createReferenceParser } from '../../atom/reference.js';
 import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import {
-  JSON_NUMBER_GRAMMAR,
-  numberFormToBigInt,
-  numberFormToDecimal,
-} from '../../number/index.js';
+import { DATA_NUMBERS, JSON_NUMBERS } from '../../base/dataNumbers.js';
+import { numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import { type IdentifierProfile, identifierProfileOf } from '@ltr8/unicode-identifier';
 import type { Normalization } from '../../schema/meta/atoms-text.js';
 import type { EnumBody } from '../../schema/meta/bodies.js';
@@ -574,7 +570,7 @@ export function valuePositionReader(
           return event.value;
         case 'number': {
           // The lexer hands on only what RFC 8259's grammar reads, which is an integer or a float.
-          const form = JSON_NUMBER_GRAMMAR.tryParse(event.literal);
+          const form = JSON_NUMBERS.tryParse(event.literal);
           if (form?.kind === 'INTEGER') {
             return numberFormToBigInt(form);
           }

@@ -69,7 +69,7 @@ import type { Task } from '../../io/bytes.js';
 import type { TokenEvent, TsonEvent } from '../../stream/event.js';
 import type { AtomType } from '../../atom/contract.js';
 import { resolveBaseType, type BaseValue } from '../../base/baseTypeResolver.js';
-import { numberFormToBigInt, numberFormToDecimal, type NumberForm } from '../../number/index.js';
+import { numberFormToBigInt, numberFormToDecimal, type NumberForm } from '@ltr8/number';
 import type { Annotation, Annotations } from '../../annotations/index.js';
 import { EMPTY_ANNOTATIONS } from '../../annotations/index.js';
 import type {

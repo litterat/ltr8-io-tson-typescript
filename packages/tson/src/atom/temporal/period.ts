@@ -25,13 +25,18 @@ import {
   TsonAtomValidationError,
   TsonInternalError,
 } from '../../core/errors.js';
-import { periodRefusal, tryParsePeriod } from '../../datetime/index.js';
+import { periodParser } from '@ltr8/datetime';
+import { libraryLimitRefusal } from '../../core/limits.js';
+import { SPAN_MAX_LENGTH } from './duration.js';
 import type { PeriodType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonPeriod } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { offStep, spanBound, type Bound } from './facets.js';
 import { writePeriodMonths } from './host.js';
 import { quote } from '@ltr8/unicode-units';
+
+/** What reads a period's form, of any length the library reads. */
+const FORM = periodParser({ maxLength: SPAN_MAX_LENGTH });
 
 /** The first bound `months` breaks, lower before upper, or undefined where each admits it. */
 function brokenBound(months: bigint, constraints: PeriodType): Bound | undefined {
@@ -77,14 +82,18 @@ export function createPeriodParser(
   }
 
   function parse(text: string): bigint {
-    const period = tryParsePeriod(text);
+    const period = FORM.tryParse(text);
     if (period !== undefined) return BigInt(period.months);
     // The library is asked why only once it has refused, and makes no error of its own.
-    const refused = periodRefusal(text);
+    const refused = FORM.refusal(text);
     if (refused === undefined) {
       throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
     }
-    if (refused.reason === 'MONTHS_RANGE') {
+    if ('constraint' in refused) {
+      throw libraryLimitRefusal('datetime', refused.constraint, SPAN_MAX_LENGTH, typeRef);
+    }
+    // MONTHS_RANGE is §5.4's range of a period, a type rule here, and the library's limit.
+    if ('limit' in refused && refused.limit === 'MONTHS_RANGE') {
       throw new TsonAtomValidationError(
         typeRef,
         `${quote(text)} is a period of a number of months outside -2147483648 to 2147483647, the ` +

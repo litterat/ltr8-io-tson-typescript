@@ -34,7 +34,8 @@
  * own {@link TsonJsonValueError} doc, and `IDIOM-DEBT.md`'s entry for the parallel JSON stack.
  */
 import { TsonError } from '../core/errors.js';
-import { JSON_NUMBER_GRAMMAR, numberFormToBigInt, numberFormToDecimal } from '../number/index.js';
+import { numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
+import { JSON_NUMBERS } from '../base/dataNumbers.js';
 
 // ---------------------------------------------------------------------------------------------
 // The node union
@@ -117,7 +118,7 @@ export function jsonNumber(literal: string): JsonNumber {
  * which is that grammar and the one {@link parseJsonNumberLiteral} reads by.
  */
 function isWellFormedJsonNumberLiteral(literal: string): boolean {
-  return JSON_NUMBER_GRAMMAR.tryParse(literal) !== undefined;
+  return JSON_NUMBERS.tryParse(literal) !== undefined;
 }
 
 /** From a `bigint`, in plain decimal — no fraction, no exponent, matching §5.3's encode rule for the exact tier. */
@@ -372,7 +373,7 @@ export function asDouble(value: JsonValue): number {
  * count of its fraction digits less its exponent, is outside -2^31 to 2^31 - 1.
  */
 export function parseJsonNumberLiteral(literal: string): { unscaled: bigint; exponent: number } {
-  const form = JSON_NUMBER_GRAMMAR.tryParse(literal);
+  const form = JSON_NUMBERS.tryParse(literal);
   if (form?.kind === 'INTEGER') {
     return { unscaled: numberFormToBigInt(form), exponent: 0 };
   }

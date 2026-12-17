@@ -122,11 +122,20 @@ JS
 node check.mjs || fail "ESM import of the published package failed"
 node check.cjs || fail "CJS require of the published package failed"
 
-echo "==> three runtime dependencies, which have none"
-count="$(node -e "
+echo "==> the runtime dependencies are @ltr8 libraries, and nothing else"
+# Nine libraries, each depending on @ltr8/unicode-units, and @ltr8/internet on
+# @ltr8/unicode-identifier. A library may hold its own copy of unicode-units where the top-level
+# one is a prerelease its range does not take, so names are counted, not copies.
+names="$(node -e "
 const l = require('./package-lock.json');
-console.log(Object.keys(l.packages).filter((k) => k.startsWith('node_modules/')).length);
+const keys = Object.keys(l.packages).filter((k) => k.startsWith('node_modules/'));
+const names = new Set(keys.map((k) => k.slice(k.lastIndexOf('node_modules/') + 13)));
+console.log([...names].sort().join(' '));
 ")"
-[ "$count" -eq 5 ] || fail "installing pulled in $count packages, expected exactly 5 (the two own packages, @ltr8/iregex, @ltr8/unicode-identifier and @ltr8/unicode-units)"
+for name in $names; do
+  case "$name" in @ltr8/*) ;; *) fail "installing pulled in $name, which is no @ltr8 library" ;; esac
+done
+count="$(echo "$names" | wc -w | tr -d ' ')"
+[ "$count" -eq 11 ] || fail "installing pulled in $count packages, expected exactly 11: $names"
 
 echo "smoke-cli: OK"

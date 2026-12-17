@@ -67,7 +67,7 @@ import {
   numberFormToDecimal,
   rationalFormToRational,
   type NumberForm,
-} from '../number/index.js';
+} from '@ltr8/number';
 import { resolveBaseType } from '../base/baseTypeResolver.js';
 import { TsonReadError } from '../core/errors.js';
 import { doesNotFit } from '../atom/numeric/decimalMath.js';

@@ -57,7 +57,7 @@ import {
   tryParseIpv6Address,
   tryParseIpv4Network,
   tryParseIpv6Network,
-} from '../../internet/index.js';
+} from '@ltr8/internet';
 import { quote } from '@ltr8/unicode-units';
 
 /** The network `text` spells in the family of that width, or `undefined` where it is none. */

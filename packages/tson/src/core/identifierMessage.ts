@@ -14,15 +14,13 @@ import { codePointIndex } from '@ltr8/unicode-units';
  * `text` is the text the violation is of.
  */
 export function identifierMessage(text: string, violation: Violation): string {
-  const { index, message } = violation;
+  const { index, codePoint, message } = violation;
   if (index === undefined) return message;
   const ordinal = codePointIndex(text, index);
-  if (ordinal === index) return message;
-  // The message quotes the text before it states the index, so the search starts after it: a
-  // name may itself hold these words.
-  const stated = ` at index ${String(index)}`;
-  const at = message.indexOf(stated, text.length);
-  return at < 0
-    ? message
-    : `${message.slice(0, at)} at index ${String(ordinal)}${message.slice(at + stated.length)}`;
+  // TRIAL: the library's message names the character by its place alone and holds nothing of the
+  // text; the diagnostic quotes the text and names the character, from the violation's fields.
+  const stated = `the character at index ${String(index)}`;
+  if (codePoint === undefined || !message.startsWith(stated)) return message;
+  const hex = codePoint.toString(16).toUpperCase().padStart(4, '0');
+  return `'${text}': U+${hex} at index ${String(ordinal)}${message.slice(stated.length)}`;
 }

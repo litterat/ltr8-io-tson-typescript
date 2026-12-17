@@ -22,7 +22,7 @@ import {
   ipv6AddressToBytes,
   networkPrefix,
   networkPrefixLength,
-} from '../../internet/index.js';
+} from '@ltr8/internet';
 import {
   checkNetworkAdmitted,
   parseNetworkList,

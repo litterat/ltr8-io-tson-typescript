@@ -11,7 +11,7 @@
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import { numberFormToBigInt, numberFormToDecimal } from '../../number/index.js';
+import { numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import type { DecimalType } from '../../schema/meta/atoms-numeric.js';
 import type { TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';

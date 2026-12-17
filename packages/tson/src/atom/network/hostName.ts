@@ -31,7 +31,7 @@ import {
   isIdnHostName,
   tryParseHostName as tryParseName,
   type HostName,
-} from '../../internet/index.js';
+} from '@ltr8/internet';
 import type { AtomToken, AtomType } from '../contract.js';
 import { quote } from '@ltr8/unicode-units';
 

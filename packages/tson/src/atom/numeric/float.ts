@@ -21,12 +21,10 @@
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import {
-  decimalToNumber,
-  floatText,
-  hexFloatFormToNumber,
-  numberFormToNumber,
-} from '../../number/index.js';
+import { decimalToNumber, floatText, numberFormToNumber, numberParser } from '@ltr8/number';
+
+/** The reads of a float over §7.6's grammar: a binary32, and a hex-float at either width. */
+const FLOATS = numberParser({ grammar: DATA_NUMBERS });
 import type { FloatFormat, FloatType } from '../../schema/meta/atoms-numeric.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { decimalOf } from './decimalMath.js';
@@ -49,14 +47,11 @@ function parseAtFormatPrecision(text: string, format: FloatFormat, typeRef: stri
     // rather than through an exact intermediate: there is no representation-equivalence
     // requirement to preserve here, and an exact decimal has no negative zero, so routing
     // through one would lose the sign of `-0.0`.
-    return format === 'BINARY32' ? DATA_NUMBERS.parseBinary32(text) : numberFormToNumber(form);
+    return format === 'BINARY32' ? FLOATS.parseBinary32(text) : numberFormToNumber(form);
   }
-  const hexFloat = DATA_NUMBERS.tryParseHexFloat(text);
-  if (hexFloat !== undefined) {
-    return format === 'BINARY32'
-      ? DATA_NUMBERS.parseBinary32(text)
-      : hexFloatFormToNumber(hexFloat);
-  }
+  const hexFloat =
+    format === 'BINARY32' ? FLOATS.tryParseHexFloat32(text) : FLOATS.tryParseHexFloat(text);
+  if (hexFloat !== undefined) return hexFloat;
   throw new TsonAtomParseError(
     typeRef,
     `${quote(text)} does not match integer, float, hex-float, or special-value (§5.6)`,

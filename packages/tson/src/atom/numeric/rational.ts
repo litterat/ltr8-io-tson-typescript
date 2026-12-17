@@ -17,7 +17,7 @@
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import { compareRationals, rationalFormToRational, rationalText } from '../../number/index.js';
+import { compareRationals, rationalFormToRational, rationalText } from '@ltr8/number';
 import type { RationalType } from '../../schema/meta/atoms-numeric.js';
 import type { Rational } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';

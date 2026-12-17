@@ -403,7 +403,13 @@ export type ResourceLimitName =
   | 'schema-entries'
   | 'alias-chain'
   | 'supertype-chain'
-  | 'wait-depth';
+  | 'wait-depth'
+  /**
+   * TRIAL ONLY: a limit of a library an atom reads through, which no §9.1 limit names: the
+   * library's own bound on a text's length where TSON states none, or one of its `...Limit`
+   * refusals. Named `library:<library>.<limit>`, e.g. `library:number.MAX_LENGTH`.
+   */
+  | `library:${string}`;
 
 /**
  * A document refused under [TSON-DATA] §9.1's resource-limits policy ([TSON-SCHEMA] §11.5 for the

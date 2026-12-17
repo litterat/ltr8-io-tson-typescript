@@ -77,48 +77,6 @@ export default defineConfig(
         {
           zones: [
             {
-              target: './packages/tson/src/uuid/**',
-              from: './packages/tson/src/!(uuid)/**',
-              message:
-                'uuid/ is a library, RFC 9562: a UUID read, written and inspected; it must import nothing outside itself.',
-            },
-            {
-              target: './packages/tson/src/bytes/**',
-              from: './packages/tson/src/!(bytes)/**',
-              message:
-                "bytes/ is a library, RFC 4648's encodings of octets; it must import nothing outside itself.",
-            },
-            {
-              target: './packages/tson/src/datetime/**',
-              from: './packages/tson/src/!(datetime)/**',
-              message:
-                "datetime/ is a library, RFC 3339's dates, times, date-times, durations and periods; it must import nothing outside itself.",
-            },
-            {
-              target: './packages/tson/src/http/**',
-              from: './packages/tson/src/!(http)/**',
-              message:
-                'http/ is a library, the values an HTTP field carries; it must import nothing outside itself.',
-            },
-            {
-              target: './packages/tson/src/number/**',
-              from: './packages/tson/src/!(number)/**',
-              message:
-                "number/ is a library, a number's text, its forms and its exact value; it must import nothing outside itself.",
-            },
-            {
-              target: './packages/tson/src/jsonpointer/**',
-              from: './packages/tson/src/!(jsonpointer)/**',
-              message:
-                'jsonpointer/ is a library, RFC 6901: a JSON Pointer read and written; it must import nothing outside itself.',
-            },
-            {
-              target: './packages/tson/src/internet/**',
-              from: './packages/tson/src/!(internet)/**',
-              message:
-                'internet/ is a library, network text formats, each to its RFC; it may import only itself and the identifier library.',
-            },
-            {
               target: './packages/tson/src/tree/**',
               from: './packages/tson/src/!(tree|core|annotations|value)/**',
               message:
@@ -170,19 +128,9 @@ export default defineConfig(
   },
   {
     // One module names the I-Regexp library and what TSON calls its parts, and is what
-    // `./regex` publishes. The UUID code is a library with a surface of its own, `uuid/index.ts`,
-    // and nothing outside it reaches a file behind that.
+    // `./regex` publishes.
     files: ['packages/tson/src/**'],
-    ignores: [
-      'packages/tson/src/pattern/**',
-      'packages/tson/src/uuid/**',
-      'packages/tson/src/bytes/**',
-      'packages/tson/src/datetime/**',
-      'packages/tson/src/http/**',
-      'packages/tson/src/number/**',
-      'packages/tson/src/internet/**',
-      'packages/tson/src/jsonpointer/**',
-    ],
+    ignores: ['packages/tson/src/pattern/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -192,84 +140,6 @@ export default defineConfig(
               name: '@ltr8/iregex',
               message:
                 'Only pattern/ may import @ltr8/iregex: it is the one door to the library, and what ./regex publishes.',
-            },
-          ],
-          patterns: [
-            {
-              group: ['**/uuid/*', '!**/uuid/index.js'],
-              message:
-                'Import uuid/ through uuid/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-            {
-              group: ['**/bytes/*', '!**/bytes/index.js'],
-              message:
-                'Import bytes/ through bytes/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-            {
-              group: ['**/datetime/*', '!**/datetime/index.js'],
-              message:
-                'Import datetime/ through datetime/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-            {
-              group: ['**/http/*', '!**/http/index.js'],
-              message:
-                'Import http/ through http/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-            {
-              group: ['**/number/*', '!**/number/index.js'],
-              message:
-                'Import number/ through number/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-            {
-              group: ['**/jsonpointer/*', '!**/jsonpointer/index.js'],
-              message:
-                'Import jsonpointer/ through jsonpointer/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-            {
-              group: ['**/internet/*', '!**/internet/index.js'],
-              message:
-                'Import internet/ through internet/index.js: it is the surface of a library, and the files behind it are its own.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // A library depends on nothing, another library included.
-    files: [
-      'packages/tson/src/uuid/**',
-      'packages/tson/src/bytes/**',
-      'packages/tson/src/datetime/**',
-      'packages/tson/src/http/**',
-      'packages/tson/src/number/**',
-      'packages/tson/src/jsonpointer/**',
-    ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@ltr8/*'],
-              message: 'A library with no dependency imports nothing but its own files.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // The one library with a dependency: the identifier library, for IDNA2008 and host names.
-    files: ['packages/tson/src/internet/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@ltr8/*', '!@ltr8/unicode-identifier'],
-              message: 'internet/ depends on the identifier library and on nothing else.',
             },
           ],
         },

@@ -102,7 +102,6 @@ describe("the I-Regexp error is the library's own", () => {
     expect(caught).toBeInstanceOf(Error);
     expect(caught).toBeInstanceOf(IRegexSyntaxError);
     expect(caught instanceof TsonError).toBe(false);
-    expect((caught as IRegexSyntaxError).pattern).toBe('a{2,1}');
     expect((caught as IRegexSyntaxError).position).toBe(1);
   });
 });

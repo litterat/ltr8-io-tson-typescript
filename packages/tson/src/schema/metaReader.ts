@@ -63,7 +63,7 @@ import type { Binding, RecordBinding } from '../bind/binding.js';
 import type { DefinitionGetter, DefinitionMetaReader } from '../compiler/resolverTypes.js';
 import { DATA_NUMBERS } from '../base/dataNumbers.js';
 import { deepEqual } from '../value/equality.js';
-import { numberFormToBigInt } from '../number/index.js';
+import { numberFormToBigInt } from '@ltr8/number';
 import { resolveBaseType, type BaseToken } from '../base/baseTypeResolver.js';
 import { readDate, readDateTime, readTime } from '../atom/temporal/host.js';
 import { referenceOfWire } from './referenceAtoms.js';
