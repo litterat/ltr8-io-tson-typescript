@@ -46,7 +46,7 @@
  *   disagree on.
  */
 import { compareDecimal } from '../atom/numeric/decimalMath.js';
-import { bytesText } from '../bytes/index.js';
+import { bytesText } from '@ltr8/bytes';
 import { compareDateTimeValues, epochSeconds } from '../atom/temporal/host.js';
 import { nfc } from '@ltr8/unicode-identifier';
 import { declaredOrder, sameMembers } from './orderedness.js';

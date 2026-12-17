@@ -15,11 +15,13 @@
  * `dataValueGrammar.ts` (built on it) provide.
  */
 
-import { TsonInternalError, TsonParseError } from '../core/errors.js';
+import { TsonInternalError, TsonParseError, TsonLimitRefusedError } from '../core/errors.js';
 import {
   maxNestingDepthOf,
   nestingLimitRefusal,
   type NestingLimitOptions,
+  MOST_NUMERIC_LITERAL_LENGTH,
+  refusalAt,
 } from '../core/limits.js';
 import { START, type Position } from '../core/position.js';
 import type { ByteInput, Task } from '../io/bytes.js';
@@ -49,6 +51,8 @@ export interface CursorState {
   depth: number;
   /** The limit {@link depth} is checked against (§9.1). */
   readonly maxNestingDepth: number;
+  /** The numeric literal length the header's tokens are held to: the number library's ceiling. */
+  readonly maxNumericLiteralLength: number;
 }
 
 /** Creates a {@link CursorState} over `input`. Nothing is read until driven. */
@@ -60,6 +64,9 @@ export function createCursor(input: ByteInput, options?: NestingLimitOptions): C
     lastEnd: START,
     depth: 0,
     maxNestingDepth: maxNestingDepthOf(options),
+    // A schema document is not held to a document's numeric literal length, which §9.1 counts in
+    // the data and JSON streams: its numbers are read to what the number library reads.
+    maxNumericLiteralLength: MOST_NUMERIC_LITERAL_LENGTH,
   };
 }
 
@@ -280,7 +287,7 @@ export function* parseNamedDirective(state: CursorState, expectedName: string): 
   // §3.3: a directive's argument is a URI, checked against the same hand-written RFC 3986
   // grammar the `!uri` atom uses -- so this layer and that one can never disagree about what a
   // URI is.
-  if (!isIriReference(arg.text)) {
+  if (!iriReferenceAt(arg.text, arg.start)) {
     throw new TsonParseError(
       `'!!${expectedName}' argument '${arg.text}' is not a valid IRI-reference (§3.3)`,
       arg.start,
@@ -322,4 +329,14 @@ export function* expectFieldNameToken(state: CursorState, construct: string): Ta
   const text = fieldNameText(name, construct);
   yield* advance(state);
   return text === name.text ? name : { ...name, text };
+}
+
+/** {@link isIriReference}, a refusal for the length stating `at`, the argument's position. */
+function iriReferenceAt(text: string, at: Position): boolean {
+  try {
+    return isIriReference(text);
+  } catch (error) {
+    if (error instanceof TsonLimitRefusedError) throw refusalAt(error, at);
+    throw error;
+  }
 }

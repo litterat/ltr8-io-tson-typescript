@@ -25,7 +25,7 @@ import {
   ipv4AddressToBytes,
   networkPrefix,
   networkPrefixLength,
-} from '../../internet/index.js';
+} from '@ltr8/internet';
 import {
   checkNetworkAdmitted,
   parseNetworkList,

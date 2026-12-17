@@ -60,9 +60,9 @@ import type {
   TupleBinding,
   VariantBinding,
 } from '../bind/binding.js';
-import { TsonAtomTypeError, TsonInternalError } from '../core/errors.js';
+import { TsonAtomTypeError, TsonInternalError, TsonLimitRefusedError } from '../core/errors.js';
 import { diagnosticCodeForAtomError } from '../core/diagnostic.js';
-import { nestingLimitRefusal } from '../core/limits.js';
+import { nestingLimitRefusal, refusalAt } from '../core/limits.js';
 import type { Position } from '../core/position.js';
 import type { Task } from '../io/bytes.js';
 import type { TsonEvent } from '../stream/event.js';
@@ -434,6 +434,7 @@ function* readAtomLeaf<T>(
   try {
     return readAtom(binding, token) as T;
   } catch (err) {
+    if (err instanceof TsonLimitRefusedError) throw refusalAt(err, e.position);
     if (err instanceof TsonAtomTypeError) {
       ctx.report(
         diagnosticCodeForAtomError(err),

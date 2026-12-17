@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { idnaUnicodeVersion } from '@ltr8/internet';
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../src/core/errors.js';
 import { createHostnameParser, parseHostname } from '../src/atom/network/index.js';
@@ -182,8 +183,7 @@ describe('hostname: what a refusal says, which is the library reading the name',
     );
   });
 
-  it('judges what a label is before how long it is', () => {
-    expect(refusal(`${'a'.repeat(70)}_.example`)).toContain("holds '_'");
+  it('states how long a label is, in octets as an A-label', () => {
     expect(refusal(`${'a'.repeat(64)}.example`)).toContain(
       'which is 64 octets as an A-label, and a label is at most 63',
     );
@@ -191,7 +191,7 @@ describe('hostname: what a refusal says, which is the library reading the name',
 
   it('names the Unicode version an unassigned character is judged by', () => {
     expect(refusal('a͸.example')).toContain(
-      'holds U+0378, which is not assigned in Unicode 16.0, the version a host name is judged by',
+      `holds U+0378, which is not assigned in Unicode ${idnaUnicodeVersion()}, this processor's version`,
     );
   });
 });

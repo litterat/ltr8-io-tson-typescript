@@ -17,11 +17,7 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import {
-  ipv4AddressFromBytes,
-  ipv4AddressToBytes,
-  tryParseIpv4Address,
-} from '../../internet/index.js';
+import { ipv4AddressFromBytes, ipv4AddressToBytes, tryParseIpv4Address } from '@ltr8/internet';
 import type { Ipv4Type } from '../../schema/meta/atoms-network.js';
 import type { Ipv4Address } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';

@@ -41,7 +41,7 @@ import {
   uuidVersion,
   type Uuid as UuidText,
   type UuidSyntaxRefusal,
-} from '../../uuid/index.js';
+} from '@ltr8/uuid';
 import type { Uuid } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { coherent } from '../temporal/facets.js';

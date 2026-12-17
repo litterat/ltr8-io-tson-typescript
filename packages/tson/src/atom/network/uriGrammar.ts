@@ -4,7 +4,7 @@
  * `IRI-reference`, is the internet library's.
  */
 
-export { isUcschar as isUcscharCode } from '../../internet/index.js';
+export { isUcschar as isUcscharCode } from '@ltr8/internet';
 
 /** The parts of a reference a type's facets judge. */
 export interface UriShape {

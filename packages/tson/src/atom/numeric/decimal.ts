@@ -11,7 +11,7 @@
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import { numberFormToBigInt, numberFormToDecimal } from '../../number/index.js';
+import { numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import type { DecimalType } from '../../schema/meta/atoms-numeric.js';
 import type { TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -20,7 +20,7 @@ import {
   decimalFractionDigits,
   decimalOf,
   decimalPrecision,
-  heldExactly,
+  exactly,
   isDecimalMultiple,
   writeDecimal,
 } from './decimalMath.js';
@@ -50,7 +50,7 @@ export function createDecimalParser(
     const exact: TsonDecimal =
       form.kind === 'INTEGER'
         ? { unscaled: numberFormToBigInt(form), exponent: 0 }
-        : heldExactly(typeRef, text, () => numberFormToDecimal(form));
+        : exactly(text, () => numberFormToDecimal(form));
     validate(exact, text);
     return exact;
   }

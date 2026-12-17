@@ -27,13 +27,8 @@ import {
   TsonAtomValidationError,
   TsonInternalError,
 } from '../../core/errors.js';
-import {
-  durationParser,
-  durationRefusal,
-  durationText,
-  tryParseDuration,
-  type Duration,
-} from '../../datetime/index.js';
+import { durationParser, durationText, type Duration } from '@ltr8/datetime';
+import { lengthRefusal } from '../../core/limits.js';
 import type { DurationType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonDuration } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -43,6 +38,15 @@ import { quote } from '@ltr8/unicode-units';
 
 /** 2^63 - 1: the widest nanosecond magnitude a duration carries (§5.4). */
 const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;
+
+/** The datetime library's default length for a span, where its refusal states none. */
+export const SPAN_MAX_LENGTH = 64;
+
+/**
+ * What reads a duration's form, at the library's default length: a longer text is refused under
+ * §9.1, as no schema states a duration's length.
+ */
+const FORM = durationParser();
 
 function ofNanoseconds(nanoseconds: bigint): Duration {
   return { nanoseconds };
@@ -85,14 +89,19 @@ export function createDurationParser(
   }
 
   function parse(text: string): Duration {
-    const duration = tryParseDuration(text);
+    const duration = FORM.tryParse(text);
     if (duration !== undefined) return duration;
     // The library is asked why only once it has refused, and makes no error of its own.
-    const refused = durationRefusal(text);
+    const refused = FORM.refusal(text);
     if (refused === undefined) {
       throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
     }
-    if (refused.reason === 'MAGNITUDE') {
+    if ('constraint' in refused) {
+      // FORM states no option, so this is the library's own bound.
+      throw lengthRefusal('datetime', 'duration', refused.bound ?? SPAN_MAX_LENGTH);
+    }
+    // MAGNITUDE is §5.4's range of a duration, a type rule here, and the library's limit.
+    if ('limit' in refused && refused.limit === 'MAGNITUDE') {
       throw new TsonAtomValidationError(
         typeRef,
         `${quote(text)} is longer than ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds, the widest ` +
@@ -113,6 +122,9 @@ export function createDurationParser(
     }
     if (broken === 'MULTIPLE_OF') {
       throw offStep(typeRef, text, writeDurationNanoseconds(multipleOf ?? 0n));
+    }
+    if (broken === 'MIN_LENGTH' || broken === 'MAX_LENGTH') {
+      throw new TsonInternalError(`'${typeRef}': a value was refused for a length`);
     }
     if (broken !== undefined) {
       throw spanBound(typeRef, text, broken, durationText(limitOf(parser.options, broken)));

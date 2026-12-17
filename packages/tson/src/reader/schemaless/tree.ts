@@ -59,17 +59,19 @@ import {
   TsonAtomTypeError,
   TsonInternalError,
   TsonNameHygieneRefusedError,
+  TsonLimitRefusedError,
 } from '../../core/errors.js';
 import {
   maxNestingDepthOf,
   nestingLimitRefusal,
   type NestingLimitOptions,
+  refusalAt,
 } from '../../core/limits.js';
 import type { Task } from '../../io/bytes.js';
 import type { TokenEvent, TsonEvent } from '../../stream/event.js';
 import type { AtomType } from '../../atom/contract.js';
 import { resolveBaseType, type BaseValue } from '../../base/baseTypeResolver.js';
-import { numberFormToBigInt, numberFormToDecimal, type NumberForm } from '../../number/index.js';
+import { numberFormToBigInt, numberFormToDecimal, type NumberForm } from '@ltr8/number';
 import type { Annotation, Annotations } from '../../annotations/index.js';
 import { EMPTY_ANNOTATIONS } from '../../annotations/index.js';
 import type {
@@ -103,7 +105,7 @@ import {
 import type { ReadContext, TypeReader } from '../contracts.js';
 import { lookupBuiltinAtom } from './vocabulary.js';
 import { reportAtomViolation, reportNotScalar, reportUnknownTypeRef } from './typeRefCheck.js';
-import { doesNotFit } from '../../atom/numeric/decimalMath.js';
+import { exactly } from '../../atom/numeric/decimalMath.js';
 
 export interface SchemalessTreeReaderOptions extends NestingLimitOptions {
   /**
@@ -852,6 +854,7 @@ function leaf(
       const value = match.atom.read({ text: token.text, form: token.form });
       return atomNode(value as AtomValue, typeRefName, annotations);
     } catch (error) {
+      if (error instanceof TsonLimitRefusedError) throw refusalAt(error, token.position);
       if (error instanceof TsonAtomTypeError) {
         reportAtomViolation(ctx, match.name, error, token.text);
         return voidNode(typeRefName, annotations);
@@ -859,17 +862,11 @@ function leaf(
       throw error;
     }
   }
-  let narrowed: AtomValue;
-  try {
-    narrowed = narrowBaseValue(resolveBaseType({ text: token.text, form: token.form }));
-  } catch (error) {
-    // A float whose scale no decimal of this processor holds: of the form, and refused as a
-    // value that does not fit the host value it is read to.
-    if (!(error instanceof RangeError)) throw error;
-    const refusal = doesNotFit('number', token.text, error);
-    ctx.report('ATOM_CONSTRAINT_VIOLATION', refusal.message, refusal.expected, token.text);
-    return voidNode(typeRefName, annotations);
-  }
+  const narrowed = exactly(
+    token.text,
+    () => narrowBaseValue(resolveBaseType({ text: token.text, form: token.form })),
+    ctx.position(),
+  );
   return atomNode(narrowed, typeRefName, annotations);
 }
 

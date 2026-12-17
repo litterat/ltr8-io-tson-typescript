@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NAME_PROFILE, profileSeparates } from '../src/core/identifier.js';
+import { identifierMessage } from '../src/core/identifierMessage.js';
 import {
   identifierProfileOf,
   identifierViolation,
@@ -13,7 +14,8 @@ const createConfusableScope = UNICODE.confusableScope;
 
 /** The message of a refusal, which is what a TSON diagnostic carries. */
 function checkIdentifier(profile: IdentifierProfile, text: string): string | undefined {
-  return identifierViolation(profile, text)?.message;
+  const violation = identifierViolation(profile, text);
+  return violation === undefined ? undefined : identifierMessage(text, violation);
 }
 
 function profileIncoherence(profile: IdentifierProfile): string[] {

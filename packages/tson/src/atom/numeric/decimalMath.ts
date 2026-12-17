@@ -11,8 +11,9 @@
  * answer: a multiple, a count of digits, a count of fraction digits.
  */
 
-import { TsonAtomValidationError } from '../../core/errors.js';
-import { compareDecimals, decimalText } from '../../number/index.js';
+import { TsonLimitRefusedError } from '../../core/errors.js';
+import type { Position } from '../../core/position.js';
+import { compareDecimals, decimalText, NumberLimitError } from '@ltr8/number';
 import type { Decimal } from '../../schema/meta/algebra.js';
 import type { TsonDecimal } from '../../value/types.js';
 import { quote } from '@ltr8/unicode-units';
@@ -23,34 +24,52 @@ export function decimalOf(bound: Decimal): TsonDecimal {
 }
 
 /**
- * What `read` answers, a token's exact decimal value. The number library refuses, with a
- * `RangeError`, a decimal whose scale, the count of its fraction digits less its exponent, is
- * outside -2^31 to 2^31 - 1, which this processor's {@link TsonDecimal} does not hold (§5.6 has
- * the value kept as written, never rounded). The token is of the form, and its value does not fit
- * the host value it is bound to, so it is refused as such a value is: a validation error
- * ({@link TsonAtomValidationError}), as an integer is that its bound host class cannot hold. It
- * is no §9.1 limit, which would decline to judge rather than judge.
+ * decimal128's exponents, subnormals included: the range in which the number library reads an
+ * exact decimal, the power of ten of its leading digit. A refusal names only the end passed, and a
+ * reader is told both.
  */
-export function heldExactly<T>(typeRef: string, text: string, read: () => T): T {
+const LEAST_EXPONENT = -6176;
+const GREATEST_EXPONENT = 6144;
+
+/**
+ * What `read` answers, a number's exact decimal value. The number library refuses a decimal
+ * whose leading digit's power of ten lies outside decimal128's, {@link LEAST_EXPONENT} to
+ * {@link GREATEST_EXPONENT}, with a `NumberLimitError`: a bound no option moves, which this
+ * processor does not judge past, so the refusal is §9.1's and not a verdict ({@link exponentRefusal}).
+ *
+ * @throws TsonLimitRefusedError where the number's exponent lies outside decimal128's
+ */
+export function exactly<T>(text: string, read: () => T, position?: Position): T {
   try {
     return read();
   } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    throw doesNotFit(typeRef, text, error);
+    if (error instanceof NumberLimitError && error.limit === 'EXPONENT') {
+      throw exponentRefusal(text, error, position);
+    }
+    throw error;
   }
 }
 
 /**
- * The refusal of `text`, of the number form, whose exact value has a scale outside -2^31 to
- * 2^31 - 1, which no {@link TsonDecimal} of this processor holds: `cause` is the number
- * library's `RangeError`.
+ * The refusal of `text`, a number whose leading digit's power of ten lies outside decimal128's,
+ * the exact decimals the number library reads: §9.1's, since the document is not judged. `cause`
+ * is the library's `NumberLimitError`, whose bound is the end passed.
  */
-export function doesNotFit(typeRef: string, text: string, cause: unknown): TsonAtomValidationError {
-  return new TsonAtomValidationError(
-    typeRef,
-    `${quote(text)} does not fit in a decimal this processor holds: its scale is outside -2^31 to 2^31 - 1`,
-    'a value whose scale is within -2^31 to 2^31 - 1',
-    { cause },
+export function exponentRefusal(
+  text: string,
+  cause: NumberLimitError,
+  position?: Position,
+): TsonLimitRefusedError {
+  const range = `${String(LEAST_EXPONENT)} to ${String(GREATEST_EXPONENT)}`;
+  return new TsonLimitRefusedError(
+    `${quote(text)} is a number whose exponent lies outside ${range}, decimal128's, the range ` +
+      'this processor reads; the document is not being judged (§9.1)',
+    {
+      limit: 'library:number.EXPONENT',
+      configuredThreshold: Number(cause.bound),
+      cause,
+      ...(position === undefined ? {} : { position }),
+    },
   );
 }
 

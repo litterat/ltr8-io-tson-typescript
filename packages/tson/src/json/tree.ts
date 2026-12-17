@@ -34,7 +34,8 @@
  * own {@link TsonJsonValueError} doc, and `IDIOM-DEBT.md`'s entry for the parallel JSON stack.
  */
 import { TsonError } from '../core/errors.js';
-import { JSON_NUMBER_GRAMMAR, numberFormToBigInt, numberFormToDecimal } from '../number/index.js';
+import { NumberLimitError, numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
+import { JSON_NUMBERS } from '../base/dataNumbers.js';
 
 // ---------------------------------------------------------------------------------------------
 // The node union
@@ -117,7 +118,7 @@ export function jsonNumber(literal: string): JsonNumber {
  * which is that grammar and the one {@link parseJsonNumberLiteral} reads by.
  */
 function isWellFormedJsonNumberLiteral(literal: string): boolean {
-  return JSON_NUMBER_GRAMMAR.tryParse(literal) !== undefined;
+  return JSON_NUMBERS.tryParse(literal) !== undefined;
 }
 
 /** From a `bigint`, in plain decimal — no fraction, no exponent, matching §5.3's encode rule for the exact tier. */
@@ -301,29 +302,14 @@ export function toBigDecimal(value: JsonValue): { unscaled: bigint; exponent: nu
 }
 
 /**
- * The exponent magnitude past which this function refuses to materialise `10n ** exponent` at
- * all, rather than let a handful of exponent digits in the source demand a `bigint` with a
- * million-plus decimal digits no legitimate integer literal needs. Not a §3.1 rule — this port's
- * own bound against an exponent that costs O(2^digits) to reject the ordinary way (`asBigInt`
- * below finding a nonzero remainder only after building the divisor). One million digits is a
- * few tens of milliseconds either side of the check; nothing a real document sends needs more.
- */
-const MAX_MATERIALISED_EXPONENT_MAGNITUDE = 1_000_000;
-
-/**
  * @throws TsonJsonValueError unless `value` is a {@link JsonNumber} exactly representable as a `bigint`
- * (no fractional part after removing trailing zeros), and its exponent's magnitude is at most
- * {@link MAX_MATERIALISED_EXPONENT_MAGNITUDE}.
+ * (no fractional part after removing trailing zeros). Its exponent is within decimal128's, which
+ * {@link parseJsonNumberLiteral} holds it to, so no literal of a few characters demands a `bigint`
+ * of millions of digits.
  */
 export function asBigInt(value: JsonValue): bigint {
   if (value.kind !== 'number') throw notA(value, 'a number');
   const { unscaled, exponent } = parseJsonNumberLiteral(value.literal);
-  if (Math.abs(exponent) > MAX_MATERIALISED_EXPONENT_MAGNITUDE) {
-    throw new TsonJsonValueError(
-      `${value.literal}'s exponent is too large to materialise as an exact integer (this port ` +
-        `refuses past a magnitude of ${MAX_MATERIALISED_EXPONENT_MAGNITUDE.toString()})`,
-    );
-  }
   if (exponent >= 0) return unscaled * 10n ** BigInt(exponent);
   const divisor = 10n ** BigInt(-exponent);
   if (unscaled % divisor !== 0n) {
@@ -368,11 +354,12 @@ export function asDouble(value: JsonValue): number {
  * the exponent, not only the mantissa). This is the read half of §5.3's "digits and scale are
  * preserved", shared by every caller that needs the exact numeric value rather than the lexeme
  * ({@link toBigDecimal}, {@link asBigInt}, {@link asInt} above).
- * @throws TsonJsonValueError when `literal` is not a well-formed RFC 8259 number, or its scale, the
- * count of its fraction digits less its exponent, is outside -2^31 to 2^31 - 1.
+ * @throws TsonJsonValueError when `literal` is not a well-formed RFC 8259 number, or the power of
+ * ten of its leading digit lies outside decimal128's, -6176 to 6144, the exact decimals the
+ * number library reads.
  */
 export function parseJsonNumberLiteral(literal: string): { unscaled: bigint; exponent: number } {
-  const form = JSON_NUMBER_GRAMMAR.tryParse(literal);
+  const form = JSON_NUMBERS.tryParse(literal);
   if (form?.kind === 'INTEGER') {
     return { unscaled: numberFormToBigInt(form), exponent: 0 };
   }
@@ -380,11 +367,12 @@ export function parseJsonNumberLiteral(literal: string): { unscaled: bigint; exp
     try {
       return numberFormToDecimal(form);
     } catch (error) {
-      // The one refusal of a form the grammar gave: a scale outside -2^31 to 2^31 - 1.
-      if (!(error instanceof RangeError)) throw error;
+      // The one refusal of a form the grammar gave: an exponent outside decimal128's.
+      if (!(error instanceof NumberLimitError)) throw error;
       throw new TsonJsonValueError(
-        `'${literal}' has a scale outside -2^31 to 2^31 - 1, which this processor does not hold (§3.1 ` +
-          `requires an error here, never a silently rounded scale)`,
+        `'${literal}' has an exponent outside -6176 to 6144, decimal128's, which this processor ` +
+          'does not read (§3.1 requires an error here, never a silently rounded value)',
+        { cause: error },
       );
     }
   }

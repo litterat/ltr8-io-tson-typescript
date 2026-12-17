@@ -610,7 +610,7 @@ export function* readValue(
   receiver: DiagnosticsReceiver,
   options?: NestingLimitOptions,
 ): Task<Value> {
-  const events = createDataStream(input);
+  const events = createDataStream(input, options);
   const ctx = createReadContext(events, receiver, options);
   const start = yield* ctx.next();
   if (start.kind !== 'document-start') {

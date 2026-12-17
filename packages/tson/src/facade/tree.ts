@@ -157,7 +157,7 @@ function* readDocumentValue(
   receiver: DiagnosticsReceiver,
   options: ReadTreeOptions | undefined,
 ): Task<Value> {
-  const events = createDataStream(input);
+  const events = createDataStream(input, options);
   // The schemaless reader carries the bound itself; the compiled one gets it here, since a
   // `CompiledSchema` is built long before the read that uses it and cannot know the limit.
   const ctx: ReadContext = createReadContext(events, receiver, options);

@@ -198,9 +198,13 @@ describe('§5.3 bytes -- the words of a refusal', () => {
     expect(refusal(constraints, text)).toBe(expected);
   });
 
-  it('a text that is not of the alphabet is refused as such, whatever its count', () => {
+  it('a text of a count the facets refuse is refused for its count, before its alphabet', () => {
     const one: BytesType = { kind: 'bytes_type', encoding: 'BASE64', length: 1n };
     expect(refusal(one, 'TW$=')).toBe(
+      'TsonAtomValidationError|"TW$=" decodes to 2 bytes, not the required 1|exactly 1 bytes',
+    );
+    const two: BytesType = { kind: 'bytes_type', encoding: 'BASE64', length: 2n };
+    expect(refusal(two, 'TW$=')).toBe(
       `${parse}|"TW$=" is not a valid base64 encoding -- "$" is not in the base64 alphabet (RFC 4648)|a base64 encoding`,
     );
   });

@@ -23,7 +23,7 @@
  * either way, so neither is `Task<T>`-returning: `Task` exists for a suspension the caller's own
  * byte source resumes, which hashing bytes already fully in hand never needs.
  */
-import { bytesText } from '../bytes/index.js';
+import { bytesText } from '@ltr8/bytes';
 import { TsonContentHashMismatchError, TsonSchemaValidationError } from '../core/errors.js';
 
 const BOM = [0xef, 0xbb, 0xbf];

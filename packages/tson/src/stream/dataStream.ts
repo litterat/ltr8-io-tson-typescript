@@ -58,7 +58,12 @@
  */
 
 import { isIriReference } from '../atom/network/uri.js';
-import { TsonInternalError, TsonParseError, TsonUnsupportedDocumentError } from '../core/errors.js';
+import {
+  TsonInternalError,
+  TsonParseError,
+  TsonUnsupportedDocumentError,
+  TsonLimitRefusedError,
+} from '../core/errors.js';
 import { START, type Position } from '../core/position.js';
 import { isQualifiedName } from '../atom/referenceGrammar.js';
 import type { ByteInput, Task } from '../io/bytes.js';
@@ -67,6 +72,13 @@ import { adjacentTo, type Token, type TokenType } from '../lexer/token.js';
 import { nfc } from '@ltr8/unicode-identifier';
 import { isIdentifierText } from '../core/identifier.js';
 import { isSchemaTag, type DocumentStart, type EventSource, type TsonEvent } from './event.js';
+import { DATA_NUMBERS } from '../base/dataNumbers.js';
+import {
+  maxNumericLiteralLengthOf,
+  numericLiteralLimitRefusal,
+  type NestingLimitOptions,
+  refusalAt,
+} from '../core/limits.js';
 
 /**
  * An {@link EventSource} over a data document that can also say what kind of document it is
@@ -87,13 +99,18 @@ export interface DataStream extends EventSource {
   rootTag(): Task<string | undefined>;
 }
 
-/** Creates a {@link DataStream} over `input`. Nothing is read until {@link EventSource.next}/{@link EventSource.peek} is driven. */
-export function createDataStream(input: ByteInput): DataStream {
+/**
+ * Creates a {@link DataStream} over `input`, refusing a numeric token past `options`' numeric
+ * literal length (§9.1). Nothing is read until {@link EventSource.next}/{@link EventSource.peek}
+ * is driven.
+ */
+export function createDataStream(input: ByteInput, options?: NestingLimitOptions): DataStream {
   const state: StreamState = {
     lexer: createLexer(input),
     current: undefined,
     pending: undefined,
     lastEnd: START,
+    maxNumericLiteralLength: maxNumericLiteralLengthOf(options),
     frames: [],
     ready: [],
     started: false,
@@ -138,6 +155,8 @@ export interface TokenCursor {
   pending: Token | undefined;
   /** End position of the most recently consumed token — what {@link consumeSeparatorOrCloseCheck} compares a fresh peek against. */
   lastEnd: Position;
+  /** §9.1's numeric literal length, in code points, which {@link advance} holds every token to. */
+  readonly maxNumericLiteralLength: number;
 }
 
 /**
@@ -331,6 +350,15 @@ function* peekSecond(state: TokenCursor): Task<Token> {
 
 function* advance(state: TokenCursor): Task<Token> {
   const t = yield* peekToken(state);
+  // A numeric token's text is ASCII, so its UTF-16 length is its code points; a scan, which
+  // judges no length, says whether it is a number, and one that is not is a string at any length.
+  if (
+    t.type === 'unquoted-token' &&
+    t.text.length > state.maxNumericLiteralLength &&
+    DATA_NUMBERS.tryScan(t.text) === t.text.length
+  ) {
+    throw numericLiteralLimitRefusal(state.maxNumericLiteralLength, t.start);
+  }
   state.lastEnd = t.end;
   if (state.pending !== undefined) {
     state.current = state.pending;
@@ -532,7 +560,7 @@ function* parseNamedDirective(state: TokenCursor, expectedName: string): Task<st
   // §3.3: a directive's argument is a URI. The check runs against the same hand-written RFC 3986
   // grammar the `!uri` atom uses, unconstrained, so the two layers can never disagree about what a
   // URI is. Without it a document like `!!id:"not a uri"` parses clean through to document-end.
-  if (!isIriReference(arg.text)) {
+  if (!iriReferenceAt(arg.text, arg.start)) {
     throw new TsonParseError(
       `'!!${expectedName}' argument '${arg.text}' is not a valid IRI-reference (§3.3)`,
       arg.start,
@@ -897,4 +925,14 @@ function* stepArray(state: StreamState, first: boolean): Task<void> {
   }
   pushFrame(state, { kind: 'array', first: false });
   pushFrame(state, { kind: 'data-value' });
+}
+
+/** {@link isIriReference}, a refusal for the length stating `at`, the argument's position. */
+function iriReferenceAt(text: string, at: Position): boolean {
+  try {
+    return isIriReference(text);
+  } catch (error) {
+    if (error instanceof TsonLimitRefusedError) throw refusalAt(error, at);
+    throw error;
+  }
 }

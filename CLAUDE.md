@@ -31,14 +31,7 @@ port is written against:
   `resolver`, `vocabulary` and `identity`) and Class 2 (1168: `schema`, `link`, `validate`). **Pinned**, like the Java: a corpus that tracked
   `main` turned this repo's CI red on an upstream commit with no change here.
 
-- `.references/hubs/ltr8-<name>` — the hub of each of the seven libraries under
-  `packages/tson/src/`, for its `conformance/cases/`: 21,848 stated cases that every port of a
-  library answers alike. **Pinned**, each to a commit of its `main`. The contract of a suite is
-  the section between the `common` markers of a hub's `conformance/cases/README.md`, and
-  `packages/tson/test/hub/suite.ts` is that contract's reader.
-
-The first two are required before the conformance project will run, and the hubs before the
-unit project's `test/hub/` runs rather than skips. A SessionStart hook fetches them
+Both are required before the conformance project will run. A SessionStart hook fetches them
 automatically in cloud sessions; run the script yourself locally.
 
 `spec/` holds the same spec snapshots, the change log, and bundled schemas — Parts 1 through 3 plus
@@ -51,9 +44,10 @@ without network access. They are copies: do not edit them, and move the pin and 
 ## Hard constraints
 
 - **The runtime dependencies of `@ltr8/tson` are `@ltr8/*` libraries and nothing else.** Any of
-  them may be one, without limit of number: `@ltr8/iregex`, `@ltr8/unicode-identifier` and
-  `@ltr8/unicode-units` are, and each library under `src/` becomes one once its package is
-  published. No other runtime dependency is added. Dev dependencies are fine.
+  them may be one, without limit of number: today `@ltr8/bytes`, `@ltr8/datetime`, `@ltr8/http`,
+  `@ltr8/internet`, `@ltr8/iregex`, `@ltr8/jsonpointer`, `@ltr8/number`,
+  `@ltr8/unicode-identifier`, `@ltr8/unicode-units` and `@ltr8/uuid`. No other runtime dependency
+  is added. Dev dependencies are fine.
 - **Node 24+ and modern browsers.** No `DOM` lib in the type configuration, no Node built-ins in code
   that must run in a browser. Platform-specific pieces go behind conditional exports.
 - **Streaming is non-negotiable.** Memory is proportional to nesting depth. Nothing materialises a
@@ -61,9 +55,7 @@ without network access. They are copies: do not edit them, and move the pin and 
 - **The number grammar is hand-written, one function per ABNF rule, and must not be a host regex.**
   The reference implementation states this explicitly for the benefit of ports: a grammar expressed
   as a regex is expressed in a dialect no other language shares. It is the number library's
-  (`src/number/`): no `RegExp` in its grammar, nor in `src/base/`. The one `RegExp` of each
-  library is `quoting.ts`'s property escape for a refused text's General_Category, which no host
-  answers otherwise and which is no grammar.
+  (`@ltr8/number`), and nothing in `src/base/` reads a number with a `RegExp`.
 - **The lexer decodes UTF-8 itself and is code-point addressed.** Never index a JS string by UTF-16
   unit to derive a column or an offset. Malformed UTF-8 is an error, never U+FFFD.
 
@@ -85,7 +77,7 @@ libraries they read through run on already-lexed text and are ordinary sync func
 
 There is one published library package with subpath entries rather than a package per Java module.
 JPMS is replaced by ESLint `import/no-restricted-paths` zones in `eslint.config.js`. If a zone rule
-fires, the fix is the import, not the rule. Five zones, one import rule and the rule of the seven libraries carry real design
+fires, the fix is the import, not the rule. Five zones and one import rule carry real design
 weight:
 
 - `src/schema/meta` may import only itself, `src/core` and `src/annotations`. It names no compiler
@@ -121,72 +113,40 @@ weight:
   profile in `core/identifier.ts`; §8.2's unit in `core/restrictionUnit.ts`; the unquoted-token
   profile, its NFC rule and the whitespace groups in the lexer (`lexer/tokenProfile.ts`,
   `lexer/tokenNfc.ts`, `lexer/whitespace.ts`).
-- `src/bytes`, `src/datetime`, `src/http`, `src/internet`, `src/jsonpointer`, `src/number` and
-  `src/uuid` are libraries, the TypeScript counterparts of the reference's `ltr8-bytes`,
-  `ltr8-datetime`, `ltr8-http`, `ltr8-internet`, `ltr8-jsonpointer`, `ltr8-number` and
-  `ltr8-uuid`, held here until each is published as a package of its own (`@ltr8/<name>`), which
-  `@ltr8/tson` then depends on in place of the copy here. Each imports nothing outside itself, no
-  other library included, but `internet`, which imports the identifier library; and nothing outside
-  one imports a file of it but its `index.ts`, the whole surface as an explicit list. A zone and two
-  `no-restricted-imports` rules hold that. Nothing in a library cites TSON or its spec, and what
-  is written in one keeps the rules of an extracted library's repository
-  (`ltr8-uuid-typescript`'s `CLAUDE.md`): functions over plain data, errors the only classes, no
-  Node built-in and no DOM API. Nothing of TSON reads through `jsonpointer` here; the
-  reference's `TsonValue.at` reads its pointer through the counterpart.
-
-  The seven read as one family. A value is the host's type where the host has one that is exact
-  (`string`, `number`, `bigint`, `Uint8Array`), and otherwise the library's own: frozen plain
-  data, or its canonical text under a branded type, never a class. `parse<X>` returns the value
-  or throws; `tryParse<X>` and `isValid<X>` throw nothing, a non-string included; `<x>Text`
-  writes the canonical text. `<x>Parser(options)` is a frozen parser of some values only, with
-  `violation(value)` and the options as resolved, and `<x>OptionViolations(options)` judges
-  options no parser can be made with, each violation `{ rule, option, other?, index?, message }`
-  under the rules `EMPTY`, `OUT_OF_RANGE` and `CONFLICT`. Text not of the form is an `<X>SyntaxError`, a
-  `SyntaxError` with `reason` and `index`; a value the options refuse is an
-  `<X>ConstraintError`, a `RangeError` with `constraint`. `<x>Refusal(text)`, beside each
-  `parse<X>` and on each parser, answers the same refusal as frozen data and makes no error,
-  or `undefined` where the text is read: `{ reason, index }`, or `{ constraint }`, with what
-  else the error carries. A raising read throws the error made from it, so the two cannot
-  disagree, and an atom asks `tryParse<X>` and then the refusal, building one error.
-
-  **A library answers as its hub's stated cases do.** `packages/tson/test/hub/<name>.test.ts`
-  asks every case of the hub of every entry point the library gives the format, and holds the
-  value, or the refusal's reason and index, or the constraint. Three rules come from the cases'
-  contract. An `index` is what the host's strings take, UTF-16 units (octets, where a
-  `Uint8Array` was read), and the test restates it in code points. A length a format judges a
-  text by counts code points, in the library. A refusal that names no position has no `index`:
-  the field is `declare readonly index?: number`, absent and never `-1`. A case is never
-  changed. Where the library answers otherwise and should, the case's id is listed in the
-  `differences` argument of `describeHubSuite`, where it must differ, with the entry of
-  `questions/<name>.md` that argues it; none is listed today. A case is skipped only where it
-  asks what a port cannot be asked: a capability (`octets`, `lone_surrogates`, a writer's
-  reason) the port declares it lacks, in the `declared` argument, which must mark a case. This
-  port declares none. `test/hub/planted.test.ts` plants
-  wrong answers and breaches of the contract in a copy of a suite and holds the reader to
-  reporting exactly those. Moving a hub's pin is a deliberate commit, as moving the corpus's is.
+- `@ltr8/bytes`, `@ltr8/datetime`, `@ltr8/http`, `@ltr8/internet`, `@ltr8/jsonpointer`,
+  `@ltr8/number` and `@ltr8/uuid` are libraries, the TypeScript counterparts of the reference's
+  `ltr8-<name>`, each in a repository of its own that answers its hub's stated cases. They read
+  as one family: `parse<X>` returns the value or throws; `tryParse<X>` and `isValid<X>` throw
+  nothing; `<x>Text` writes the canonical text; `<x>Parser(options)` is a parser of some values
+  only; and `<x>Refusal(text)` answers a refusal as frozen data, `{ reason, index }` or
+  `{ constraint }`, with no error made. An `index` is in UTF-16 units, and a refusal holds
+  nothing of the text. Nothing of TSON reads through `jsonpointer`; the reference's
+  `TsonValue.at` reads its pointer through the counterpart.
 
   What is TSON's stays above them, in the atom modules (`src/atom/`): the host values
   (`value/types.ts`), the facet-to-option translation, the atom errors and their wording, and
   each answer TSON gives that the library does not, kept as a step of the atom's own. A
   library's answer may change with its hub's cases; TSON's changes only with the spec and the
-  corpus. A library index is restated in code points before a diagnostic states it.
-  `src/internet` holds IDNA2008's code-point rules and RFC 5893's Bidi rule with the tables
-  they read. It supports only runtimes of Unicode 16.0 or later (Node 24, Chrome or Edge 143,
-  Firefox 134, Safari on macOS 15.4 or iOS 18.4): on an older one a label beyond ASCII throws
-  from every read, `tryParse...` and `isValid...` included, which is outside the family's rule
-  because such a runtime is outside the contract. `questions/<name>.md` records, for each library, its surface beside the
-  reference's, what is not done, and each question that waits on the owner or on the hub that
-  manages its ports; `questions/README.md` what the seven share.
+  corpus. An atom asks `tryParse<X>` and then the refusal, building one error, and a library
+  index is restated in code points before a diagnostic states it. Where a diagnostic quotes the
+  text and names the character, the atom words the refusal from its reason and index, as the
+  reference does: a host name or host in `atom/network/hostDiagnostic.ts`, a media type in
+  `atom/network/mediaType.ts`. A bound of a library's own, which no option moves, is refused
+  under §9.1 as the limit `library:<library>.<limit>` (`core/limits.ts`, `libraryLimitRefusal`),
+  since no §9.1 limit names it: a length past what the library reads, one of the I-Regexp
+  library's limits, and a number whose leading digit's power of ten lies outside decimal128's,
+  -6176 to 6144 (`atom/numeric/decimalMath.ts`, `exactly`). `questions/<name>.md` holds the
+  questions raised of each library and the rulings TSON's atoms follow; `questions/README.md`
+  what the seven share.
 
 - TSON depends on `@ltr8/unicode-units`, the library `ltr8-unicode-units`: a text's length and
   its bounds in code points, UTF-8 bytes and UTF-16 units, UTF-8 judged and decoded without
   substitution, and untrusted text quoted by one rule. Any module may import it, since it names
   nothing of TSON. TSON's atoms quote the text a refusal names through its `quote` and count a
   length through `codePointLength`, the identity rules decode percent-encoded UTF-8 through it,
-  and a diagnostic restates a UTF-16 index in code points through its `codePointIndex`. The
-  seven do not import it yet. Nothing in a library here, and nothing in the lexer, uses a host
-  decoder: the lexer decodes UTF-8 itself (above). `questions/unicode-units.md` records the
-  rulings TSON took it under.
+  and a diagnostic restates a UTF-16 index in code points through its `codePointIndex`. Nothing
+  in the lexer uses a host decoder: the lexer decodes UTF-8 itself (above).
+  `questions/unicode-units.md` records the rulings TSON took it under.
 
 ## Conventions
 
@@ -262,19 +222,10 @@ in conversation rather than silently picking.
   processor reports is a code point's. The reference reports the JVM's string index there, which
   is the same number until a supplementary character precedes the place.
 
-  The network tables are another matter and stay of one recorded version: for the `hostname` and
-  `host` atoms and the identity rules of §2.2.1, `scripts/gen-idna-tables.mjs` writes
-  `src/internet/idna-tables.ts` (RFC 5892's IDNA2008 derived property) from the host's data, and
-  `scripts/gen-bidi-tables.mjs` writes `src/internet/bidi-tables.ts` (the `Bidi_Class` values RFC
-  5893's rule reads) from the `@unicode/unicode-16.0.0` UCD package, ECMAScript having no property
-  escape for `Bidi_Class`; that package is installed with `npm install --no-save` for the run and
-  is never a dependency of the repository. Both record the `UNICODE_VERSION` they were derived
-  from.
-
-  `npm run check:unicode` requires the two network tables to agree on one version, and regenerates
-  `idna-tables.ts` only when the host's version matches theirs, reporting rather than failing
-  when it does not. Regenerating a network table on a host with a different Unicode version is a
-  **behavioural change** and belongs in its own commit.
+  The network tables are another matter and stay of one recorded version: RFC 5892's IDNA2008
+  derived property and the `Bidi_Class` values RFC 5893's rule reads, for the `hostname` and
+  `host` atoms and the identity rules of §2.2.1, are `@ltr8/internet`'s, generated and checked
+  there. A release of it that regenerates them is a **behavioural change** here.
 
   Pinning a Node major does **not** pin the character data: Node 24.3.0 carries Unicode 16.0 and
   GitHub's newest Node 24 a later version, which changes `XID_Start` — i.e. which documents are
@@ -329,8 +280,7 @@ npm run typecheck               # tsc --build
 npm run lint
 npm run format:check            # prettier --check; `npm run format` writes
 npm run check:lockfile          # every declared peer resolves within the lockfile
-npm run check:unicode           # each checked-in table against what it is generated from
-npm test                        # unit, the hubs' stated cases among them
+npm test                        # unit
 npm run test:conformance        # the shared vectors
 npm run build                   # tsup, ESM + CJS + dts
 npm run check:package           # publint + are-the-types-wrong over both packages
@@ -338,10 +288,7 @@ npm run smoke:cli               # packs, installs into a throwaway project, chec
 npm run demo:web                # the browser bundle still builds
 ```
 
-The conformance project skips with a message when `.references/` is absent, rather than failing,
-and so do the hubs' cases in the unit project. CI sets `LTR8_REQUIRE_HUB_VECTORS`, under which a
-hub that is not found fails; `LTR8_HUBS` or `LTR8_HUB_<NAME>` points the reader at another
-checkout of a hub.
+The conformance project skips with a message when `.references/` is absent, rather than failing.
 
 **Install with `npm ci`, and do not commit what `npm install` does to the lockfile.** This is not
 tidiness. `unrs-resolver` (through `eslint-import-resolver-typescript`) ships one native binding

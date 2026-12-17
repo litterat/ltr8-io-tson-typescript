@@ -10,8 +10,9 @@
  * collecting read keeps going past a bad atom exactly as it does past any other problem (`CLAUDE.md`'s
  * "collecting mode always keeps reading").
  */
+import { refusalAt } from '../../core/limits.js';
 import type { Task } from '../../io/bytes.js';
-import { TsonAtomTypeError } from '../../core/errors.js';
+import { TsonAtomTypeError, TsonLimitRefusedError } from '../../core/errors.js';
 import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
 import type { AtomType } from '../../atom/contract.js';
 import type { ReadContext, TypeReader } from '../contracts.js';
@@ -62,6 +63,7 @@ export function atomTypeReader<T>(
         // document: it has already been reported, apart from §8.1's four categories.
         return refuses?.(ctx, value) === true ? undefined : value;
       } catch (error) {
+        if (error instanceof TsonLimitRefusedError) throw refusalAt(error, e.position);
         if (error instanceof TsonAtomTypeError) {
           ctx.report(diagnosticCodeForAtomError(error), error.message, error.expected, e.text);
           return undefined;

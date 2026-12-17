@@ -24,7 +24,7 @@ import {
   type BytesEncoding as Alphabet,
   type BytesParser,
   type BytesSyntaxRefusal,
-} from '../../bytes/index.js';
+} from '@ltr8/bytes';
 import {
   TsonAtomParseError,
   TsonAtomValidationError,
@@ -33,6 +33,7 @@ import {
 import type { BytesEncoding, BytesType } from '../../schema/meta/atoms-bytes.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { quote } from '@ltr8/unicode-units';
+import { lengthRefusal } from '../../core/limits.js';
 
 /** The library's name for each alphabet the `encoding` selector names: `HEX` is RFC 4648's base16. */
 const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
@@ -48,8 +49,20 @@ const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
  * facets, so the option judges every count, and its coherence with the others, as the facet does.
  */
 function octets(facet: bigint): number {
-  return Number(facet);
+  return Number(facet > BigInt(MOST_OCTETS) ? BigInt(MOST_OCTETS) : facet);
 }
+
+/**
+ * The most octets the bytes library reads, its ceiling for `maxLength`. A facet above it is held
+ * to it, which admits every text the library reads.
+ */
+const MOST_OCTETS = 134_217_728;
+
+/**
+ * The octets the bytes library reads where it is given neither `maxLength` nor `length`, 16 MiB,
+ * where its refusal states none.
+ */
+const DEFAULT_OCTETS = 16_777_216;
 
 /**
  * The library's parser of the constraints' alphabet and length facets.
@@ -63,7 +76,13 @@ function parserOf(typeRef: string, constraints: BytesType): BytesParser {
     return bytesParser(ALPHABET[constraints.encoding], {
       ...(length === undefined ? {} : { length: octets(length) }),
       ...(minLength === undefined ? {} : { minLength: octets(minLength) }),
-      ...(maxLength === undefined ? {} : { maxLength: octets(maxLength) }),
+      // A minimum past the library's default asks for as many octets: the library reads them
+      // only where it is given a maximum, its ceiling here.
+      ...(maxLength === undefined
+        ? minLength !== undefined && minLength > BigInt(DEFAULT_OCTETS)
+          ? { maxLength: MOST_OCTETS }
+          : {}
+        : { maxLength: octets(maxLength) }),
     });
   } catch (e) {
     if (!(e instanceof RangeError)) throw e;
@@ -165,7 +184,7 @@ function length(
   typeRef: string,
   constraints: BytesType,
   text: string,
-  refused: BytesConstraintRefusal,
+  refused: Pick<BytesConstraintRefusal, 'constraint' | 'count'>,
 ): TsonAtomValidationError {
   const decodes = `${quote(text)} decodes to ${String(refused.count)} bytes, `;
   const outside = (
@@ -208,14 +227,24 @@ export function createBinaryParser(typeRef: string, constraints: BytesType): Ato
       const text = token.text;
       const octets = parser.tryParse(text);
       if (octets !== undefined) return octets;
-      // The library is asked why only once it has refused, and makes no error of its own.
+      // The library is asked why only once it has refused, and makes no error of its own. It
+      // judges the count first, from the text's size, so a text of too many octets is refused
+      // for its count whatever its alphabet.
       const refused = parser.refusal(text);
       if (refused === undefined) {
         throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
       }
-      throw 'reason' in refused
-        ? syntax(typeRef, constraints.encoding, text, refused)
-        : length(typeRef, constraints, text, refused);
+      if (!('constraint' in refused)) throw syntax(typeRef, constraints.encoding, text, refused);
+      // Where no facet bounds the octets, the maximum is the library's own: §9.1's refusal, not
+      // a verdict.
+      if (
+        refused.constraint === 'MAX_LENGTH' &&
+        constraints.maxLength === undefined &&
+        constraints.length === undefined
+      ) {
+        throw lengthRefusal('bytes', 'bytes', refused.bound ?? DEFAULT_OCTETS, 'bytes');
+      }
+      throw length(typeRef, constraints, text, refused);
     },
     write(value) {
       return bytesText(value, parser.encoding);

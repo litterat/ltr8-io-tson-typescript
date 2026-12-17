@@ -19,7 +19,7 @@ import { jsonNumber, jsonObject, jsonArray, jsonString, type JsonValue } from '.
 import { jsonValueToDisplayString, jsonValueToText } from '../src/json/write.js';
 import { parseJson } from '../src/json/index.js';
 import { DATA_NUMBERS } from '../src/base/dataNumbers.js';
-import { numberFormToDecimal } from '../src/number/index.js';
+import { numberFormToDecimal } from '@ltr8/number';
 
 describe('the round trip', () => {
   it('returns every shape as the text it was read from', () => {

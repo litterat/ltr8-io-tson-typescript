@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIRegex as parseWithHost } from '@ltr8/iregex';
-import { IRegexSyntaxError, parseRegex } from '../src/pattern/index.js';
+import { IRegexLimitError, IRegexSyntaxError, parseRegex } from '../src/pattern/index.js';
 
 /**
  * `pattern/`: `@ltr8/iregex` as TSON reads a pattern with it, its `\\p{..}` judged by the host's
@@ -33,7 +33,7 @@ describe("TSON's reading of an I-Regexp pattern", () => {
 
   it("refuses what the library refuses, with the library's own error", () => {
     expect(() => parseRegex('\\d')).toThrow(IRegexSyntaxError);
-    expect(() => parseRegex('a{200000}')).toThrow(IRegexSyntaxError);
+    expect(() => parseRegex('a{200000}')).toThrow(IRegexLimitError);
     let caught: unknown;
     try {
       parseWithHost('(');

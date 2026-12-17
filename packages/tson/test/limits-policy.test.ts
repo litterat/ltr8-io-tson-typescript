@@ -33,10 +33,13 @@ const camel = (name: string): string =>
     .replace(/^maxDepth$/, 'maxNestingDepth');
 
 describe('§9.1 / §11.5: the limits table is policy.limits', () => {
-  it('carries every member of policy.tn, in its order, at its default', () => {
+  it('carries every member of policy.tn, in its order, at its default but the numeric literal length', () => {
     const declared = declaredLimits();
     expect(declared).toHaveLength(16);
-    expect(Object.entries(DEFAULT_LIMITS)).toEqual(declared.map(([n, v]) => [camel(n), v]));
+    // §9.1 lets a processor document a lower figure: this one's is the number library's default.
+    expect(Object.entries(DEFAULT_LIMITS)).toEqual(
+      declared.map(([n, v]) => [camel(n), n === 'max_numeric_literal_length' ? 128 : v]),
+    );
   });
 
   it('holds max_wait_depth (§11.5) at 64 and max_alias_chain replaces the reference-chain limit', () => {
@@ -69,6 +72,24 @@ describe('§9.1: every limit is a positive int64, capped where the processor hol
     });
     expect(limits.maxDocumentSize).toBe(MAX_LIMIT);
     expect(limits.maxValues).toBe(MAX_LIMIT);
+  });
+
+  it('refuses a numeric literal length or binary size past what the libraries read, where it is stated', () => {
+    expect(
+      limitsPolicyOf({ limits: { maxNumericLiteralLength: 1024 } }).maxNumericLiteralLength,
+    ).toBe(1024);
+    expect(() => limitsPolicyOf({ limits: { maxNumericLiteralLength: 1025 } })).toThrow(
+      TsonSchemaValidationError,
+    );
+    expect(() => limitsPolicyOf({ maxNumericLiteralLength: 1025 })).toThrow(
+      TsonSchemaValidationError,
+    );
+    expect(limitsPolicyOf({ limits: { maxBinarySize: 134_217_728 } }).maxBinarySize).toBe(
+      134_217_728,
+    );
+    expect(() => limitsPolicyOf({ limits: { maxBinarySize: 134_217_729 } })).toThrow(
+      TsonSchemaValidationError,
+    );
   });
 
   it('refuses a name that is no limit, including the retired reference-chain and foreign-schemas ones', () => {

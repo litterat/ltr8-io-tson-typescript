@@ -112,17 +112,15 @@ describe('conversion', () => {
     expect(() => asInt(jsonNumber(`1e${'9'.repeat(400)}`))).toThrow(TsonJsonValueError);
   });
 
-  it('a safe-but-huge exponent is refused before it is ever materialised as a bigint', () => {
-    // 8 bytes of input must not be allowed to demand a ~100-million-digit `bigint`: `asBigInt`
-    // refuses on the exponent's magnitude alone, without computing `10n ** BigInt(exponent)`.
-    expect(() => asBigInt(jsonNumber('1e100000000'))).toThrow(TsonJsonValueError);
-    expect(() => asBigInt(jsonNumber('1e100000000'))).toThrow(/too large to materialise/u);
-    // The same bound applies to a negative exponent, which the divisor branch would materialise
-    // just as unboundedly.
-    expect(() => asBigInt(jsonNumber('1e-100000000'))).toThrow(TsonJsonValueError);
-    // `toBigDecimal` never materialises `10n ** exponent` at all, so the same magnitude is fine
-    // there -- it is only exact-integer narrowing that pays that cost.
-    expect(toBigDecimal(jsonNumber('1e100000000'))).toEqual({ unscaled: 1n, exponent: 100000000 });
+  it('refuses an exponent past decimal128 before any bigint is materialised', () => {
+    // 8 bytes of input must not demand a ~100-million-digit `bigint`: the exponent is held to
+    // decimal128's, -6176 to 6144, before `asBigInt` computes `10n ** BigInt(exponent)`.
+    for (const literal of ['1e100000000', '1e-100000000', '1e6145', '1e-6177']) {
+      expect(() => asBigInt(jsonNumber(literal)), literal).toThrow(/outside -6176 to 6144/u);
+      expect(() => toBigDecimal(jsonNumber(literal)), literal).toThrow(TsonJsonValueError);
+    }
+    expect(toBigDecimal(jsonNumber('1e6144'))).toEqual({ unscaled: 1n, exponent: 6144 });
+    expect(toBigDecimal(jsonNumber('1e-6176'))).toEqual({ unscaled: 1n, exponent: -6176 });
   });
 
   it('full precision is one call away', () => {

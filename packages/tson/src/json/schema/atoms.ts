@@ -52,19 +52,20 @@
  * over the Java reference wherever the two disagree). Reported upstream as a §5.2 conformance gap in
  * the Java module.
  */
+import { refusalAt } from '../../core/limits.js';
 import type { AtomToken } from '../../atom/contract.js';
 import { atomParserFor, type ScalarParser } from '../../atom/forType.js';
 import { createEnumParser } from '../../atom/enum.js';
-import { doesNotFit } from '../../atom/numeric/decimalMath.js';
+import { exactly } from '../../atom/numeric/decimalMath.js';
 import { createReferenceParser } from '../../atom/reference.js';
 import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
-import { DATA_NUMBERS } from '../../base/dataNumbers.js';
 import {
-  JSON_NUMBER_GRAMMAR,
-  numberFormToBigInt,
-  numberFormToDecimal,
-} from '../../number/index.js';
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonLimitRefusedError,
+} from '../../core/errors.js';
+import { DATA_NUMBERS, JSON_NUMBERS } from '../../base/dataNumbers.js';
+import { numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import { type IdentifierProfile, identifierProfileOf } from '@ltr8/unicode-identifier';
 import type { Normalization } from '../../schema/meta/atoms-text.js';
 import type { EnumBody } from '../../schema/meta/bodies.js';
@@ -516,6 +517,7 @@ function makeAtomReader(
         // apart from §8.1's four categories, and is no value of the document.
         return refuses?.(ctx, value) === true ? undefined : value;
       } catch (error) {
+        if (error instanceof TsonLimitRefusedError) throw refusalAt(error, event.position);
         if (error instanceof TsonAtomParseError || error instanceof TsonAtomValidationError) {
           ctx.report(diagnosticCodeForAtomError(error), error.message, error.expected, content);
           return undefined;
@@ -574,26 +576,12 @@ export function valuePositionReader(
           return event.value;
         case 'number': {
           // The lexer hands on only what RFC 8259's grammar reads, which is an integer or a float.
-          const form = JSON_NUMBER_GRAMMAR.tryParse(event.literal);
+          const form = JSON_NUMBERS.tryParse(event.literal);
           if (form?.kind === 'INTEGER') {
             return numberFormToBigInt(form);
           }
           if (form?.kind === 'FLOAT') {
-            try {
-              return numberFormToDecimal(form);
-            } catch (error) {
-              // A float whose scale no decimal of this processor holds: of the form, and refused
-              // as a value that does not fit the host value it is read to.
-              if (!(error instanceof RangeError)) throw error;
-              const refusal = doesNotFit(displayName, event.literal, error);
-              ctx.report(
-                'ATOM_CONSTRAINT_VIOLATION',
-                refusal.message,
-                refusal.expected,
-                event.literal,
-              );
-              return undefined;
-            }
+            return exactly(event.literal, () => numberFormToDecimal(form));
           }
           throw new Error(
             `'${event.literal}' is a JSON number literal that the number library's JSON grammar ` +

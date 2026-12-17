@@ -25,7 +25,7 @@
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import { numberFormToBigInt } from '../../number/index.js';
+import { numberFormToBigInt } from '@ltr8/number';
 import {
   describeSize,
   sizeAdmits,

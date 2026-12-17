@@ -38,7 +38,7 @@ import { START, position, type Position } from '../core/position.js';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { NEED_INPUT, type ByteInput, type Task } from '../io/bytes.js';
 import { decodeCodePoint } from '../io/utf8.js';
-import { JSON_NUMBER_GRAMMAR } from '../number/index.js';
+import { JSON_NUMBER_GRAMMAR } from '@ltr8/number';
 
 /**
  * The complete token vocabulary of RFC 8259 — six structural characters, three literal names, and

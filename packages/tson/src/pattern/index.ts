@@ -16,10 +16,18 @@
  * `TsonError`: the schema layer that compiles a pattern is what wraps it, and a bad pattern in a
  * schema surfaces to a caller as a `TsonSchemaValidationError`.
  */
-export { IRegexSyntaxError } from '@ltr8/iregex';
+export { IRegexConstraintError, IRegexLimitError, IRegexSyntaxError } from '@ltr8/iregex';
 export type { GeneralCategorySource, IRegex as Regex } from '@ltr8/iregex';
 
-import { type GeneralCategorySource, type IRegex, parseIRegex } from '@ltr8/iregex';
+import { type GeneralCategorySource, type IRegex, iregexParser } from '@ltr8/iregex';
+
+/**
+ * The longest pattern the library reads at its default, which TSON keeps: a longer pattern is
+ * refused under §9.1, where its refusal states no bound.
+ */
+export const PATTERN_MAX_LENGTH = 1024;
+
+const HOST = iregexParser();
 
 /**
  * Parses `pattern` as I-Regexp (RFC 9485 §3) and compiles it, returning a pattern ready to match.
@@ -29,11 +37,14 @@ import { type GeneralCategorySource, type IRegex, parseIRegex } from '@ltr8/ireg
  * `generalCategory` judges `\p{..}` and `\P{..}`; the host does where it is absent, which is how
  * every pattern of a schema is read.
  *
- * @throws IRegexSyntaxError if `pattern` is not valid I-Regexp, or passes the library's expansion
- *   or nesting limit; `position` is a code-point index into `pattern`.
+ * @throws IRegexSyntaxError if `pattern` is not valid I-Regexp; `position` is a code-point index
+ *   into `pattern`.
+ * @throws IRegexConstraintError if `pattern` is longer than the library's default length.
+ * @throws IRegexLimitError if `pattern` passes the library's expansion, nesting or quantity
+ *   limit.
  */
 export function parseRegex(pattern: string, generalCategory?: GeneralCategorySource): IRegex {
   return generalCategory === undefined
-    ? parseIRegex(pattern)
-    : parseIRegex(pattern, generalCategory);
+    ? HOST.parse(pattern)
+    : iregexParser({ generalCategory }).parse(pattern);
 }

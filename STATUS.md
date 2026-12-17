@@ -837,44 +837,49 @@ record for 'base', found an array`) names the terminal regardless of how many al
       levels, over the host's character data and the tables no host answers, for Unicode 16.0,
       17.0 and 18.0. This repository asks the host one property itself, `Nd`, for the
       unquoted-token profile
-- [x] Seven libraries in `src/`, each with one door and no import outside itself, and every atom
-      of its area read and written through it: `uuid` (RFC 9562), `bytes` (RFC 4648), `datetime`
+- [x] Seven libraries, each an `@ltr8/<name>` package this one depends on, and every atom of its
+      area read and written through it: `uuid` (RFC 9562), `bytes` (RFC 4648), `datetime`
       (RFC 3339), `http` (the media type), `internet` (addresses, networks, EUIs, host names,
       URIs and IRIs, mailboxes, IDNA2008), `number` (the grammar as options, the forms, the
       exact values, bounds and a step) and `jsonpointer` (RFC 6901, which no atom reads through).
-      `questions/<name>.md` holds each one's open questions
-- [x] Each library answers its hub's stated cases, 21,848 in all, through every entry point:
-      `test/hub/suite.ts` reads a suite to the hubs' shared contract, `test/hub/<name>.test.ts`
-      judges it, and none is listed as a difference. The hubs are pinned in
-      `scripts/fetch-references.sh` and CI requires them. A port declares each capability it
-      lacks and the reader skips exactly the cases those mark, which `ltr8-datetime`'s contract
-      asks; this port declares none
-- [x] Each library answers a text's refusal as data (`<x>Refusal(text)`, a parser's `refusal`),
-      held to every hub case, and each atom asks `tryParse` and then the refusal, building one
-      error
+      Each answers its hub's stated cases in its own repository. `questions/<name>.md` holds the
+      questions raised of each and the rulings TSON's atoms follow
+- [x] Each atom asks a library `tryParse` and then the refusal, building one error. A
+      library's refusal holds nothing of the text, so where TSON's diagnostic quotes the text and
+      names the character, the atom words it from the reason and the index: a host name or host
+      (`atom/network/hostDiagnostic.ts`, as the reference's `HostDiagnostics`), a media type
+      (`atom/network/mediaType.ts`) and an identifier (`core/identifierMessage.ts`)
+- [x] A text past a bound of a library's own, which no option moves and no §9.1 limit names, is
+      refused under §9.1 as `library:<library>.<limit>`, with the token's position: a length past
+      the library's default, which each atom keeps (a reference 8,192 code points, an identity
+      and a directive argument too; a media type, an email and a pattern 1,024; a duration and a
+      period 64; bytes no facet bounds 16 MiB; an identifier 8,192 as written and 2,048 once
+      normalized), worded as the reference's `LengthRefusal`; an identifier past 30 marks in a
+      row; a pattern past one of the I-Regexp library's limits; and a number whose leading digit's power
+      of ten lies outside decimal128's, -6176 to 6144 (`library:number.EXPONENT`), from the
+      number and complex atoms and the three readers outside an atom (`reader/schemaless/tree.ts`,
+      `schema/bindings.ts`, `json/schema/atoms.ts`)
+- [x] A numeric literal is held to §9.1's `numeric-literal-length` as the data and JSON streams
+      read it: 128 code points by default, the number library's, and at most 1,024, past which
+      a policy is refused where it is stated, as a binary size is past 134,217,728
+- [ ] §9.1 names the libraries' limits, which `library:<library>.<limit>` stands in for
+- [x] The temporal atoms write a zero offset `Z`, the datetime library's `zReading: 'rfc3339'`,
+      since §5.4 reads RFC 3339 as first written and not as RFC 9557 revises it
 - [x] The JSON lexer reads a number through the number library's JSON grammar, suspending
       inside the `Task` as before
-- [ ] The seven move to `@ltr8/<name>` packages, each replacing its copy here once published
 - [x] A bytes type states an exact `length`, bound beside `min_length` and `max_length`,
       coherent with them and settable once in a refinement (`questions/bytes.md`)
 - [x] The temporal atoms take the datetime library's answers as it gives them: an offset to
       `±23:59` as written, a duration whose `T` is followed by a component, and a period of a
       signed 32 bits of months, one past it a validation error (`questions/datetime.md`)
-- [x] An exact number whose scale is past 32 bits is a value that does not fit its host value,
-      `ATOM_CONSTRAINT_VIOLATION`, from the number and complex atoms and from the three readers
-      outside an atom (`reader/schemaless/tree.ts`, `schema/bindings.ts`,
-      `json/schema/atoms.ts`) (`questions/number.md`)
 - [ ] The network atoms' `within` and `excluding` run on TSON's own block algebra
       (`atom/network/cidrParsing.ts`), which the internet library's networks can replace
       (`questions/internet.md`)
 - [ ] TSON's answer that differs from the reference's TSON, held by a step of the atom's own
       until its ruling is applied: `!ipv6` is written in eight groups (`questions/internet.md`)
 - [ ] TSON's JSON Pointers are written and read by its own code at six sites, which
-      `src/jsonpointer` can replace, with a step of TSON's own for the tokens the library
+      `@ltr8/jsonpointer` can replace, with a step of TSON's own for the tokens the library
       refuses (`questions/jsonpointer.md`)
-- [x] IDNA2008 and Bidi tables — RFC 5892's derived property and `Bidi_Class`, generated into
-      `src/internet/` by `scripts/gen-idna-tables.mjs` and `scripts/gen-bidi-tables.mjs` and held to
-      one recorded Unicode version by `check:unicode`
 - [x] A name is judged by the host's Unicode version — `core/unicode.ts` is the one decision and
       returns `unicodeRuntime()`; a refusal the host's data decided names the version, and says
       when the version does not assign the character

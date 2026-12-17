@@ -8,7 +8,7 @@
  */
 
 import { resolveBaseType } from '../../packages/tson/src/base/baseTypeResolver.js';
-import type { NumberForm, NumberSign } from '../../packages/tson/src/number/index.js';
+import type { NumberForm, NumberSign } from '@ltr8/number';
 import { parseDocument } from '../../packages/tson/src/compiler/dataParser.js';
 import { TsonInternalError } from '../../packages/tson/src/core/errors.js';
 import { fromBytes, runSync } from '../../packages/tson/src/io/bytes.js';

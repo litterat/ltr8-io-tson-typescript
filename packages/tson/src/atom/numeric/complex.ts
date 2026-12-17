@@ -18,14 +18,10 @@
 
 import { TsonAtomParseError } from '../../core/errors.js';
 import { DATA_NUMBERS } from '../../base/dataNumbers.js';
-import {
-  complexFormToComplex,
-  numberFormToBigInt,
-  numberFormToDecimal,
-} from '../../number/index.js';
+import { complexFormToComplex, numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import type { Complex, TsonDecimal } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { heldExactly, writeDecimal } from './decimalMath.js';
+import { exactly, writeDecimal } from './decimalMath.js';
 import { quote } from '@ltr8/unicode-units';
 
 const ZERO: TsonDecimal = { unscaled: 0n, exponent: 0 };
@@ -51,7 +47,7 @@ export function createComplexParser(typeRef: string): AtomType<Complex> {
     const text = token.text;
     const complexForm = DATA_NUMBERS.tryParseComplex(text);
     if (complexForm !== undefined) {
-      return heldExactly(typeRef, text, () => complexFormToComplex(complexForm));
+      return exactly(text, () => complexFormToComplex(complexForm));
     }
 
     const form = DATA_NUMBERS.tryParse(text);
@@ -65,7 +61,7 @@ export function createComplexParser(typeRef: string): AtomType<Complex> {
     const real =
       form.kind === 'INTEGER'
         ? { unscaled: numberFormToBigInt(form), exponent: 0 }
-        : heldExactly(typeRef, text, () => numberFormToDecimal(form));
+        : exactly(text, () => numberFormToDecimal(form));
     return { real, imaginary: ZERO };
   }
 

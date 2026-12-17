@@ -50,7 +50,30 @@ export const NESTING_DEPTH_LIMIT: ResourceLimitName = 'nesting-depth';
 /** The nesting depth a document may reach when a caller states no limit of its own -- [TSON-DATA] §9.1's own default for this limit. */
 export const DEFAULT_MAX_NESTING_DEPTH = 64;
 
-/** Accepted wherever a caller can state §9.1's nesting bound. */
+/** The limit name {@link numericLiteralLimitRefusal} raises. */
+export const NUMERIC_LITERAL_LENGTH_LIMIT: ResourceLimitName = 'numeric-literal-length';
+
+/**
+ * The numeric literal length a document may reach when a caller states no limit of its own: 128
+ * code points, the number library's own default. §9.1 states 4,096 and lets a processor document a
+ * lower figure; this one reads no number longer than {@link MOST_NUMERIC_LITERAL_LENGTH}.
+ */
+export const DEFAULT_MAX_NUMERIC_LITERAL_LENGTH = 128;
+
+/**
+ * The greatest numeric literal length, 1,024 code points: the number library reads no longer
+ * text, so a policy stating more is refused where it is stated, not at the first number it cannot
+ * keep.
+ */
+export const MOST_NUMERIC_LITERAL_LENGTH = 1024;
+
+/** The greatest decoded binary size, 134,217,728 octets, the most the bytes library reads. */
+export const MOST_BINARY_SIZE = 134_217_728;
+
+/**
+ * Accepted wherever a caller can state the §9.1 bounds a read counts as the token stream reads
+ * them: nesting depth and the length of a numeric literal.
+ */
 export interface NestingLimitOptions {
   /**
    * The deepest a document may nest before it is refused (§9.1). Defaults to
@@ -61,6 +84,12 @@ export interface NestingLimitOptions {
    * refused, with a position, as {@link nestingLimitRefusal} describes.
    */
   readonly maxNestingDepth?: number;
+  /**
+   * The most code points one numeric token may hold before the document is refused (§9.1).
+   * Defaults to {@link DEFAULT_MAX_NUMERIC_LITERAL_LENGTH}, and is at most
+   * {@link MOST_NUMERIC_LITERAL_LENGTH}. A token that is no number is a string at any length.
+   */
+  readonly maxNumericLiteralLength?: number;
 }
 
 // ── The table ───────────────────────────────────────────────────────────────────────────────────
@@ -142,12 +171,16 @@ export interface LimitsPolicy {
   readonly maxWaitDepth: number;
 }
 
-/** The limits a processor applies when a caller has stated none: every one at the spec's default. */
+/**
+ * The limits a processor applies when a caller has stated none: every one at the spec's default
+ * but the numeric literal length, which is the number library's ({@link
+ * DEFAULT_MAX_NUMERIC_LITERAL_LENGTH}).
+ */
 export const DEFAULT_LIMITS: LimitsPolicy = {
   maxNestingDepth: DEFAULT_MAX_NESTING_DEPTH,
   maxTokenLength: 1_048_576,
   maxTextLength: 1_048_576,
-  maxNumericLiteralLength: 4_096,
+  maxNumericLiteralLength: DEFAULT_MAX_NUMERIC_LITERAL_LENGTH,
   maxBinarySize: 16_777_216,
   maxDocumentSize: 16_777_216,
   maxElements: 1_048_576,
@@ -212,10 +245,41 @@ export function maxNestingDepthOf(options?: NestingLimitOptions): number {
 }
 
 /**
+ * The numeric literal length `options` states, or the default.
+ *
+ * @throws TsonSchemaValidationError if the limit is not a positive integer, or is above
+ *   {@link MOST_NUMERIC_LITERAL_LENGTH}.
+ */
+export function maxNumericLiteralLengthOf(options?: NestingLimitOptions): number {
+  const limit = options?.maxNumericLiteralLength;
+  return limit === undefined
+    ? DEFAULT_MAX_NUMERIC_LITERAL_LENGTH
+    : atMost(
+        'maxNumericLiteralLength',
+        heldLimit('maxNumericLiteralLength', limit),
+        MOST_NUMERIC_LITERAL_LENGTH,
+      );
+}
+
+/**
+ * `value`, refused above `most`: a limit past what the library reading it can is refused where
+ * it is stated, not at the first document it would fail to keep.
+ */
+function atMost(name: string, value: number, most: number): number {
+  if (value > most) {
+    throw new TsonSchemaValidationError(
+      `${name} must be at most ${String(most)}, the most this processor reads, not ${String(value)}`,
+    );
+  }
+  return value;
+}
+
+/**
  * The {@link LimitsPolicy} `options` states: every limit at its default but those stated.
  *
- * @throws TsonSchemaValidationError for a limit that is not a positive integer, or a name in
- *   `options.limits` that is no limit.
+ * @throws TsonSchemaValidationError for a limit that is not a positive integer, a numeric literal
+ *   length or binary size above what this processor reads ({@link MOST_NUMERIC_LITERAL_LENGTH},
+ *   {@link MOST_BINARY_SIZE}), or a name in `options.limits` that is no limit.
  */
 export function limitsPolicyOf(options?: LimitOptions): LimitsPolicy {
   const held: Record<string, number> = { ...DEFAULT_LIMITS };
@@ -229,6 +293,14 @@ export function limitsPolicyOf(options?: LimitOptions): LimitsPolicy {
     }
     if (value !== undefined) held[name] = heldLimit(name, value);
   }
+  if (options?.maxNumericLiteralLength !== undefined) {
+    held.maxNumericLiteralLength = heldLimit(
+      'maxNumericLiteralLength',
+      options.maxNumericLiteralLength,
+    );
+  }
+  atMost('maxNumericLiteralLength', held.maxNumericLiteralLength ?? 0, MOST_NUMERIC_LITERAL_LENGTH);
+  atMost('maxBinarySize', held.maxBinarySize ?? 0, MOST_BINARY_SIZE);
   return held as unknown as LimitsPolicy;
 }
 
@@ -255,6 +327,27 @@ export function nestingLimitRefusal(
       configuredThreshold: limit,
       ...(position === undefined ? {} : { position }),
       ...(cause === undefined ? {} : { cause }),
+    },
+  );
+}
+
+/**
+ * The refusal thrown where a numeric token holds more than `limit` code points -- [TSON-DATA]
+ * §9.1's "numeric literal length" limit, counted as the token stream reads the token. `position`
+ * is the token's start.
+ */
+export function numericLiteralLimitRefusal(
+  limit: number,
+  position?: Position,
+): TsonLimitRefusedError {
+  return new TsonLimitRefusedError(
+    `a numeric literal longer than this processor reads (${String(limit)} code points); the ` +
+      'document is not being judged, and a processor configured for more would read it, ' +
+      `exceeding the configured '${NUMERIC_LITERAL_LENGTH_LIMIT}' limit of ${String(limit)} (§9.1)`,
+    {
+      limit: NUMERIC_LITERAL_LENGTH_LIMIT,
+      configuredThreshold: limit,
+      ...(position === undefined ? {} : { position }),
     },
   );
 }
@@ -315,4 +408,93 @@ export function waitDepthLimitRefusal(limit: number, entry: string): TsonLimitRe
       `the configured '${WAIT_DEPTH_LIMIT}' limit of ${String(limit)} ([TSON-SCHEMA] §11.5)`,
     { limit: WAIT_DEPTH_LIMIT, configuredThreshold: limit },
   );
+}
+
+/** `a` or `an` before `word`, by its first letter. */
+function article(word: string): string {
+  return 'aeiou'.includes(word.charAt(0)) ? 'an' : 'a';
+}
+
+/**
+ * The refusal an atom throws where the library it reads through takes no text as long as this
+ * one: the library's default maximum, which no schema moves (`'t'`'s own `max_length` is judged
+ * on the text after the read). The text is not judged, so this is §9.1's refused outcome, never a
+ * verdict, though §9.1 names no such limit; it is named `library:<library>.MAX_LENGTH`. The
+ * reader that handed the atom its text states the position, through {@link refusalAt}.
+ *
+ * @param atom the atom's name, `media_type`
+ * @param bound the most the library reads, in `unit`
+ * @param unit what the library counts: `code points`, `code points once normalized` or `bytes`
+ */
+export function lengthRefusal(
+  library: string,
+  atom: string,
+  bound: number,
+  unit = 'code points',
+): TsonLimitRefusedError {
+  return new TsonLimitRefusedError(
+    `${article(atom)} ${atom} longer than this processor reads (${String(bound)} ${unit}); the ` +
+      'document is not being judged (§9.1)',
+    { limit: `library:${library}.MAX_LENGTH`, configuredThreshold: bound },
+  );
+}
+
+/** What each of the regex library's limits counts, after its bound. */
+const REGEX_LIMIT_COUNTS: Readonly<Record<'EXPANSION' | 'NESTING' | 'QUANTITY', string>> = {
+  EXPANSION: 'instructions expanded',
+  NESTING: 'groups open at once',
+  QUANTITY: "as a quantifier's count",
+};
+
+/**
+ * The refusal of a pattern past one of the regex library's limits. Another processor may read
+ * it as I-Regexp, so it is no verdict: refused as §9.1's limits are, though §9.1 says a regular
+ * expression is none. Named `library:iregex.<limit>`.
+ *
+ * @param description the library's account of what in the pattern reached the limit
+ */
+export function regexLimitRefusal(
+  limit: 'EXPANSION' | 'NESTING' | 'QUANTITY',
+  bound: number,
+  description: string,
+): TsonLimitRefusedError {
+  return new TsonLimitRefusedError(
+    `a regex past what this processor reads (${description}, at most ${String(bound)} ` +
+      `${REGEX_LIMIT_COUNTS[limit]}); the document is not being judged (§9.1)`,
+    { limit: `library:iregex.${limit}`, configuredThreshold: bound },
+  );
+}
+
+/**
+ * The refusal of a name past one of the identifier library's limits, which it judges before it
+ * normalizes. Another processor may read the name, so it is no verdict: refused as §9.1's limits
+ * are, though §9.1 states neither. Named `library:unicode-identifier.<limit>`.
+ */
+export function identifierLimitRefusal(
+  limit: 'INPUT_LENGTH' | 'MARKS_IN_A_ROW',
+  bound: number,
+): TsonLimitRefusedError {
+  const counted = limit === 'INPUT_LENGTH' ? 'code points' : 'marks in a row';
+  return new TsonLimitRefusedError(
+    `an identifier past what this processor reads (at most ${String(bound)} ${counted}); the ` +
+      'document is not being judged (§9.1)',
+    { limit: `library:unicode-identifier.${limit}`, configuredThreshold: bound },
+  );
+}
+
+/**
+ * `refusal` at `position`, where it was raised with none: an atom refuses a text it was handed
+ * without one, and the reader that handed it the token states where it was.
+ */
+export function refusalAt(
+  refusal: TsonLimitRefusedError,
+  position: Position | undefined,
+): TsonLimitRefusedError {
+  if (position === undefined || refusal.position !== undefined) return refusal;
+  return new TsonLimitRefusedError(refusal.message, {
+    limit: refusal.limit,
+    configuredThreshold: refusal.configuredThreshold,
+    position,
+    ...(refusal.cause === undefined ? {} : { cause: refusal.cause }),
+  });
 }

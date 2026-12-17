@@ -9,6 +9,10 @@
  * - **`-00:00` is the offset `Z` is.** §5.4 makes the offset a spelling and `-00:00` "the same
  *   instant as `Z`", and `UtcOffset` has one zero: the library's `unknownOffset`, which tells the
  *   two apart, is not carried, and a value read from `-00:00` is written `Z`.
+ * - **`Z` is written as RFC 3339 first wrote it.** §5.4 reads RFC 3339 section 4.3 as first
+ *   written, where `Z` is UTC, and not as RFC 9557 revises it, where `Z` is the unknown local
+ *   offset. The library's writer takes the reading, {@link Z_READING}, so a zero offset is written
+ *   `Z` and never `+00:00`.
  * - **A host value is not frozen.** A value read is a fresh object, as a caller may have come to
  *   rely on.
  *
@@ -29,11 +33,18 @@ import {
   tryParsePeriod,
   tryParseTime,
   type OffsetDateTime,
+  type OffsetTextOptions,
   type OffsetTime,
-} from '../../datetime/index.js';
+} from '@ltr8/datetime';
 import type { PlainDate, PlainDateTime, PlainTime } from '../../value/types.js';
 
 const NANOS_PER_SECOND = 1_000_000_000;
+
+/**
+ * The reading of `Z` every temporal text is written under: RFC 3339's as first written, which
+ * §5.4 cites, so that a zero offset, which `UtcOffset` holds as one value, is written `Z`.
+ */
+export const Z_READING: OffsetTextOptions = Object.freeze({ zReading: 'rfc3339' });
 
 /** The library's time as the host's: the fraction of a second one count of nanoseconds. */
 export function hostTime(time: OffsetTime): PlainTime {
@@ -144,7 +155,7 @@ export function writeDate(value: PlainDate): string {
  * @throws TypeError if a field is not a number
  */
 export function writeTime(value: PlainTime): string {
-  return timeText(fromHostTime(value));
+  return timeText(fromHostTime(value), Z_READING);
 }
 
 /**
@@ -155,7 +166,7 @@ export function writeTime(value: PlainTime): string {
  * @throws TypeError if a field is not a number
  */
 export function writeDateTime(value: PlainDateTime): string {
-  return dateTimeText(fromHostDateTime(value));
+  return dateTimeText(fromHostDateTime(value), Z_READING);
 }
 
 /**

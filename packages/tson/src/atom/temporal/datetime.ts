@@ -15,12 +15,18 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import { dateTimeParser, dateTimeText } from '../../datetime/index.js';
+import { dateTimeParser, dateTimeText } from '@ltr8/datetime';
 import type { DateTimeType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainDateTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
-import { hostDateTime, libraryTime, readLibraryDateTime, writeDateTime } from './host.js';
+import {
+  hostDateTime,
+  libraryTime,
+  readLibraryDateTime,
+  writeDateTime,
+  Z_READING,
+} from './host.js';
 import { quote } from '@ltr8/unicode-units';
 
 /**
@@ -70,7 +76,7 @@ export function createDateTimeParser(
         typeRef,
         text,
         broken,
-        dateTimeText(limitOf(parser.options, broken)),
+        dateTimeText(limitOf(parser.options, broken), Z_READING),
       );
     }
     return hostDateTime(dateTime);

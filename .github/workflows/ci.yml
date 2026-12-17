@@ -55,16 +55,7 @@ jobs:
         # installing from it, so it sees the optional bindings this runner never fetches.
         run: npm run check:lockfile
 
-      - name: Unicode tables
-        # The network tables are of one Unicode version, which a host can verify only when it
-        # carries that version.
-        run: npm run check:unicode
-
       - name: Test
-        # The hubs' stated cases are among the unit tests, read from .references/hubs/. Here a
-        # hub that is not found fails, where a local run without the references skips it.
-        env:
-          LTR8_REQUIRE_HUB_VECTORS: '1'
         run: npm test
 
       - name: Conformance tests

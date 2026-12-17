@@ -23,12 +23,12 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import { timeParser, timeText } from '../../datetime/index.js';
+import { timeParser, timeText } from '@ltr8/datetime';
 import type { TimeType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
-import { hostTime, libraryTime, readLibraryTime, writeTime } from './host.js';
+import { hostTime, libraryTime, readLibraryTime, writeTime, Z_READING } from './host.js';
 import { quote } from '@ltr8/unicode-units';
 
 /**
@@ -66,7 +66,12 @@ export function createTimeParser(typeRef: string, constraints: TimeType): AtomTy
       throw offGrid(typeRef, text, fractionDigits ?? 0n, ' (§5.5)');
     }
     if (broken !== undefined) {
-      throw chronologicalBound(typeRef, text, broken, timeText(limitOf(parser.options, broken)));
+      throw chronologicalBound(
+        typeRef,
+        text,
+        broken,
+        timeText(limitOf(parser.options, broken), Z_READING),
+      );
     }
     return hostTime(time);
   }

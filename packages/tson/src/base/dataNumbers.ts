@@ -14,12 +14,26 @@
  * `parseBinary32` reads a `number` or a hex float to the `float32` atom's value.
  */
 
-import { numberGrammar, type NumberGrammar } from '../number/index.js';
+import { numberGrammar, type NumberGrammar } from '@ltr8/number';
+
+/**
+ * The longest text the number library reads, its ceiling for `maxLength`; it reads 128 code
+ * points where it is given none, and exports neither figure. §9.1's numeric-literal limit is
+ * 4,096 digits by default, which no grammar of the library reaches.
+ */
+export const NUMBER_MAX_LENGTH = 1024;
 
 export const DATA_NUMBERS: NumberGrammar = numberGrammar({
+  maxLength: NUMBER_MAX_LENGTH,
   allowPlusSign: true,
   allowLeadingPoint: true,
   allowSeparators: true,
   allowRadixPrefixes: true,
   allowSpecialValues: true,
 });
+
+/**
+ * RFC 8259's number, every switch off, read to the library's ceiling: the library's own
+ * `JSON_NUMBER_GRAMMAR` reads 128 code points and refuses a longer number for its length.
+ */
+export const JSON_NUMBERS: NumberGrammar = numberGrammar({ maxLength: NUMBER_MAX_LENGTH });

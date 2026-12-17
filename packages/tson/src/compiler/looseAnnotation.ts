@@ -10,7 +10,7 @@
  */
 import type { DataValue } from '../ast/value.js';
 import { resolveBaseType } from '../base/baseTypeResolver.js';
-import { numberFormToBigInt } from '../number/index.js';
+import { numberFormToBigInt } from '@ltr8/number';
 
 /** `argument`'s value as a plain host value, `undefined` where it holds none. */
 export function looseAnnotationValue(argument: DataValue | undefined): unknown {

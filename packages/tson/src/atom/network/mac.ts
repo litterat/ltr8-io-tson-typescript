@@ -21,7 +21,7 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import { tryParseEui48 } from '../../internet/index.js';
+import { tryParseEui48 } from '@ltr8/internet';
 import type { MacType } from '../../schema/meta/atoms-network.js';
 import type { MacAddress } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';

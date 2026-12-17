@@ -14,7 +14,7 @@
  */
 
 import { TsonAtomParseError } from '../../core/errors.js';
-import { dateParser, dateText } from '../../datetime/index.js';
+import { dateParser, dateText } from '@ltr8/datetime';
 import type { DateType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainDate } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';

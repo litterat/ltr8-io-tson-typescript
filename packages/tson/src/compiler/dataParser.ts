@@ -126,7 +126,7 @@ export function* parseDocument(
   input: ByteInput,
   options?: NestingLimitOptions & Pick<ParseOptions, 'resolvedForm'>,
 ): Task<ParsedDocument> {
-  const source = createDataStream(input);
+  const source = createDataStream(input, options);
   const positions = new WeakMap<CoreValue, Position>();
   const ctx = contextOf({
     ...options,
