@@ -405,7 +405,7 @@ export type ResourceLimitName =
   | 'supertype-chain'
   | 'wait-depth'
   /**
-   * TRIAL ONLY: a limit of a library an atom reads through, which no §9.1 limit names: the
+   * A limit of a library an atom reads through, which no §9.1 limit names: the
    * library's own bound on a text's length where TSON states none, or one of its `...Limit`
    * refusals. Named `library:<library>.<limit>`, e.g. `library:number.MAX_LENGTH`.
    */

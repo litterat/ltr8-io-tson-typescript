@@ -318,7 +318,7 @@ export function waitDepthLimitRefusal(limit: number, entry: string): TsonLimitRe
 }
 
 /**
- * TRIAL ONLY: the refusal an atom throws where a library it reads through refuses a text for a
+ * The refusal an atom throws where a library it reads through refuses a text for a
  * bound of the library's own -- a default `maxLength` TSON did not set, or a `...Limit` refusal --
  * which no §9.1 limit names. It is §8.1's refused outcome, not a validity error.
  */

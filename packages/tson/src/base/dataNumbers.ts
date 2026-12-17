@@ -17,7 +17,7 @@
 import { numberGrammar, type NumberGrammar } from '@ltr8/number';
 
 /**
- * TRIAL: the longest text the number library reads, its ceiling for `maxLength`; it reads 128 code
+ * The longest text the number library reads, its ceiling for `maxLength`; it reads 128 code
  * points where it is given none, and exports neither figure. §9.1's numeric-literal limit is
  * 4,096 digits by default, which no grammar of the library reaches.
  */
@@ -33,7 +33,7 @@ export const DATA_NUMBERS: NumberGrammar = numberGrammar({
 });
 
 /**
- * TRIAL: RFC 8259's number, every switch off, read to the library's ceiling: the library's own
+ * RFC 8259's number, every switch off, read to the library's ceiling: the library's own
  * `JSON_NUMBER_GRAMMAR` reads 128 code points and refuses a longer number for its length.
  */
 export const JSON_NUMBERS: NumberGrammar = numberGrammar({ maxLength: NUMBER_MAX_LENGTH });

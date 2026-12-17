@@ -22,7 +22,7 @@ export type { GeneralCategorySource, IRegex as Regex } from '@ltr8/iregex';
 import { type GeneralCategorySource, type IRegex, iregexParser } from '@ltr8/iregex';
 
 /**
- * TRIAL: the longest pattern the library reads, its ceiling for `maxLength`; it reads 1,024 code
+ * The longest pattern the library reads, its ceiling for `maxLength`; it reads 1,024 code
  * points where it is given none, and exports neither figure.
  */
 export const PATTERN_MAX_LENGTH = 8192;

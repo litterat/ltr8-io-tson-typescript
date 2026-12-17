@@ -440,7 +440,7 @@ describe('text_type', () => {
   it('coherence: a pattern past the engine’s limits is refused at schema load, never at the first read', () => {
     // RFC 9485 lets an implementation limit bounded quantifiers. A pattern that loaded and then
     // threw from the first value read would be a schema whose validity depended on its data.
-    // TRIAL: the library's limit is §8.1's refused outcome, never a coherence violation.
+    // The library's limit is §8.1's refused outcome, never a coherence violation.
     expect(() =>
       checkAtomCoherence({ kind: 'text_type', normalization: 'NONE', pattern: '(a{1000}){1000}' }),
     ).toThrow(TsonLimitRefusedError);

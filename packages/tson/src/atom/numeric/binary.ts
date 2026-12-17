@@ -53,7 +53,7 @@ function octets(facet: bigint): number {
 }
 
 /**
- * TRIAL: the most octets the bytes library reads, its ceiling for `maxLength`; it reads 16 MiB
+ * The most octets the bytes library reads, its ceiling for `maxLength`; it reads 16 MiB
  * where it is given neither `maxLength` nor `length`, and exports neither figure. A facet above it
  * is held to it, which admits every text the library reads.
  */

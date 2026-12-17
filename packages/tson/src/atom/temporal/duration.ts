@@ -40,7 +40,7 @@ import { quote } from '@ltr8/unicode-units';
 const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;
 
 /**
- * TRIAL: the longest text the datetime library reads as a span, its ceiling for `maxLength`; it
+ * The longest text the datetime library reads as a span, its ceiling for `maxLength`; it
  * reads 64 code points where it is given none, and exports neither figure.
  */
 export const SPAN_MAX_LENGTH = 512;

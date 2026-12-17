@@ -28,7 +28,7 @@ import { iriComponents, iriParser, uriParser } from '@ltr8/internet';
 import { libraryLimitRefusal } from '../../core/limits.js';
 
 /**
- * TRIAL: the longest text the internet library reads as a reference, its ceiling for
+ * The longest text the internet library reads as a reference, its ceiling for
  * `maxLength`; it reads 8,192 code points where it is given none, and exports neither figure.
  */
 const REFERENCE_MAX_LENGTH = 65_536;

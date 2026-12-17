@@ -38,7 +38,7 @@ import {
 import { libraryLimitRefusal } from '../../core/limits.js';
 
 /**
- * TRIAL: the longest text the HTTP library reads as a media type, its ceiling for `maxLength`; it
+ * The longest text the HTTP library reads as a media type, its ceiling for `maxLength`; it
  * reads 1,024 code points where it is given none, and exports neither figure.
  */
 const MEDIA_TYPE_MAX_LENGTH = 8192;

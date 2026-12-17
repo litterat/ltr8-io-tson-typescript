@@ -104,7 +104,7 @@ import {
 import { libraryLimitRefusal } from '../core/limits.js';
 
 /**
- * TRIAL: a pattern the library declines for a bound of its own -- its length ceiling, or one of
+ * A pattern the library declines for a bound of its own -- its length ceiling, or one of
  * its three limits -- is §8.1's refused outcome, never a finding that the schema is invalid.
  */
 function refusedPattern(error: unknown, facet: string): void {

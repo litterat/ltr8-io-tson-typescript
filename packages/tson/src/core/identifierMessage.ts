@@ -17,7 +17,7 @@ export function identifierMessage(text: string, violation: Violation): string {
   const { index, codePoint, message } = violation;
   if (index === undefined) return message;
   const ordinal = codePointIndex(text, index);
-  // TRIAL: the library's message names the character by its place alone and holds nothing of the
+  // The library's message names the character by its place alone and holds nothing of the
   // text; the diagnostic quotes the text and names the character, from the violation's fields.
   const stated = `the character at index ${String(index)}`;
   if (codePoint === undefined || !message.startsWith(stated)) return message;
