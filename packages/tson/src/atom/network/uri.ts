@@ -19,6 +19,7 @@
  * or its components.
  */
 
+import { iriDetail } from './iriDiagnostic.js';
 import {
   TsonAtomParseError,
   TsonAtomValidationError,
@@ -62,17 +63,18 @@ export function parseReference(text: string, iri: boolean, typeRef: string): Uri
   if ('constraint' in refused) {
     throw lengthRefusal('internet', iri ? 'iri' : 'uri', refused.bound ?? REFERENCE_MAX_LENGTH);
   }
-  if (refused.reason === 'NON_ASCII') {
-    const code = text.codePointAt(refused.index) ?? 0;
+  // A character beyond US-ASCII makes the text an IRI (RFC 3987), which is iri_type's family, so
+  // the refusal points at the other family rather than at the URI grammar.
+  if (!iri && refused.reason === 'NON_ASCII') {
     throw new TsonAtomParseError(
       typeRef,
-      `${quote(text)} has U+${code.toString(16).toUpperCase().padStart(4, '0')}, beyond the US-ASCII of a URI (RFC 3986 §2); an IRI is written !iri`,
+      `${quote(text)} ${iriDetail(text, false, refused.reason, refused.index)}; an IRI is written !iri`,
       'a URI',
     );
   }
   throw new TsonAtomParseError(
     typeRef,
-    `${quote(text)} is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}'s ${family}-reference grammar, §5.5)`,
+    `${quote(text)} is not a valid ${family} (${iri ? 'RFC 3987' : 'RFC 3986'}): it ${iriDetail(text, iri, refused.reason, refused.index)}`,
     iri ? 'an IRI' : 'a URI',
   );
 }
@@ -85,12 +87,25 @@ export function parseReference(text: string, iri: boolean, typeRef: string): Uri
  *   another processor may read it, so it is refused under §9.1 and is no verdict.
  */
 export function isIriReference(text: string): boolean {
-  if (IRI.isValid(text)) return true;
+  return iriReferenceFault(text) === undefined;
+}
+
+/**
+ * What is wrong with `text` as an RFC 3987 `IRI-reference`, worded to follow `it `, or
+ * `undefined` where it is one.
+ *
+ * @throws TsonLimitRefusedError if `text` is longer than the internet library reads a reference.
+ */
+export function iriReferenceFault(text: string): string | undefined {
+  if (IRI.isValid(text)) return undefined;
   const refused = IRI.refusal(text);
-  if (refused !== undefined && 'constraint' in refused) {
+  if (refused === undefined) {
+    throw new TsonInternalError('an IRI-reference refused has no refusal');
+  }
+  if ('constraint' in refused) {
     throw lengthRefusal('internet', 'iri', refused.bound ?? REFERENCE_MAX_LENGTH);
   }
-  return false;
+  return iriDetail(text, true, refused.reason, refused.index);
 }
 
 /**
