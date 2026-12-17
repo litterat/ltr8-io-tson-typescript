@@ -55,7 +55,7 @@
 import type { AtomToken } from '../../atom/contract.js';
 import { atomParserFor, type ScalarParser } from '../../atom/forType.js';
 import { createEnumParser } from '../../atom/enum.js';
-import { doesNotFit } from '../../atom/numeric/decimalMath.js';
+import { exactly } from '../../atom/numeric/decimalMath.js';
 import { createReferenceParser } from '../../atom/reference.js';
 import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
@@ -575,21 +575,7 @@ export function valuePositionReader(
             return numberFormToBigInt(form);
           }
           if (form?.kind === 'FLOAT') {
-            try {
-              return numberFormToDecimal(form);
-            } catch (error) {
-              // A float whose scale no decimal of this processor holds: of the form, and refused
-              // as a value that does not fit the host value it is read to.
-              if (!(error instanceof RangeError)) throw error;
-              const refusal = doesNotFit(displayName, event.literal, error);
-              ctx.report(
-                'ATOM_CONSTRAINT_VIOLATION',
-                refusal.message,
-                refusal.expected,
-                event.literal,
-              );
-              return undefined;
-            }
+            return exactly(event.literal, () => numberFormToDecimal(form));
           }
           throw new Error(
             `'${event.literal}' is a JSON number literal that the number library's JSON grammar ` +

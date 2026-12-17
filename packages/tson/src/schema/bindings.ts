@@ -70,7 +70,7 @@ import {
 } from '@ltr8/number';
 import { resolveBaseType } from '../base/baseTypeResolver.js';
 import { TsonReadError } from '../core/errors.js';
-import { doesNotFit } from '../atom/numeric/decimalMath.js';
+import { exactly } from '../atom/numeric/decimalMath.js';
 
 import type { Decimal, DeclaredType, Rational, VoidType } from './meta/algebra.js';
 import type {
@@ -372,24 +372,7 @@ function decimalFromWire(w: unknown): Decimal {
   }
   if (typeof w === 'string') {
     const form = DATA_NUMBERS.tryParse(w);
-    let decimal: Decimal | undefined;
-    try {
-      decimal = form === undefined ? undefined : decimalOfNumberForm(form);
-    } catch (error) {
-      // A bound whose scale no decimal of this processor holds: of the form, and refused as a
-      // value that does not fit the host value it is bound to.
-      if (!(error instanceof RangeError)) throw error;
-      const refusal = doesNotFit('number', w, error);
-      throw new TsonReadError(
-        {
-          code: 'ATOM_CONSTRAINT_VIOLATION',
-          message: refusal.message,
-          expected: refusal.expected,
-          actual: w,
-        },
-        { cause: error },
-      );
-    }
+    const decimal = form === undefined ? undefined : exactly(w, () => decimalOfNumberForm(form));
     if (decimal !== undefined) return decimal;
   }
   throw notANumericBound('an exact decimal', w);

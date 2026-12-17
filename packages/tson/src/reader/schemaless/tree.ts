@@ -103,7 +103,7 @@ import {
 import type { ReadContext, TypeReader } from '../contracts.js';
 import { lookupBuiltinAtom } from './vocabulary.js';
 import { reportAtomViolation, reportNotScalar, reportUnknownTypeRef } from './typeRefCheck.js';
-import { doesNotFit } from '../../atom/numeric/decimalMath.js';
+import { exactly } from '../../atom/numeric/decimalMath.js';
 
 export interface SchemalessTreeReaderOptions extends NestingLimitOptions {
   /**
@@ -859,17 +859,11 @@ function leaf(
       throw error;
     }
   }
-  let narrowed: AtomValue;
-  try {
-    narrowed = narrowBaseValue(resolveBaseType({ text: token.text, form: token.form }));
-  } catch (error) {
-    // A float whose scale no decimal of this processor holds: of the form, and refused as a
-    // value that does not fit the host value it is read to.
-    if (!(error instanceof RangeError)) throw error;
-    const refusal = doesNotFit('number', token.text, error);
-    ctx.report('ATOM_CONSTRAINT_VIOLATION', refusal.message, refusal.expected, token.text);
-    return voidNode(typeRefName, annotations);
-  }
+  const narrowed = exactly(
+    token.text,
+    () => narrowBaseValue(resolveBaseType({ text: token.text, form: token.form })),
+    ctx.position(),
+  );
   return atomNode(narrowed, typeRefName, annotations);
 }
 
