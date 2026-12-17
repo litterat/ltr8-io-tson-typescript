@@ -22,12 +22,20 @@
  * it would widen the atom against its own pin (§5.5).
  */
 
+import { timeRefusal } from '@ltr8/datetime';
 import { TsonAtomParseError } from '../../core/errors.js';
 import { timeParser, timeText } from '@ltr8/datetime';
 import type { TimeType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
+import {
+  boundsOf,
+  chronologicalBound,
+  coherent,
+  fractionLength,
+  limitOf,
+  offGrid,
+} from './facets.js';
 import { hostTime, libraryTime, readLibraryTime, writeTime, Z_READING } from './host.js';
 import { quote } from '@ltr8/unicode-units';
 
@@ -54,6 +62,11 @@ export function createTimeParser(typeRef: string, constraints: TimeType): AtomTy
     const text = token.text;
     const time = readLibraryTime(text);
     if (time === undefined) {
+      // The library is asked why only once it has refused.
+      const refused = timeRefusal(text);
+      if (refused !== undefined && 'limit' in refused) {
+        throw fractionLength(typeRef, text, refused.bound, refused.index ?? text.length, 'time');
+      }
       throw new TsonAtomParseError(
         typeRef,
         `${quote(text)} is not a valid time -- expected RFC 3339 full-time, ` +

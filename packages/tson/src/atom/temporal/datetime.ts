@@ -14,12 +14,20 @@
  * `fraction_digits` bounds the value and never the spelling, as `time.ts` states in full.
  */
 
+import { dateTimeRefusal } from '@ltr8/datetime';
 import { TsonAtomParseError } from '../../core/errors.js';
 import { dateTimeParser, dateTimeText } from '@ltr8/datetime';
 import type { DateTimeType } from '../../schema/meta/atoms-temporal.js';
 import type { PlainDateTime } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { boundsOf, chronologicalBound, coherent, limitOf, offGrid } from './facets.js';
+import {
+  boundsOf,
+  chronologicalBound,
+  coherent,
+  fractionLength,
+  limitOf,
+  offGrid,
+} from './facets.js';
 import {
   hostDateTime,
   libraryTime,
@@ -60,6 +68,17 @@ export function createDateTimeParser(
     const text = token.text;
     const dateTime = readLibraryDateTime(text);
     if (dateTime === undefined) {
+      // The library is asked why only once it has refused.
+      const refused = dateTimeRefusal(text);
+      if (refused !== undefined && 'limit' in refused) {
+        throw fractionLength(
+          typeRef,
+          text,
+          refused.bound,
+          refused.index ?? text.length,
+          'datetime',
+        );
+      }
       throw new TsonAtomParseError(
         typeRef,
         `${quote(text)} is not a valid datetime -- expected RFC 3339 date-time, ` +

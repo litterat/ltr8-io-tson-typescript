@@ -276,8 +276,9 @@ describe('§5.4 a period is a signed 32-bit number of months', () => {
   ])('%s is of the form and outside the range: a validation error', (text) => {
     const refused = thrownBy(() => period.read(token(text)));
     expect(refused).toBeInstanceOf(TsonAtomValidationError);
+    // The end of the range the text is past, by its sign, as the reference's PeriodRangeTest.
     expect((refused as TsonAtomValidationError).expected).toBe(
-      '>= -P2147483648M and <= P2147483647M',
+      text.startsWith('-') ? '>= -P2147483648M' : '<= P2147483647M',
     );
     expect(readPeriodMonths(text)).toBeUndefined();
   });
@@ -312,7 +313,7 @@ describe('§5.4 a period is a signed 32-bit number of months', () => {
       (thrownBy(() => bounded.read(token(text))) as TsonAtomValidationError).expected;
     expect(expected('P166666667Y')).toBe('<= P166666666Y8M');
     expect(expected('P1999999999M')).toBe('a multiple of P3M');
-    expect(expected('P2147483648M')).toBe('>= -P2147483648M and <= P2147483647M');
+    expect(expected('P2147483648M')).toBe('<= P2147483647M');
   });
 
   it('is a parse error where it is not of the form, whatever its digits', () => {

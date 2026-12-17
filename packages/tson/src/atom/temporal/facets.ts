@@ -8,8 +8,13 @@
  * wording of each refusal is written once here.
  */
 
-import { TsonAtomValidationError, TsonInternalError } from '../../core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonInternalError,
+} from '../../core/errors.js';
 import { quote } from '@ltr8/unicode-units';
+import type { SpanLimitRefusal } from '@ltr8/datetime';
 
 /** The bound a value broke, as the library names it. */
 export type Bound = 'MIN' | 'EXCLUSIVE_MIN' | 'MAX' | 'EXCLUSIVE_MAX';
@@ -147,4 +152,74 @@ export function offGrid(
     `${quote(text)} is not a whole number of 10^-${digits} seconds${cite}`,
     `on the fraction-digits-${digits} grid`,
   );
+}
+
+/** The run of ASCII digits from `at`. */
+function digitsFrom(text: string, at: number): number {
+  let end = at;
+  while (end < text.length && text.charAt(end) >= '0' && text.charAt(end) <= '9') end += 1;
+  return end - at;
+}
+
+/**
+ * A fraction finer than a nanosecond: the datetime library's limit, which §5.4's floor makes
+ * lexical, so a parse error. `index` is where the library stopped, `bound` digits into the
+ * fraction; every character before it is ASCII, so it is the same counted in code points.
+ *
+ * @param atom the atom's name, `time`, `datetime` or `duration`
+ */
+export function fractionLength(
+  typeRef: string,
+  text: string,
+  bound: number,
+  index: number,
+  atom: string,
+): TsonAtomParseError {
+  return new TsonAtomParseError(
+    typeRef,
+    `${quote(text)} states ${String(digitsFrom(text, index - bound))} fractional-second digits, ` +
+      `where a ${atom} carries at most ${String(bound)} -- one nanosecond is the finest ` +
+      'resolution the value space admits (§5.5)',
+    `at most ${String(bound)} fractional-second digits`,
+  );
+}
+
+/**
+ * A span past one of the datetime library's limits, each fixed by §5.4 and so no §9.1 refusal: a
+ * fraction finer than a nanosecond is lexical, a parse error; a duration's magnitude past
+ * 2^63 - 1 nanoseconds a value rule, a validation error; and a period's months outside a signed
+ * 32-bit count one on the same terms, the range being fixed.
+ */
+export function spanLimit(
+  typeRef: string,
+  text: string,
+  refused: SpanLimitRefusal,
+  atom: 'duration' | 'period',
+): TsonAtomParseError | TsonAtomValidationError {
+  const { bound } = refused;
+  switch (refused.limit) {
+    case 'FRACTION_LENGTH':
+      return fractionLength(typeRef, text, Number(bound), refused.index ?? text.length, atom);
+    case 'MAGNITUDE': {
+      const magnitude = bound < 0n ? -bound : bound;
+      const seconds = `${(magnitude / 1_000_000_000n).toString()}.${(magnitude % 1_000_000_000n)
+        .toString()
+        .padStart(9, '0')}`;
+      return new TsonAtomValidationError(
+        typeRef,
+        `${quote(text)} is longer than ${seconds} seconds, the widest magnitude a duration ` +
+          'carries -- a span this long is a calendar span (a period) or a quantity in a unit a ' +
+          'schema names (§5.5)',
+        `a magnitude of at most ${seconds} seconds`,
+      );
+    }
+    case 'MONTHS_RANGE':
+      return new TsonAtomValidationError(
+        typeRef,
+        `${quote(text)} is a period of a number of months past ${bound.toString()}, the end of ` +
+          'the range a period carries -- a span this long is a quantity in a unit a schema names ' +
+          '(§5.4)',
+        bound < 0n ? `>= -P${(-bound).toString()}M` : `<= P${bound.toString()}M`,
+      );
+  }
 }
