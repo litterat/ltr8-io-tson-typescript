@@ -33,6 +33,7 @@ import {
   type HostName,
 } from '@ltr8/internet';
 import type { AtomToken, AtomType } from '../contract.js';
+import { hostDetail } from './hostDiagnostic.js';
 import { quote } from '@ltr8/unicode-units';
 
 /** The outcome of reading text under a grammar: the value, or why the text is not one. */
@@ -97,7 +98,7 @@ export function parseHostName(text: string): Syntax<HostnameValue> {
   if (refused === undefined) {
     throw new TsonInternalError('a text refused as a host name has no refusal');
   }
-  return syntaxFailure(refused.detail);
+  return syntaxFailure(hostDetail(text, refused));
 }
 
 /**

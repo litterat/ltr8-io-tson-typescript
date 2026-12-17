@@ -33,6 +33,7 @@ import {
   type Ipv6Address,
 } from '@ltr8/internet';
 import type { AtomToken, AtomType } from '../contract.js';
+import { hostDetail } from './hostDiagnostic.js';
 import {
   hostnameValue,
   syntaxFailure,
@@ -76,7 +77,7 @@ export function parseHostText(text: string): Syntax<HostValue> {
     if (refused === undefined) {
       throw new TsonInternalError('a text refused as a host has no refusal');
     }
-    return syntaxFailure(refused.detail);
+    return syntaxFailure(hostDetail(text, refused));
   }
   switch (hostKind(host)) {
     case 'IPV4':
