@@ -527,12 +527,6 @@ s.tn --root person -` would read `data.tn`'s TSON text as JSON there. This port 
   - **A field of an incomplete entry typed by a type written in place is read only where the entry is
     completed (§5.5).** A wrong value there is reported at the completion, and a name it holds is not
     judged when an entry never completed links.
-  - **A float's bounds skip NaN and the infinities (#23).** `!float64 ^ { max: 100 }` accepts
-    `+.inf` and `.nan`; an infinity is ordered and should be judged against the bounds, and a body
-    with any bound admits no NaN.
-  - **A float's bounds are compared after rounding (§5.5).** §5.5 validates a bound against the
-    value as written, before rounding, so `!float32 ^ { max: 1.0 }` accepts a written `1.00000001`
-    that rounds to `1.0`.
   - **An explicit `!meta.alias { target: C }` cannot be applied (§8.3)**, where the text applies the
     explicit spelling of an alias as its target is (`compiler/desugar.ts`'s `checkApplication`).
   - **A parameter's bound naming an alias of a constructor, a value entry or a bare parametric record
@@ -847,7 +841,8 @@ record for 'base', found an array`) names the terminal regardless of how many al
 - [x] Each atom asks a library `tryParse` and then the refusal, building one error. A
       library's refusal holds nothing of the text, so where TSON's diagnostic quotes the text and
       names the character, the atom words it from the reason and the index: a host name or host
-      (`atom/network/hostDiagnostic.ts`, as the reference's `HostDiagnostics`), a media type
+      (`atom/network/hostDiagnostic.ts`, as the reference's `HostDiagnostics`), a URI or IRI, an
+      identity included (`atom/network/iriDiagnostic.ts`, as its `IriDiagnostics`), a media type
       (`atom/network/mediaType.ts`) and an identifier (`core/identifierMessage.ts`)
 - [x] A text past a bound of a library's own, which no option moves and no §9.1 limit names, is
       refused under §9.1 as `library:<library>.<limit>`, with the token's position: a length past
@@ -862,6 +857,12 @@ record for 'base', found an array`) names the terminal regardless of how many al
 - [x] A numeric literal is held to §9.1's `numeric-literal-length` as the data and JSON streams
       read it: 128 code points by default, the number library's, and at most 1,024, past which
       a policy is refused where it is stated, as a binary size is past 134,217,728
+- [x] A float's bounds are judged by the number library on the value as written, before
+      rounding: a bound orders the infinities and admits no NaN, and the `allow_` facets judge the
+      rounded value after it (§5.5, numeric.tn's `float_type`; #23)
+- [x] A `regex_type` value is read as I-Regexp after its text facets (§5.7)
+- [x] A fraction finer than a nanosecond, a duration past its magnitude and a period outside its
+      range are worded as the reference's `TemporalRefusal` words the datetime library's limits
 - [ ] §9.1 names the libraries' limits, which `library:<library>.<limit>` stands in for
 - [x] The temporal atoms write a zero offset `Z`, the datetime library's `zReading: 'rfc3339'`,
       since §5.4 reads RFC 3339 as first written and not as RFC 9557 revises it

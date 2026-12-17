@@ -20,8 +20,9 @@
  * one caller this module exists for today. A caller that needs to tell the two `undefined` cases apart consults {@link
  * isScalarBody} first, exactly as {@link atomParserFor}'s own caller does.
  */
+import { createRegexParser } from './text/regex.js';
 import type { AtomToken } from './contract.js';
-import type { Normalization, RegexType, TextType } from '../schema/meta/atoms-text.js';
+import type { Normalization } from '../schema/meta/atoms-text.js';
 import type { Product, Sum } from '../schema/meta/algebra.js';
 import type {
   Alias,
@@ -113,29 +114,6 @@ export function isScalarBody(body: ScalarCandidate): boolean {
   }
 }
 
-// ── regex_type ───────────────────────────────────────────────────────────────────────────────
-
-/**
- * `regex_type => ~text_type & atom_specification & { spec: = ... }` (§5.7): every constraint
- * `createTextParser` reads is one `regex_type` carries too, under the identical field names, but
- * with a `kind: 'regex_type'` discriminant `TextType` itself does not accept. Rebuilds the
- * `text_type`-shaped subset by hand (`exactOptionalPropertyTypes` forbids simply spreading the
- * optional fields across) rather than widening `createTextParser`'s own signature -- the same
- * choice `compiler/atomBuilder.ts`'s own `asTextConstraints` makes.
- */
-function asTextConstraints(atom: RegexType): TextType {
-  const { minLength, maxLength, length, pattern, members, normalization } = atom;
-  return {
-    kind: 'text_type',
-    normalization,
-    ...(minLength === undefined ? {} : { minLength }),
-    ...(maxLength === undefined ? {} : { maxLength }),
-    ...(length === undefined ? {} : { length }),
-    ...(pattern === undefined ? {} : { pattern }),
-    ...(members === undefined ? {} : { members }),
-  };
-}
-
 // ── Dispatch ─────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -161,7 +139,7 @@ export function atomParserFor(
     case 'iri_type':
       return createUriParser(declaredName, body);
     case 'regex_type':
-      return createTextParser(declaredName, asTextConstraints(body));
+      return createRegexParser(declaredName, body);
     case 'email_type':
       return createEmailParser(declaredName, body);
     case 'decimal_type':

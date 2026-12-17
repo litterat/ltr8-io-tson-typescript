@@ -41,7 +41,7 @@
  */
 import { lengthRefusal } from '../core/limits.js';
 import { TsonSchemaValidationError, TsonLimitRefusedError } from '../core/errors.js';
-import { isIriReference } from '../atom/network/uri.js';
+import { iriReferenceFault } from '../atom/network/uri.js';
 import { isUcscharCode } from '../atom/network/uriGrammar.js';
 import { parseHostText, type HostValue } from '../atom/network/host.js';
 import { nfc } from '@ltr8/unicode-identifier';
@@ -303,8 +303,11 @@ export interface IdentityReading {
  * @throws TsonSchemaValidationError if `reference` names no identity.
  */
 export function readIdentity(reference: string): IdentityReading {
-  if (!identityReference(reference)) {
-    throw new TsonSchemaValidationError(`'${reference}' is not a valid IRI-reference (RFC 3987)`);
+  const fault = identityFault(reference);
+  if (fault !== undefined) {
+    throw new TsonSchemaValidationError(
+      `'${reference}' is not a valid IRI-reference (RFC 3987): it ${fault}`,
+    );
   }
   const uri = split(reference);
 
@@ -435,12 +438,12 @@ function hostOf(host: string): IdentityHost {
 }
 
 /**
- * {@link isIriReference}, a reference past the library's length refused as an identity: the
+ * {@link iriReferenceFault}, a reference past the library's length refused as an identity: the
  * library's default, which no author moves, is §9.1's refusal, not a verdict on the name.
  */
-function identityReference(reference: string): boolean {
+function identityFault(reference: string): string | undefined {
   try {
-    return isIriReference(reference);
+    return iriReferenceFault(reference);
   } catch (error) {
     if (error instanceof TsonLimitRefusedError) {
       throw lengthRefusal('internet', 'identity', error.configuredThreshold);

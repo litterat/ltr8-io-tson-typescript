@@ -20,18 +20,14 @@
  * `fraction_digits` facet: a month count has no fraction to bound.
  */
 
-import {
-  TsonAtomParseError,
-  TsonAtomValidationError,
-  TsonInternalError,
-} from '../../core/errors.js';
+import { TsonAtomParseError, TsonInternalError } from '../../core/errors.js';
 import { periodParser } from '@ltr8/datetime';
 import { lengthRefusal } from '../../core/limits.js';
 import { SPAN_MAX_LENGTH } from './duration.js';
 import type { PeriodType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonPeriod } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { offStep, spanBound, type Bound } from './facets.js';
+import { offStep, spanBound, type Bound, spanLimit } from './facets.js';
 import { writePeriodMonths } from './host.js';
 import { quote } from '@ltr8/unicode-units';
 
@@ -95,16 +91,7 @@ export function createPeriodParser(
     if ('constraint' in refused) {
       throw lengthRefusal('datetime', 'period', refused.bound ?? SPAN_MAX_LENGTH);
     }
-    // MONTHS_RANGE is §5.4's range of a period, a type rule here, and the library's limit.
-    if ('limit' in refused && refused.limit === 'MONTHS_RANGE') {
-      throw new TsonAtomValidationError(
-        typeRef,
-        `${quote(text)} is a period of a number of months outside -2147483648 to 2147483647, the ` +
-          'range a period carries -- a span this long is a quantity in a unit a schema names ' +
-          '(§5.4)',
-        '>= -P2147483648M and <= P2147483647M',
-      );
-    }
+    if ('limit' in refused) throw spanLimit(typeRef, text, refused, 'period');
     throw new TsonAtomParseError(
       typeRef,
       `${quote(text)} is not a valid period -- expected P with a Y component, an M component, or ` +

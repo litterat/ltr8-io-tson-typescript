@@ -95,26 +95,8 @@ import {
 import { identifierMessage } from '../core/identifierMessage.js';
 import { isMediaTypeName } from '@ltr8/http';
 import type { CidrNetwork } from '@ltr8/internet';
-import {
-  IRegexConstraintError,
-  IRegexLimitError,
-  parseRegex,
-  PATTERN_MAX_LENGTH,
-} from '../pattern/index.js';
-import { lengthRefusal, regexLimitRefusal } from '../core/limits.js';
-
-/**
- * A pattern the library declines for a bound of its own -- its default length, or one of its
- * three limits -- is §8.1's refused outcome, never a finding that the schema is invalid.
- */
-export function refusedPattern(error: unknown): void {
-  if (error instanceof IRegexLimitError) {
-    throw regexLimitRefusal(error.limit, error.bound, error.description);
-  }
-  if (error instanceof IRegexConstraintError) {
-    throw lengthRefusal('iregex', 'regex', error.bound ?? PATTERN_MAX_LENGTH);
-  }
-}
+import { parseRegex } from '../pattern/index.js';
+import { refusedPattern } from '../atom/text/regex.js';
 import {
   checkNonNegative,
   checkOrdered,

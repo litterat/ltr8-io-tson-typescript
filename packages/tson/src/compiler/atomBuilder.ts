@@ -26,9 +26,10 @@
  * **A value of an identifier family is a name** (§8.2), so it meets the per-name mechanisms under
  * the family's own profile, with the policy this compile was given ({@link AtomReaderOptions}).
  */
+import { createRegexParser } from '../atom/text/regex.js';
 import type { AtomToken, AtomType } from '../atom/contract.js';
 import type { Atom } from '../schema/meta/typedef.js';
-import type { Normalization, RegexType, TextType } from '../schema/meta/atoms-text.js';
+import type { Normalization } from '../schema/meta/atoms-text.js';
 import type { AtomValue, Value } from '../tree/nodes.js';
 import type { TypeReader } from '../reader/contracts.js';
 import { atomTreeReader, atomTypeReader } from '../reader/tree/atom.js';
@@ -70,30 +71,6 @@ import { createPeriodParser } from '../atom/temporal/period.js';
 /** Wraps a concrete {@link AtomType} as a `TypeReader<Value>` -- the port of `reader/tree/atom.ts`'s own two-function pipeline, applied uniformly to every atom family but `void`. */
 function wrap<T extends AtomValue>(atomType: AtomType<T>, typeRef: string): TypeReader<Value> {
   return atomTreeReader(atomTypeReader(atomType, typeRef), typeRef);
-}
-
-// ── regex_type ───────────────────────────────────────────────────────────────────────────────
-
-/**
- * `regex_type => ~text_type & atom_specification & { spec: = ... }` (§5.7): every constraint
- * `createTextParser` reads is one `regex_type` carries too under the identical field names, but
- * with a `kind: 'regex_type'` discriminant `TextType` itself does not accept -- structurally a
- * strict superset, nominally a mismatch. This rebuilds the `text_type`-shaped subset by hand
- * (`exactOptionalPropertyTypes` forbids simply spreading the optional fields across, since an
- * absent field must stay absent rather than become an explicit `undefined`) rather than widening
- * `createTextParser`'s own signature to accept either discriminant.
- */
-function asTextConstraints(atom: RegexType): TextType {
-  const { minLength, maxLength, length, pattern, members, normalization } = atom;
-  return {
-    kind: 'text_type',
-    normalization,
-    ...(minLength === undefined ? {} : { minLength }),
-    ...(maxLength === undefined ? {} : { maxLength }),
-    ...(length === undefined ? {} : { length }),
-    ...(pattern === undefined ? {} : { pattern }),
-    ...(members === undefined ? {} : { members }),
-  };
 }
 
 /**
@@ -183,12 +160,8 @@ export function buildAtomReader(
         name,
       );
     case 'regex_type':
-      // `regex_type => ~text_type & atom_specification & { spec: = ... }` (§5.7): every field
-      // `createTextParser` reads (`minLength`/`maxLength`/`length`/`pattern`/`members`) is one
-      // `regex_type` carries too, so its own length/pattern/members contract is `text_type`'s,
-      // unmodified -- reusing it here rather than authoring a second copy of the same checks.
-      // `atom/text/text.ts`'s own TSDoc states what `createTextParser` enforces at read time.
-      return wrap(createTextParser(name, asTextConstraints(atom)), name);
+      // `text_type`'s facets, then the pattern read as I-Regexp (§5.7).
+      return wrap(createRegexParser(name, atom), name);
     case 'email_type':
       return wrap(
         withTextFacets(createEmailParser(name, atom), name, atom.members, atom.pattern),

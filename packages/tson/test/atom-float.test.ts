@@ -157,3 +157,42 @@ describe('§5.6 float atoms -- write round-trips through read', () => {
     }
   });
 });
+
+describe('§5.6 float atoms -- a bound judges the value as written, before rounding', () => {
+  const tenth = { unscaledValue: 1n, scale: 1 };
+  const bounded = (format: FloatType['format'], bounds: Partial<FloatType>) =>
+    createFloatParser('t', { ...UNCONSTRAINED_FLOAT, format, ...bounds });
+
+  it('admits 0.1 under max: 0.1 at both widths, though the nearest float is above it', () => {
+    expect(bounded('BINARY32', { max: tenth }).read(token('0.1'))).toBe(Math.fround(0.1));
+    expect(bounded('BINARY64', { max: tenth }).read(token('0.1'))).toBe(0.1);
+  });
+
+  it('refuses a text above the bound that rounds onto it', () => {
+    expect(() => bounded('BINARY64', { max: tenth }).read(token('0.10000000000000000001'))).toThrow(
+      '"0.10000000000000000001" is greater than the maximum 0.1',
+    );
+  });
+
+  it('admits no NaN under any bound, and orders the infinities', () => {
+    const natural = bounded('BINARY64', { min: { unscaledValue: 0n, scale: 0 } });
+    expect(() => natural.read(token('.nan'))).toThrow(
+      '".nan" is NaN, which no bound admits (>= 0)',
+    );
+    expect(() => natural.read(token('-.inf'))).toThrow(TsonAtomValidationError);
+    expect(natural.read(token('.inf'))).toBe(Infinity);
+    const finite = bounded('BINARY64', { max: { unscaledValue: 1n, scale: -300 } });
+    expect(finite.read(token('1e300'))).toBe(1e300);
+    expect(() => finite.read(token('+.inf'))).toThrow(TsonAtomValidationError);
+  });
+
+  it('leaves NaN to allow_nan where no bound is written', () => {
+    expect(Number.isNaN(bounded('BINARY64', {}).read(token('.nan')))).toBe(true);
+  });
+
+  it('refuses a based-integer before it judges a bound', () => {
+    expect(() => bounded('BINARY64', { max: tenth }).read(token('0x10'))).toThrow(
+      TsonAtomParseError,
+    );
+  });
+});

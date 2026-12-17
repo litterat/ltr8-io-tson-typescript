@@ -22,22 +22,15 @@
  * the nanoseconds this module hands to the library.
  */
 
-import {
-  TsonAtomParseError,
-  TsonAtomValidationError,
-  TsonInternalError,
-} from '../../core/errors.js';
+import { TsonAtomParseError, TsonInternalError } from '../../core/errors.js';
 import { durationParser, durationText, type Duration } from '@ltr8/datetime';
 import { lengthRefusal } from '../../core/limits.js';
 import type { DurationType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonDuration } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
-import { boundsOf, coherent, limitOf, offGrid, offStep, spanBound } from './facets.js';
+import { boundsOf, coherent, limitOf, offGrid, offStep, spanBound, spanLimit } from './facets.js';
 import { writeDurationNanoseconds } from './host.js';
 import { quote } from '@ltr8/unicode-units';
-
-/** 2^63 - 1: the widest nanosecond magnitude a duration carries (§5.4). */
-const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;
 
 /** The datetime library's default length for a span, where its refusal states none. */
 export const SPAN_MAX_LENGTH = 64;
@@ -100,16 +93,7 @@ export function createDurationParser(
       // FORM states no option, so this is the library's own bound.
       throw lengthRefusal('datetime', 'duration', refused.bound ?? SPAN_MAX_LENGTH);
     }
-    // MAGNITUDE is §5.4's range of a duration, a type rule here, and the library's limit.
-    if ('limit' in refused && refused.limit === 'MAGNITUDE') {
-      throw new TsonAtomValidationError(
-        typeRef,
-        `${quote(text)} is longer than ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds, the widest ` +
-          'magnitude a duration carries -- a span this long is a calendar span (a period) or a ' +
-          'quantity in a unit a schema names (§5.4)',
-        `a magnitude of at most ${MAX_DURATION_NANOSECONDS.toString()} nanoseconds`,
-      );
-    }
+    if ('limit' in refused) throw spanLimit(typeRef, text, refused, 'duration');
     throw notOfTheForm(text);
   }
 
