@@ -50,7 +50,30 @@ export const NESTING_DEPTH_LIMIT: ResourceLimitName = 'nesting-depth';
 /** The nesting depth a document may reach when a caller states no limit of its own -- [TSON-DATA] §9.1's own default for this limit. */
 export const DEFAULT_MAX_NESTING_DEPTH = 64;
 
-/** Accepted wherever a caller can state §9.1's nesting bound. */
+/** The limit name {@link numericLiteralLimitRefusal} raises. */
+export const NUMERIC_LITERAL_LENGTH_LIMIT: ResourceLimitName = 'numeric-literal-length';
+
+/**
+ * The numeric literal length a document may reach when a caller states no limit of its own: 128
+ * code points, the number library's own default. §9.1 states 4,096 and lets a processor document a
+ * lower figure; this one reads no number longer than {@link MOST_NUMERIC_LITERAL_LENGTH}.
+ */
+export const DEFAULT_MAX_NUMERIC_LITERAL_LENGTH = 128;
+
+/**
+ * The greatest numeric literal length, 1,024 code points: the number library reads no longer
+ * text, so a policy stating more is refused where it is stated, not at the first number it cannot
+ * keep.
+ */
+export const MOST_NUMERIC_LITERAL_LENGTH = 1024;
+
+/** The greatest decoded binary size, 134,217,728 octets, the most the bytes library reads. */
+export const MOST_BINARY_SIZE = 134_217_728;
+
+/**
+ * Accepted wherever a caller can state the §9.1 bounds a read counts as the token stream reads
+ * them: nesting depth and the length of a numeric literal.
+ */
 export interface NestingLimitOptions {
   /**
    * The deepest a document may nest before it is refused (§9.1). Defaults to
@@ -61,6 +84,12 @@ export interface NestingLimitOptions {
    * refused, with a position, as {@link nestingLimitRefusal} describes.
    */
   readonly maxNestingDepth?: number;
+  /**
+   * The most code points one numeric token may hold before the document is refused (§9.1).
+   * Defaults to {@link DEFAULT_MAX_NUMERIC_LITERAL_LENGTH}, and is at most
+   * {@link MOST_NUMERIC_LITERAL_LENGTH}. A token that is no number is a string at any length.
+   */
+  readonly maxNumericLiteralLength?: number;
 }
 
 // ── The table ───────────────────────────────────────────────────────────────────────────────────
@@ -142,12 +171,16 @@ export interface LimitsPolicy {
   readonly maxWaitDepth: number;
 }
 
-/** The limits a processor applies when a caller has stated none: every one at the spec's default. */
+/**
+ * The limits a processor applies when a caller has stated none: every one at the spec's default
+ * but the numeric literal length, which is the number library's ({@link
+ * DEFAULT_MAX_NUMERIC_LITERAL_LENGTH}).
+ */
 export const DEFAULT_LIMITS: LimitsPolicy = {
   maxNestingDepth: DEFAULT_MAX_NESTING_DEPTH,
   maxTokenLength: 1_048_576,
   maxTextLength: 1_048_576,
-  maxNumericLiteralLength: 4_096,
+  maxNumericLiteralLength: DEFAULT_MAX_NUMERIC_LITERAL_LENGTH,
   maxBinarySize: 16_777_216,
   maxDocumentSize: 16_777_216,
   maxElements: 1_048_576,
@@ -212,10 +245,41 @@ export function maxNestingDepthOf(options?: NestingLimitOptions): number {
 }
 
 /**
+ * The numeric literal length `options` states, or the default.
+ *
+ * @throws TsonSchemaValidationError if the limit is not a positive integer, or is above
+ *   {@link MOST_NUMERIC_LITERAL_LENGTH}.
+ */
+export function maxNumericLiteralLengthOf(options?: NestingLimitOptions): number {
+  const limit = options?.maxNumericLiteralLength;
+  return limit === undefined
+    ? DEFAULT_MAX_NUMERIC_LITERAL_LENGTH
+    : atMost(
+        'maxNumericLiteralLength',
+        heldLimit('maxNumericLiteralLength', limit),
+        MOST_NUMERIC_LITERAL_LENGTH,
+      );
+}
+
+/**
+ * `value`, refused above `most`: a limit past what the library reading it can is refused where
+ * it is stated, not at the first document it would fail to keep.
+ */
+function atMost(name: string, value: number, most: number): number {
+  if (value > most) {
+    throw new TsonSchemaValidationError(
+      `${name} must be at most ${String(most)}, the most this processor reads, not ${String(value)}`,
+    );
+  }
+  return value;
+}
+
+/**
  * The {@link LimitsPolicy} `options` states: every limit at its default but those stated.
  *
- * @throws TsonSchemaValidationError for a limit that is not a positive integer, or a name in
- *   `options.limits` that is no limit.
+ * @throws TsonSchemaValidationError for a limit that is not a positive integer, a numeric literal
+ *   length or binary size above what this processor reads ({@link MOST_NUMERIC_LITERAL_LENGTH},
+ *   {@link MOST_BINARY_SIZE}), or a name in `options.limits` that is no limit.
  */
 export function limitsPolicyOf(options?: LimitOptions): LimitsPolicy {
   const held: Record<string, number> = { ...DEFAULT_LIMITS };
@@ -229,6 +293,14 @@ export function limitsPolicyOf(options?: LimitOptions): LimitsPolicy {
     }
     if (value !== undefined) held[name] = heldLimit(name, value);
   }
+  if (options?.maxNumericLiteralLength !== undefined) {
+    held.maxNumericLiteralLength = heldLimit(
+      'maxNumericLiteralLength',
+      options.maxNumericLiteralLength,
+    );
+  }
+  atMost('maxNumericLiteralLength', held.maxNumericLiteralLength ?? 0, MOST_NUMERIC_LITERAL_LENGTH);
+  atMost('maxBinarySize', held.maxBinarySize ?? 0, MOST_BINARY_SIZE);
   return held as unknown as LimitsPolicy;
 }
 
@@ -255,6 +327,27 @@ export function nestingLimitRefusal(
       configuredThreshold: limit,
       ...(position === undefined ? {} : { position }),
       ...(cause === undefined ? {} : { cause }),
+    },
+  );
+}
+
+/**
+ * The refusal thrown where a numeric token holds more than `limit` code points -- [TSON-DATA]
+ * §9.1's "numeric literal length" limit, counted as the token stream reads the token. `position`
+ * is the token's start.
+ */
+export function numericLiteralLimitRefusal(
+  limit: number,
+  position?: Position,
+): TsonLimitRefusedError {
+  return new TsonLimitRefusedError(
+    `a numeric literal longer than this processor reads (${String(limit)} code points); the ` +
+      'document is not being judged, and a processor configured for more would read it, ' +
+      `exceeding the configured '${NUMERIC_LITERAL_LENGTH_LIMIT}' limit of ${String(limit)} (§9.1)`,
+    {
+      limit: NUMERIC_LITERAL_LENGTH_LIMIT,
+      configuredThreshold: limit,
+      ...(position === undefined ? {} : { position }),
     },
   );
 }

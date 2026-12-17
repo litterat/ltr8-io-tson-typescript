@@ -313,7 +313,13 @@ export function withTokenPolicy<C extends Config>(config: C, tokenPolicy: TokenP
  * the host call stack inside `resolveSchema` without this bound.
  */
 function limitOf(config: Config): NestingLimitOptions {
-  return config.maxNestingDepth === undefined ? {} : { maxNestingDepth: config.maxNestingDepth };
+  const literal = config.limits?.maxNumericLiteralLength;
+  return {
+    ...(config.maxNestingDepth === undefined ? {} : { maxNestingDepth: config.maxNestingDepth }),
+    ...(literal === undefined
+      ? {}
+      : { maxNumericLiteralLength: limitsPolicyOf(config).maxNumericLiteralLength }),
+  };
 }
 
 /** {@link Config.identifierPolicy} and {@link Config.tokenPolicy}, as the fragment {@link createTson}'s `readTree`/`validate` wrappers merge ahead of a caller's own per-call options -- `limitOf`'s own shape, two fields over. */

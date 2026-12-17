@@ -20,6 +20,7 @@ import {
   maxNestingDepthOf,
   nestingLimitRefusal,
   type NestingLimitOptions,
+  MOST_NUMERIC_LITERAL_LENGTH,
 } from '../core/limits.js';
 import { START, type Position } from '../core/position.js';
 import type { ByteInput, Task } from '../io/bytes.js';
@@ -49,6 +50,8 @@ export interface CursorState {
   depth: number;
   /** The limit {@link depth} is checked against (§9.1). */
   readonly maxNestingDepth: number;
+  /** The numeric literal length the header's tokens are held to: the number library's ceiling. */
+  readonly maxNumericLiteralLength: number;
 }
 
 /** Creates a {@link CursorState} over `input`. Nothing is read until driven. */
@@ -60,6 +63,9 @@ export function createCursor(input: ByteInput, options?: NestingLimitOptions): C
     lastEnd: START,
     depth: 0,
     maxNestingDepth: maxNestingDepthOf(options),
+    // A schema document is not held to a document's numeric literal length, which §9.1 counts in
+    // the data and JSON streams: its numbers are read to what the number library reads.
+    maxNumericLiteralLength: MOST_NUMERIC_LITERAL_LENGTH,
   };
 }
 

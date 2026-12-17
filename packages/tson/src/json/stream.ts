@@ -44,6 +44,8 @@ import {
   maxNestingDepthOf,
   nestingLimitRefusal,
   type NestingLimitOptions,
+  maxNumericLiteralLengthOf,
+  numericLiteralLimitRefusal,
 } from '../core/limits.js';
 import type { Position } from '../core/position.js';
 import type { ByteInput, Task } from '../io/bytes.js';
@@ -168,6 +170,8 @@ type GrammarState =
 interface StreamState {
   readonly lexer: JsonLexer;
   readonly maxDepth: number;
+  /** §9.1's numeric literal length, in code points: a JSON number is ASCII, a code point a unit. */
+  readonly maxNumericLiteralLength: number;
   /** One entry per open container, deepest last: `true` for an object, `false` for an array. */
   frames: boolean[];
   depth: number;
@@ -176,13 +180,14 @@ interface StreamState {
 }
 
 /**
- * Creates a {@link JsonEventSource} over `input`, bounding nesting depth per {@link options}
- * (defaulting to [TSON-DATA] §9.1's own default, shared with the text encoding).
+ * Creates a {@link JsonEventSource} over `input`, bounding nesting depth and a number's length per
+ * {@link options} (defaulting to [TSON-DATA] §9.1's limits as the text encoding has them).
  */
 export function createJsonStream(input: ByteInput, options?: NestingLimitOptions): JsonEventSource {
   const state: StreamState = {
     lexer: createJsonLexer(input),
     maxDepth: maxNestingDepthOf(options),
+    maxNumericLiteralLength: maxNumericLiteralLengthOf(options),
     frames: [],
     depth: 0,
     grammar: 'root-value',
@@ -286,6 +291,9 @@ function* value(state: StreamState): Task<JsonEvent> {
     case 'string':
       return completed(state, { kind: 'string', value: state.lexer.text, position: at });
     case 'number':
+      if (state.lexer.text.length > state.maxNumericLiteralLength) {
+        throw numericLiteralLimitRefusal(state.maxNumericLiteralLength, at);
+      }
       return completed(state, { kind: 'number', literal: state.lexer.text, position: at });
     case 'true':
       return completed(state, { kind: 'boolean', value: true, position: at });
