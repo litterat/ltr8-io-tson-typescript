@@ -836,8 +836,7 @@ record for 'base', found an array`) names the terminal regardless of how many al
       (RFC 3339), `http` (the media type), `internet` (addresses, networks, EUIs, host names,
       URIs and IRIs, mailboxes, IDNA2008), `number` (the grammar as options, the forms, the
       exact values, bounds and a step) and `jsonpointer` (RFC 6901, which no atom reads through).
-      Each answers its hub's stated cases in its own repository. `questions/<name>.md` holds the
-      questions raised of each and the rulings TSON's atoms follow
+      Each answers its hub's stated cases in its own repository
 - [x] Each atom asks a library `tryParse` and then the refusal, building one error. A
       library's refusal holds nothing of the text, so where TSON's diagnostic quotes the text and
       names the character, the atom words it from the reason and the index: a host name or host
@@ -869,18 +868,24 @@ record for 'base', found an array`) names the terminal regardless of how many al
 - [x] The JSON lexer reads a number through the number library's JSON grammar, suspending
       inside the `Task` as before
 - [x] A bytes type states an exact `length`, bound beside `min_length` and `max_length`,
-      coherent with them and settable once in a refinement (`questions/bytes.md`)
+      coherent with them and settable once in a refinement
 - [x] The temporal atoms take the datetime library's answers as it gives them: an offset to
       `±23:59` as written, a duration whose `T` is followed by a component, and a period of a
-      signed 32 bits of months, one past it a validation error (`questions/datetime.md`)
-- [ ] The network atoms' `within` and `excluding` run on TSON's own block algebra
-      (`atom/network/cidrParsing.ts`), which the internet library's networks can replace
-      (`questions/internet.md`)
-- [ ] TSON's answer that differs from the reference's TSON, held by a step of the atom's own
-      until its ruling is applied: `!ipv6` is written in eight groups (`questions/internet.md`)
+      signed 32 bits of months, one past it a validation error
+- [x] The network atoms' `within` and `excluding` run on the internet library's network algebra
+      (`atom/network/cidrParsing.ts`), and `!ipv6` and `!cidr6` are written in RFC 5952's form
 - [ ] TSON's JSON Pointers are written and read by its own code at six sites, which
       `@ltr8/jsonpointer` can replace, with a step of TSON's own for the tokens the library
-      refuses (`questions/jsonpointer.md`)
+      refuses
+- [x] Where TSON answers otherwise than the reference's TSON, a step of the atom's own holds it: - a time's or a date-time's offset beyond `±18:00` is read and written as written
+      (`10:15:30+19:00`), where the reference reads it at UTC; the corpus judges such a value
+      by its instant and states no written form - a network whose prefix is past its width after a text that is no address is a parse
+      error for the address, where the library refuses the prefix first
+      (`atom/network/cidrParsing.ts`) - a text that is no UUID is refused with where it stopped being one (": a hexadecimal
+      digit belongs at index 1"), which the reference does not state
+- [ ] A bytes text that is no base64 or base16 is refused in TSON's words, where the reference's
+      are the JDK's (`Illegal base64 character 24`): the two agree on the category and the code.
+      Whether they should word it alike waits on a ruling
 - [x] A name is judged by the host's Unicode version — `core/unicode.ts` is the one decision and
       returns `unicodeRuntime()`; a refusal the host's data decided names the version, and says
       when the version does not assign the character

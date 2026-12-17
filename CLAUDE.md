@@ -130,14 +130,14 @@ weight:
   corpus. An atom asks `tryParse<X>` and then the refusal, building one error, and a library
   index is restated in code points before a diagnostic states it. Where a diagnostic quotes the
   text and names the character, the atom words the refusal from its reason and index, as the
-  reference does: a host name or host in `atom/network/hostDiagnostic.ts`, a media type in
-  `atom/network/mediaType.ts`. A bound of a library's own, which no option moves, is refused
-  under §9.1 as the limit `library:<library>.<limit>` (`core/limits.ts`, `libraryLimitRefusal`),
-  since no §9.1 limit names it: a length past what the library reads, one of the I-Regexp
+  reference does: a host name or host in `atom/network/hostDiagnostic.ts`, a URI or IRI in
+  `atom/network/iriDiagnostic.ts`, a media type in `atom/network/mediaType.ts`. A bound of a
+  library's own, which no option moves, is refused under §9.1 as the limit
+  `library:<library>.<limit>` (`core/limits.ts`: `lengthRefusal`, `regexLimitRefusal`,
+  `identifierLimitRefusal`), since no §9.1 limit names it, with the token's position: a length
+  past the library's default, which each atom keeps, one of the I-Regexp or identifier
   library's limits, and a number whose leading digit's power of ten lies outside decimal128's,
-  -6176 to 6144 (`atom/numeric/decimalMath.ts`, `exactly`). `questions/<name>.md` holds the
-  questions raised of each library and the rulings TSON's atoms follow; `questions/README.md`
-  what the seven share.
+  -6176 to 6144 (`atom/numeric/decimalMath.ts`, `exactly`).
 
 - TSON depends on `@ltr8/unicode-units`, the library `ltr8-unicode-units`: a text's length and
   its bounds in code points, UTF-8 bytes and UTF-16 units, UTF-8 judged and decoded without
@@ -146,7 +146,6 @@ weight:
   length through `codePointLength`, the identity rules decode percent-encoded UTF-8 through it,
   and a diagnostic restates a UTF-16 index in code points through its `codePointIndex`. Nothing
   in the lexer uses a host decoder: the lexer decodes UTF-8 itself (above).
-  `questions/unicode-units.md` records the rulings TSON took it under.
 
 ## Conventions
 
