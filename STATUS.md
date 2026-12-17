@@ -850,11 +850,18 @@ record for 'base', found an array`) names the terminal regardless of how many al
       (`atom/network/hostDiagnostic.ts`, as the reference's `HostDiagnostics`), a media type
       (`atom/network/mediaType.ts`) and an identifier (`core/identifierMessage.ts`)
 - [x] A text past a bound of a library's own, which no option moves and no §9.1 limit names, is
-      refused under §9.1 as `library:<library>.<limit>`: a length past what the library reads, a
-      pattern past one of the I-Regexp library's limits, and a number whose leading digit's power
+      refused under §9.1 as `library:<library>.<limit>`, with the token's position: a length past
+      the library's default, which each atom keeps (a reference 8,192 code points, an identity
+      and a directive argument too; a media type, an email and a pattern 1,024; a duration and a
+      period 64; bytes no facet bounds 16 MiB; an identifier 8,192 as written and 2,048 once
+      normalized), worded as the reference's `LengthRefusal`; an identifier past 30 marks in a
+      row; a pattern past one of the I-Regexp library's limits; and a number whose leading digit's power
       of ten lies outside decimal128's, -6176 to 6144 (`library:number.EXPONENT`), from the
       number and complex atoms and the three readers outside an atom (`reader/schemaless/tree.ts`,
       `schema/bindings.ts`, `json/schema/atoms.ts`)
+- [x] A numeric literal is held to §9.1's `numeric-literal-length` as the data and JSON streams
+      read it: 128 code points by default, the number library's, and at most 1,024, past which
+      a policy is refused where it is stated, as a binary size is past 134,217,728
 - [ ] §9.1 names the libraries' limits, which `library:<library>.<limit>` stands in for
 - [x] The temporal atoms write a zero offset `Z`, the datetime library's `zReading: 'rfc3339'`,
       since §5.4 reads RFC 3339 as first written and not as RFC 9557 revises it

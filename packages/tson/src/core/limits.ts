@@ -410,21 +410,91 @@ export function waitDepthLimitRefusal(limit: number, entry: string): TsonLimitRe
   );
 }
 
+/** `a` or `an` before `word`, by its first letter. */
+function article(word: string): string {
+  return 'aeiou'.includes(word.charAt(0)) ? 'an' : 'a';
+}
+
 /**
- * The refusal an atom throws where a library it reads through refuses a text for a
- * bound of the library's own -- a default `maxLength` TSON did not set, or a `...Limit` refusal --
- * which no §9.1 limit names. It is §8.1's refused outcome, not a validity error.
+ * The refusal an atom throws where the library it reads through takes no text as long as this
+ * one: the library's default maximum, which no schema moves (`'t'`'s own `max_length` is judged
+ * on the text after the read). The text is not judged, so this is §9.1's refused outcome, never a
+ * verdict, though §9.1 names no such limit; it is named `library:<library>.MAX_LENGTH`. The
+ * reader that handed the atom its text states the position, through {@link refusalAt}.
+ *
+ * @param atom the atom's name, `media_type`
+ * @param bound the most the library reads, in `unit`
+ * @param unit what the library counts: `code points`, `code points once normalized` or `bytes`
  */
-export function libraryLimitRefusal(
+export function lengthRefusal(
   library: string,
-  limit: string,
-  bound: number | bigint,
-  typeRef: string,
+  atom: string,
+  bound: number,
+  unit = 'code points',
 ): TsonLimitRefusedError {
-  const threshold = typeof bound === 'bigint' ? Number(bound) : bound;
   return new TsonLimitRefusedError(
-    `'${typeRef}': the text passes the ${library} library's ${limit} limit of ` +
-      `${String(bound)}, a bound of the library's own and no §9.1 limit (§9.1)`,
-    { limit: `library:${library}.${limit}`, configuredThreshold: threshold },
+    `${article(atom)} ${atom} longer than this processor reads (${String(bound)} ${unit}); the ` +
+      'document is not being judged (§9.1)',
+    { limit: `library:${library}.MAX_LENGTH`, configuredThreshold: bound },
   );
+}
+
+/** What each of the regex library's limits counts, after its bound. */
+const REGEX_LIMIT_COUNTS: Readonly<Record<'EXPANSION' | 'NESTING' | 'QUANTITY', string>> = {
+  EXPANSION: 'instructions expanded',
+  NESTING: 'groups open at once',
+  QUANTITY: "as a quantifier's count",
+};
+
+/**
+ * The refusal of a pattern past one of the regex library's limits. Another processor may read
+ * it as I-Regexp, so it is no verdict: refused as §9.1's limits are, though §9.1 says a regular
+ * expression is none. Named `library:iregex.<limit>`.
+ *
+ * @param description the library's account of what in the pattern reached the limit
+ */
+export function regexLimitRefusal(
+  limit: 'EXPANSION' | 'NESTING' | 'QUANTITY',
+  bound: number,
+  description: string,
+): TsonLimitRefusedError {
+  return new TsonLimitRefusedError(
+    `a regex past what this processor reads (${description}, at most ${String(bound)} ` +
+      `${REGEX_LIMIT_COUNTS[limit]}); the document is not being judged (§9.1)`,
+    { limit: `library:iregex.${limit}`, configuredThreshold: bound },
+  );
+}
+
+/**
+ * The refusal of a name past one of the identifier library's limits, which it judges before it
+ * normalizes. Another processor may read the name, so it is no verdict: refused as §9.1's limits
+ * are, though §9.1 states neither. Named `library:unicode-identifier.<limit>`.
+ */
+export function identifierLimitRefusal(
+  limit: 'INPUT_LENGTH' | 'MARKS_IN_A_ROW',
+  bound: number,
+): TsonLimitRefusedError {
+  const counted = limit === 'INPUT_LENGTH' ? 'code points' : 'marks in a row';
+  return new TsonLimitRefusedError(
+    `an identifier past what this processor reads (at most ${String(bound)} ${counted}); the ` +
+      'document is not being judged (§9.1)',
+    { limit: `library:unicode-identifier.${limit}`, configuredThreshold: bound },
+  );
+}
+
+/**
+ * `refusal` at `position`, where it was raised with none: an atom refuses a text it was handed
+ * without one, and the reader that handed it the token states where it was.
+ */
+export function refusalAt(
+  refusal: TsonLimitRefusedError,
+  position: Position | undefined,
+): TsonLimitRefusedError {
+  if (position === undefined || refusal.position !== undefined) return refusal;
+  return new TsonLimitRefusedError(refusal.message, {
+    limit: refusal.limit,
+    configuredThreshold: refusal.configuredThreshold,
+    position,
+    ...(refusal.cause === undefined ? {} : { cause: refusal.cause }),
+  });
 }

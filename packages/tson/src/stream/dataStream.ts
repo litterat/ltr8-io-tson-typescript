@@ -58,7 +58,12 @@
  */
 
 import { isIriReference } from '../atom/network/uri.js';
-import { TsonInternalError, TsonParseError, TsonUnsupportedDocumentError } from '../core/errors.js';
+import {
+  TsonInternalError,
+  TsonParseError,
+  TsonUnsupportedDocumentError,
+  TsonLimitRefusedError,
+} from '../core/errors.js';
 import { START, type Position } from '../core/position.js';
 import { isQualifiedName } from '../atom/referenceGrammar.js';
 import type { ByteInput, Task } from '../io/bytes.js';
@@ -72,6 +77,7 @@ import {
   maxNumericLiteralLengthOf,
   numericLiteralLimitRefusal,
   type NestingLimitOptions,
+  refusalAt,
 } from '../core/limits.js';
 
 /**
@@ -554,7 +560,7 @@ function* parseNamedDirective(state: TokenCursor, expectedName: string): Task<st
   // §3.3: a directive's argument is a URI. The check runs against the same hand-written RFC 3986
   // grammar the `!uri` atom uses, unconstrained, so the two layers can never disagree about what a
   // URI is. Without it a document like `!!id:"not a uri"` parses clean through to document-end.
-  if (!isIriReference(arg.text)) {
+  if (!iriReferenceAt(arg.text, arg.start)) {
     throw new TsonParseError(
       `'!!${expectedName}' argument '${arg.text}' is not a valid IRI-reference (§3.3)`,
       arg.start,
@@ -919,4 +925,14 @@ function* stepArray(state: StreamState, first: boolean): Task<void> {
   }
   pushFrame(state, { kind: 'array', first: false });
   pushFrame(state, { kind: 'data-value' });
+}
+
+/** {@link isIriReference}, a refusal for the length stating `at`, the argument's position. */
+function iriReferenceAt(text: string, at: Position): boolean {
+  try {
+    return isIriReference(text);
+  } catch (error) {
+    if (error instanceof TsonLimitRefusedError) throw refusalAt(error, at);
+    throw error;
+  }
 }

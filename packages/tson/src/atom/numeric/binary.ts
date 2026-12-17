@@ -33,7 +33,7 @@ import {
 import type { BytesEncoding, BytesType } from '../../schema/meta/atoms-bytes.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { quote } from '@ltr8/unicode-units';
-import { libraryLimitRefusal } from '../../core/limits.js';
+import { lengthRefusal } from '../../core/limits.js';
 
 /** The library's name for each alphabet the `encoding` selector names: `HEX` is RFC 4648's base16. */
 const ALPHABET: Readonly<Record<BytesEncoding, Alphabet>> = {
@@ -53,19 +53,16 @@ function octets(facet: bigint): number {
 }
 
 /**
- * The most octets the bytes library reads, its ceiling for `maxLength`; it reads 16 MiB
- * where it is given neither `maxLength` nor `length`, and exports neither figure. A facet above it
- * is held to it, which admits every text the library reads.
+ * The most octets the bytes library reads, its ceiling for `maxLength`. A facet above it is held
+ * to it, which admits every text the library reads.
  */
 const MOST_OCTETS = 134_217_728;
 
-/** What reads a text's form in each alphabet, of any count of octets the library reads. */
-const FORMS: Readonly<Record<BytesEncoding, BytesParser>> = {
-  BASE64: bytesParser('BASE64', { maxLength: MOST_OCTETS }),
-  BASE64URL: bytesParser('BASE64URL', { maxLength: MOST_OCTETS }),
-  BASE32: bytesParser('BASE32', { maxLength: MOST_OCTETS }),
-  HEX: bytesParser('BASE16', { maxLength: MOST_OCTETS }),
-};
+/**
+ * The octets the bytes library reads where it is given neither `maxLength` nor `length`, 16 MiB,
+ * where its refusal states none.
+ */
+const DEFAULT_OCTETS = 16_777_216;
 
 /**
  * The library's parser of the constraints' alphabet and length facets.
@@ -79,8 +76,10 @@ function parserOf(typeRef: string, constraints: BytesType): BytesParser {
     return bytesParser(ALPHABET[constraints.encoding], {
       ...(length === undefined ? {} : { length: octets(length) }),
       ...(minLength === undefined ? {} : { minLength: octets(minLength) }),
+      // A minimum past the library's default asks for as many octets: the library reads them
+      // only where it is given a maximum, its ceiling here.
       ...(maxLength === undefined
-        ? length === undefined
+        ? minLength !== undefined && minLength > BigInt(DEFAULT_OCTETS)
           ? { maxLength: MOST_OCTETS }
           : {}
         : { maxLength: octets(maxLength) }),
@@ -226,26 +225,26 @@ export function createBinaryParser(typeRef: string, constraints: BytesType): Ato
   return {
     read(token: AtomToken) {
       const text = token.text;
-      // The form is judged before the count: the library judges the count first, from the
-      // text's size, and TSON names a text not of the alphabet as such whatever its count.
-      const form = FORMS[constraints.encoding];
-      const octets = form.tryParse(text);
-      if (octets === undefined) {
-        // The library is asked why only once it has refused, and makes no error of its own.
-        const refused = form.refusal(text);
-        if (refused === undefined) {
-          throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
-        }
-        if ('constraint' in refused) {
-          throw libraryLimitRefusal('bytes', refused.constraint, MOST_OCTETS, typeRef);
-        }
-        throw syntax(typeRef, constraints.encoding, text, refused);
+      const octets = parser.tryParse(text);
+      if (octets !== undefined) return octets;
+      // The library is asked why only once it has refused, and makes no error of its own. It
+      // judges the count first, from the text's size, so a text of too many octets is refused
+      // for its count whatever its alphabet.
+      const refused = parser.refusal(text);
+      if (refused === undefined) {
+        throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
       }
-      const broken = parser.violation(octets);
-      if (broken !== undefined) {
-        throw length(typeRef, constraints, text, { constraint: broken, count: octets.length });
+      if (!('constraint' in refused)) throw syntax(typeRef, constraints.encoding, text, refused);
+      // Where no facet bounds the octets, the maximum is the library's own: §9.1's refusal, not
+      // a verdict.
+      if (
+        refused.constraint === 'MAX_LENGTH' &&
+        constraints.maxLength === undefined &&
+        constraints.length === undefined
+      ) {
+        throw lengthRefusal('bytes', 'bytes', refused.bound ?? DEFAULT_OCTETS, 'bytes');
       }
-      return octets;
+      throw length(typeRef, constraints, text, refused);
     },
     write(value) {
       return bytesText(value, parser.encoding);

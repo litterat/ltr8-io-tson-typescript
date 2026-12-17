@@ -25,7 +25,7 @@
 
 import type { TokenForm } from '../lexer/token.js';
 import type { NumberForm } from '@ltr8/number';
-import { libraryLimitRefusal } from '../core/limits.js';
+import { lengthRefusal } from '../core/limits.js';
 import { DATA_NUMBERS, NUMBER_MAX_LENGTH } from './dataNumbers.js';
 
 /** The already-lexed token text {@link resolveBaseType} resolves — text plus form (§2.4). */
@@ -91,7 +91,7 @@ export function resolveBaseType(token: BaseToken): BaseValue {
   // A `number` longer than the library reads has no form; a scan, which judges no length,
   // says it is one, and it is refused rather than read as a string (§4.3).
   if (DATA_NUMBERS.tryScan(text) === text.length) {
-    throw libraryLimitRefusal('number', 'MAX_LENGTH', NUMBER_MAX_LENGTH, 'number');
+    throw lengthRefusal('number', 'number', NUMBER_MAX_LENGTH);
   }
   return { kind: 'string', text };
 }

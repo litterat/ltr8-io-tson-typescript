@@ -155,7 +155,7 @@
     "@ltr8/bytes": "^1.0.0",
     "@ltr8/datetime": "^1.0.0",
     "@ltr8/http": "^1.0.0",
-    "@ltr8/internet": "^1.0.0",
+    "@ltr8/internet": "^1.0.1",
     "@ltr8/iregex": "^1.1.0",
     "@ltr8/number": "^1.0.0",
     "@ltr8/unicode-identifier": "^1.1.0",

@@ -35,16 +35,16 @@ import {
   type MediaTypeParser,
   type MediaTypeSyntaxReason,
 } from '@ltr8/http';
-import { libraryLimitRefusal } from '../../core/limits.js';
+import { lengthRefusal } from '../../core/limits.js';
+
+/** The HTTP library's default length for a media type, where its refusal states none. */
+const MEDIA_TYPE_MAX_LENGTH = 1024;
 
 /**
- * The longest text the HTTP library reads as a media type, its ceiling for `maxLength`; it
- * reads 1,024 code points where it is given none, and exports neither figure.
+ * What reads a media type's form, every option open but the length, the library's default: a
+ * longer text is refused under §9.1, as no schema states a media type's length.
  */
-const MEDIA_TYPE_MAX_LENGTH = 8192;
-
-/** What reads a media type's form, of any length the library reads, every option else open. */
-const FORM = mediaTypeParser({ maxLength: MEDIA_TYPE_MAX_LENGTH, allowParameters: true });
+const FORM = mediaTypeParser({ allowParameters: true });
 import type { AtomToken, AtomType } from '../contract.js';
 import { syntaxFailure, syntaxSuccess, type Syntax } from './hostName.js';
 import { codePointLength, quote } from '@ltr8/unicode-units';
@@ -147,7 +147,6 @@ function readerOf(typeRef: string, facets: MediaTypeFacets): (text: string) => M
   let parser: MediaTypeParser;
   try {
     parser = mediaTypeParser({
-      maxLength: MEDIA_TYPE_MAX_LENGTH,
       allowParameters: facets.allowParameters === true,
       ...(types === undefined ? {} : { types }),
       ...(suffixes === undefined ? {} : { suffixes }),
@@ -183,7 +182,7 @@ function notAMediaType(typeRef: string, text: string): Error {
     throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
   }
   if ('constraint' in refused) {
-    return libraryLimitRefusal('http', refused.constraint, MEDIA_TYPE_MAX_LENGTH, typeRef);
+    return lengthRefusal('http', 'media_type', refused.bound ?? MEDIA_TYPE_MAX_LENGTH);
   }
   return new TsonAtomParseError(
     typeRef,
@@ -203,7 +202,7 @@ export function parseMediaTypeText(text: string): Syntax<MediaTypeValue> {
     throw new TsonInternalError('media_type: a text refused has no refusal');
   }
   if ('constraint' in refused) {
-    throw libraryLimitRefusal('http', refused.constraint, MEDIA_TYPE_MAX_LENGTH, 'media_type');
+    throw lengthRefusal('http', 'media_type', refused.bound ?? MEDIA_TYPE_MAX_LENGTH);
   }
   return syntaxFailure(detailOf(refused.reason, refused.index ?? 0, text));
 }

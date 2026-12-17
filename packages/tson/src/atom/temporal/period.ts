@@ -26,7 +26,7 @@ import {
   TsonInternalError,
 } from '../../core/errors.js';
 import { periodParser } from '@ltr8/datetime';
-import { libraryLimitRefusal } from '../../core/limits.js';
+import { lengthRefusal } from '../../core/limits.js';
 import { SPAN_MAX_LENGTH } from './duration.js';
 import type { PeriodType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonPeriod } from '../../value/types.js';
@@ -35,8 +35,11 @@ import { offStep, spanBound, type Bound } from './facets.js';
 import { writePeriodMonths } from './host.js';
 import { quote } from '@ltr8/unicode-units';
 
-/** What reads a period's form, of any length the library reads. */
-const FORM = periodParser({ maxLength: SPAN_MAX_LENGTH });
+/**
+ * What reads a period's form, at the library's default length: a longer text is refused under
+ * §9.1, as no schema states a period's length.
+ */
+const FORM = periodParser();
 
 /** The first bound `months` breaks, lower before upper, or undefined where each admits it. */
 function brokenBound(months: bigint, constraints: PeriodType): Bound | undefined {
@@ -90,7 +93,7 @@ export function createPeriodParser(
       throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
     }
     if ('constraint' in refused) {
-      throw libraryLimitRefusal('datetime', refused.constraint, SPAN_MAX_LENGTH, typeRef);
+      throw lengthRefusal('datetime', 'period', refused.bound ?? SPAN_MAX_LENGTH);
     }
     // MONTHS_RANGE is §5.4's range of a period, a type rule here, and the library's limit.
     if ('limit' in refused && refused.limit === 'MONTHS_RANGE') {

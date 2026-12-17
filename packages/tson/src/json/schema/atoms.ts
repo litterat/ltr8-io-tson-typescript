@@ -52,13 +52,18 @@
  * over the Java reference wherever the two disagree). Reported upstream as a §5.2 conformance gap in
  * the Java module.
  */
+import { refusalAt } from '../../core/limits.js';
 import type { AtomToken } from '../../atom/contract.js';
 import { atomParserFor, type ScalarParser } from '../../atom/forType.js';
 import { createEnumParser } from '../../atom/enum.js';
 import { exactly } from '../../atom/numeric/decimalMath.js';
 import { createReferenceParser } from '../../atom/reference.js';
 import { diagnosticCodeForAtomError } from '../../core/diagnostic.js';
-import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import {
+  TsonAtomParseError,
+  TsonAtomValidationError,
+  TsonLimitRefusedError,
+} from '../../core/errors.js';
 import { DATA_NUMBERS, JSON_NUMBERS } from '../../base/dataNumbers.js';
 import { numberFormToBigInt, numberFormToDecimal } from '@ltr8/number';
 import { type IdentifierProfile, identifierProfileOf } from '@ltr8/unicode-identifier';
@@ -512,6 +517,7 @@ function makeAtomReader(
         // apart from §8.1's four categories, and is no value of the document.
         return refuses?.(ctx, value) === true ? undefined : value;
       } catch (error) {
+        if (error instanceof TsonLimitRefusedError) throw refusalAt(error, event.position);
         if (error instanceof TsonAtomParseError || error instanceof TsonAtomValidationError) {
           ctx.report(diagnosticCodeForAtomError(error), error.message, error.expected, content);
           return undefined;

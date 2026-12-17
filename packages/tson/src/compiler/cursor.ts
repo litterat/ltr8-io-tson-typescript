@@ -15,12 +15,13 @@
  * `dataValueGrammar.ts` (built on it) provide.
  */
 
-import { TsonInternalError, TsonParseError } from '../core/errors.js';
+import { TsonInternalError, TsonParseError, TsonLimitRefusedError } from '../core/errors.js';
 import {
   maxNestingDepthOf,
   nestingLimitRefusal,
   type NestingLimitOptions,
   MOST_NUMERIC_LITERAL_LENGTH,
+  refusalAt,
 } from '../core/limits.js';
 import { START, type Position } from '../core/position.js';
 import type { ByteInput, Task } from '../io/bytes.js';
@@ -286,7 +287,7 @@ export function* parseNamedDirective(state: CursorState, expectedName: string): 
   // §3.3: a directive's argument is a URI, checked against the same hand-written RFC 3986
   // grammar the `!uri` atom uses -- so this layer and that one can never disagree about what a
   // URI is.
-  if (!isIriReference(arg.text)) {
+  if (!iriReferenceAt(arg.text, arg.start)) {
     throw new TsonParseError(
       `'!!${expectedName}' argument '${arg.text}' is not a valid IRI-reference (§3.3)`,
       arg.start,
@@ -328,4 +329,14 @@ export function* expectFieldNameToken(state: CursorState, construct: string): Ta
   const text = fieldNameText(name, construct);
   yield* advance(state);
   return text === name.text ? name : { ...name, text };
+}
+
+/** {@link isIriReference}, a refusal for the length stating `at`, the argument's position. */
+function iriReferenceAt(text: string, at: Position): boolean {
+  try {
+    return isIriReference(text);
+  } catch (error) {
+    if (error instanceof TsonLimitRefusedError) throw refusalAt(error, at);
+    throw error;
+  }
 }

@@ -59,11 +59,13 @@ import {
   TsonAtomTypeError,
   TsonInternalError,
   TsonNameHygieneRefusedError,
+  TsonLimitRefusedError,
 } from '../../core/errors.js';
 import {
   maxNestingDepthOf,
   nestingLimitRefusal,
   type NestingLimitOptions,
+  refusalAt,
 } from '../../core/limits.js';
 import type { Task } from '../../io/bytes.js';
 import type { TokenEvent, TsonEvent } from '../../stream/event.js';
@@ -852,6 +854,7 @@ function leaf(
       const value = match.atom.read({ text: token.text, form: token.form });
       return atomNode(value as AtomValue, typeRefName, annotations);
     } catch (error) {
+      if (error instanceof TsonLimitRefusedError) throw refusalAt(error, token.position);
       if (error instanceof TsonAtomTypeError) {
         reportAtomViolation(ctx, match.name, error, token.text);
         return voidNode(typeRefName, annotations);

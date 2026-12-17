@@ -441,16 +441,30 @@ describe('text_type', () => {
     // RFC 9485 lets an implementation limit bounded quantifiers. A pattern that loaded and then
     // threw from the first value read would be a schema whose validity depended on its data.
     // The library's limit is §8.1's refused outcome, never a coherence violation.
+    const refusal = (pattern: string): TsonLimitRefusedError => {
+      try {
+        checkAtomCoherence({ kind: 'text_type', normalization: 'NONE', pattern });
+      } catch (error) {
+        expect(error).toBeInstanceOf(TsonLimitRefusedError);
+        return error as TsonLimitRefusedError;
+      }
+      return expect.unreachable('the pattern loaded');
+    };
+    const expanded = refusal('(a{1000}){1000}');
+    expect(expanded.limit).toBe('library:iregex.EXPANSION');
+    expect(expanded.message).toMatch(
+      /^a regex past what this processor reads \(.*, at most 200000 instructions expanded\); the document is not being judged/u,
+    );
+    expect(refusal('a{2147483648}').limit).toBe('library:iregex.QUANTITY');
+    // A pattern nesting past the library's 1,000 groups is longer than its default length.
+    const deep = refusal(`${'('.repeat(1001)}a${')'.repeat(1001)}`);
+    expect(deep.limit).toBe('library:iregex.MAX_LENGTH');
+    expect(deep.message).toBe(
+      'a regex longer than this processor reads (1024 code points); the document is not being judged (§9.1)',
+    );
     expect(() =>
-      checkAtomCoherence({ kind: 'text_type', normalization: 'NONE', pattern: '(a{1000}){1000}' }),
-    ).toThrow(TsonLimitRefusedError);
-    expect(() =>
-      checkAtomCoherence({
-        kind: 'text_type',
-        normalization: 'NONE',
-        pattern: `${'('.repeat(1001)}a${')'.repeat(1001)}`,
-      }),
-    ).toThrow(/NESTING/u);
+      checkAtomCoherence({ kind: 'text_type', normalization: 'NONE', pattern: 'a'.repeat(1024) }),
+    ).not.toThrow();
   });
 
   // ── settable-once `members` narrows by NFC-compared set, not written order (§7.5, §7.4) ─────

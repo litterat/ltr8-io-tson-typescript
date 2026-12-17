@@ -26,17 +26,22 @@
  */
 
 import { TsonAtomParseError, TsonAtomValidationError } from '../../core/errors.js';
+import { lengthRefusal } from '../../core/limits.js';
 import { mailboxParser } from '@ltr8/internet';
 import type { EmailType } from '../../schema/meta/atoms-text.js';
 import type { AtomToken, AtomType } from '../contract.js';
 import { codePointLength, quote } from '@ltr8/unicode-units';
 
 /**
- * §5.5's `addr-spec`: RFC 5322's `dot-atom-text` on each side, with no length limit. The
- * library's mailbox is otherwise RFC 5321's, whose domain is a host name and whose local part is
- * at most 64 octets, which is narrower than §5.5.
+ * §5.5's `addr-spec`: RFC 5322's `dot-atom-text` on each side. The library's mailbox is
+ * otherwise RFC 5321's, whose domain is a host name and whose local part is at most 64 octets,
+ * which is narrower than §5.5. It reads the library's default length, 1,024: a text past it,
+ * which no author moves, is §9.1's refusal and not a verdict.
  */
 const ADDR_SPEC = mailboxParser({ allowDotAtomDomain: true });
+
+/** The internet library's default length for a mailbox, where its refusal states none. */
+const MAILBOX_MAX_LENGTH = 1024;
 
 /**
  * Builds the `AtomType` for one fully-parameterised `email_type` instance. `typeRef` names the
@@ -45,7 +50,12 @@ const ADDR_SPEC = mailboxParser({ allowDotAtomDomain: true });
 export function createEmailParser(typeRef: string, constraints: EmailType): AtomType<string> {
   function read(token: AtomToken): string {
     const text = token.text;
-    if (!ADDR_SPEC.isValid(text)) {
+    if (ADDR_SPEC.tryParse(text) === undefined) {
+      // The library is asked why only once it has refused.
+      const refused = ADDR_SPEC.refusal(text);
+      if (refused !== undefined && 'constraint' in refused) {
+        throw lengthRefusal('internet', 'email', refused.bound ?? MAILBOX_MAX_LENGTH);
+      }
       throw new TsonAtomParseError(
         typeRef,
         `${quote(text)} is not a valid email address -- expected RFC 5322's dot-atom form, ` +

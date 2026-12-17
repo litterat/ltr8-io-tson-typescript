@@ -28,7 +28,7 @@ import {
   TsonInternalError,
 } from '../../core/errors.js';
 import { durationParser, durationText, type Duration } from '@ltr8/datetime';
-import { libraryLimitRefusal } from '../../core/limits.js';
+import { lengthRefusal } from '../../core/limits.js';
 import type { DurationType } from '../../schema/meta/atoms-temporal.js';
 import type { TsonDuration } from '../../value/types.js';
 import type { AtomToken, AtomType } from '../contract.js';
@@ -39,14 +39,14 @@ import { quote } from '@ltr8/unicode-units';
 /** 2^63 - 1: the widest nanosecond magnitude a duration carries (§5.4). */
 const MAX_DURATION_NANOSECONDS = 9_223_372_036_854_775_807n;
 
-/**
- * The longest text the datetime library reads as a span, its ceiling for `maxLength`; it
- * reads 64 code points where it is given none, and exports neither figure.
- */
-export const SPAN_MAX_LENGTH = 512;
+/** The datetime library's default length for a span, where its refusal states none. */
+export const SPAN_MAX_LENGTH = 64;
 
-/** What reads a duration's form, of any length the library reads. */
-const FORM = durationParser({ maxLength: SPAN_MAX_LENGTH });
+/**
+ * What reads a duration's form, at the library's default length: a longer text is refused under
+ * §9.1, as no schema states a duration's length.
+ */
+const FORM = durationParser();
 
 function ofNanoseconds(nanoseconds: bigint): Duration {
   return { nanoseconds };
@@ -97,8 +97,8 @@ export function createDurationParser(
       throw new TsonInternalError(`'${typeRef}': a text refused has no refusal`);
     }
     if ('constraint' in refused) {
-      // FORM states no option but the length, so this is the library's own bound.
-      throw libraryLimitRefusal('datetime', refused.constraint, SPAN_MAX_LENGTH, typeRef);
+      // FORM states no option, so this is the library's own bound.
+      throw lengthRefusal('datetime', 'duration', refused.bound ?? SPAN_MAX_LENGTH);
     }
     // MAGNITUDE is §5.4's range of a duration, a type rule here, and the library's limit.
     if ('limit' in refused && refused.limit === 'MAGNITUDE') {
